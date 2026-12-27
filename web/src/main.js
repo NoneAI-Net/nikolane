@@ -778,7 +778,7 @@ async function loadChecks() {
   if (!inSetup() || !me || view.querySelector('[data-form=source] input[name=token]')?.value) return; // nobody likes to paste twice
   if (setupStep > 2 && now() !== before) { const f = document.activeElement?.dataset?.setup; draw(); if (f) $(`[data-setup="${f}"]`)?.focus({ preventScroll: true }); }
 }
-const drawSetup = () => setupPage({ step: me ? setupStep : 1, T, checks, source, opt, segment, field, nameAttrs, message, legal, langs: { now: pref, all: languages() }, theme: { now: theme.get(), all: themes() }, units: unitChoices(), currency: me ? currencyChoice() + note(T.su.curHint) : '', esri: me ? esriChoice() : '', capacity: me ? capacityField() : '' });
+const drawSetup = () => setupPage({ step: me ? setupStep : 1, T, checks, source, opt, segment, field, nameAttrs, message, legal, langs: { now: pref, all: languages() }, theme: { now: theme.get(), all: themes() }, units: unitChoices(), shared: me ? forAll() + currencyChoice(T.su.curHint) + esriChoice() : '', capacity: me ? capacityField() : '' });
 
 /* navigation: the address after # is the page, so the phone's back gesture works */
 const TABS = ['home', 'cockpit', 'drives', 'parking', 'charges', 'stats', 'users', 'database', 'settings'], ADMIN_TABS = ['users', 'database'], tabs = () => TABS.filter(k => !ADMIN_TABS.includes(k) || me?.role === 'admin');

@@ -1,0 +1,33 @@
+/* The first installation. Shared pieces (.su-go, .su-later, .su-check) are in style.css, because the settings use them too. */
+.setup{display:grid;max-width:440px;margin:0 auto}.setup h1{outline:0;font-size:24px}.setup h1+.note{margin:8px 0 0;font-size:14px;line-height:1.55;text-wrap:pretty}
+.su-main{min-width:0;margin-top:20px;padding:24px 20px;border:1px solid var(--line);border-radius:var(--r4);background:var(--card);box-shadow:var(--shadow)}.su-body{margin-top:24px}
+/* where one is: a line of bars on phones, a list on larger screens */
+.su-side{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:16px}.su-side .site svg{display:block;width:132px;height:auto}.su-side .site svg>path{fill:var(--wave)}.su-side .site g path{fill:var(--word)}
+.su-count{margin:0;font-size:13px;color:var(--ink2);font-variant-numeric:tabular-nums}
+.su-steps{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:0;padding:0;list-style:none}.su-steps li{height:4px;border-radius:2px;background:var(--line)}.su-steps :is(.past,.now){background:var(--blue)}.su-steps li>*{display:none}
+.su-side .seg{grid-column:1/-1}
+/* the account */
+.su-body>.field:first-child{margin-top:0}.setup .field .k{font-weight:500;color:var(--ink)}.setup .field .sub{font-size:13px;line-height:1.5}.setup .field code{display:inline-block}.setup input::placeholder{color:var(--ink2);opacity:.55}
+.setup #code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:18px;letter-spacing:.08em;text-transform:uppercase}.su-account{margin-top:24px;padding-top:24px;border-top:1px solid var(--line)}.su-account>.field:first-child{margin-top:0}.su-pair{display:grid;gap:0 16px}
+/* the choices */
+.setup .opt>span{font-size:15px}.setup .opt .seg button{padding:6px 4px}.su-all{margin-top:24px;padding-top:20px;border-top:1px solid var(--line)}.su-all .scope{margin:0 0 16px}.su-all .scope+.opt{padding-top:0;border-top:0}
+.setup select{padding-right:40px;appearance:none;text-overflow:ellipsis;background:var(--page) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23808894' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E") no-repeat right 14px center}
+.su-item{display:flex;align-items:flex-start;gap:12px;margin-top:24px;padding:16px;border:1px solid var(--line);border-radius:var(--r3)}.su-item>div{flex:1;min-width:0}.su-item b{font-size:15px;font-weight:600}.su-item p{margin:4px 0 0;font-size:13px;line-height:1.5;color:var(--ink2)}
+.su-tag{flex:none;padding:3px 10px;border-radius:12px;background:var(--soft);font-size:12px;font-weight:600;color:var(--ink2)}.su-tag.good{background:color-mix(in srgb,var(--good) 16%,var(--card));color:color-mix(in srgb,var(--good) 80%,var(--ink))}
+/* Tesla */
+.setup .srckinds+.opt{padding-top:0;border-top:0}.setup .opt>.k{color:var(--ink)}.setup .srckind{padding:14px;gap:12px}.setup .srckinds legend{font-weight:500;color:var(--ink)}.setup .note a,.setup .steps a{color:var(--blue)}.setup .steps{margin-bottom:8px}.setup .safe{margin:14px 0 0}
+/* the risks and the consent to them are one thing */
+.setup .consent{padding:16px;border:1px solid color-mix(in srgb,var(--warn) 35%,var(--card));border-bottom:0;border-radius:var(--r3) var(--r3) 0 0;background:color-mix(in srgb,var(--warn) 7%,var(--card))}.setup .consent ul{font-size:13px}.setup .consent li::marker{color:var(--warn)}
+.setup [data-form=source] .tick{margin:0;padding:14px 16px;border-color:color-mix(in srgb,var(--warn) 35%,var(--card));border-radius:0 0 var(--r3) var(--r3);font-size:15px}
+.setup .signin h2{margin-top:0;font-size:17px}.setup .signin details{max-width:none}.su-body>.su-checks+:is(form,.signin){margin-top:20px}
+/* the way on: the main button first on phones, on the right elsewhere */
+.su-foot{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:28px;padding-top:20px;border-top:1px solid var(--line)}.su-foot .btn{margin:0;text-align:center}.su-foot .btn:nth-last-child(2){flex:1}.su-foot .su-on{flex:1 0 100%;order:-1}.su-foot .su-later{margin:0 0 0 auto}.su-foot .su-later:first-child{margin:0 auto}
+@media(min-width:600px){.setup{max-width:600px;margin-top:max(3dvh,8px)}.su-main{padding:32px}.su-pair{grid-template-columns:1fr 1fr}.setup .opt :is(.seg,select){flex:0 0 310px}.setup .srckinds{grid-template-columns:1fr 1fr}
+.su-foot .btn:nth-last-child(2),.su-foot .su-on{flex:none}.su-foot .su-on{order:0;min-width:128px;margin-left:auto}.su-foot .su-later,.su-foot .su-later:first-child{margin:0 0 0 auto}.su-foot .su-later+.su-on{margin-left:0}}
+@media(min-width:900px){.setup{grid-template-columns:256px minmax(0,1fr);max-width:940px;min-height:520px;border:1px solid var(--line);border-radius:var(--r4);background:var(--card);box-shadow:var(--shadow);overflow:clip}.su-main{margin:0;padding:40px;border:0;border-radius:0;box-shadow:none}.setup h1{font-size:28px}
+.su-side{display:flex;flex-direction:column;align-items:stretch;gap:0;padding:40px 20px 24px;border-right:1px solid var(--line);background:color-mix(in srgb,var(--soft) 45%,var(--card))}.su-side .site{margin:0 8px 40px}.su-side .site svg{width:148px}.su-count{display:none}
+.su-steps{display:block}.su-steps li,.su-steps :is(.past,.now){position:relative;display:flex;align-items:center;gap:12px;height:auto;padding:0 8px 28px;background:none;font-size:15px;color:var(--ink2)}.su-steps li:last-child{padding-bottom:0}.su-steps li>*{display:block}
+.su-steps i{display:grid;place-items:center;flex:none;width:28px;height:28px;border:1.5px solid var(--base);border-radius:50%;font-size:13px;font-style:normal;font-weight:600;font-variant-numeric:tabular-nums}.su-steps .ic{width:16px;height:16px;stroke-width:2.4}
+.su-steps li:not(:last-child):after{content:"";position:absolute;left:21px;top:32px;bottom:4px;width:2px;border-radius:1px;background:var(--line)}.su-steps .past:not(:last-child):after{background:var(--blue)}
+.su-steps .past i{border-color:transparent;background:color-mix(in srgb,var(--blue) 16%,transparent);color:var(--blue)}.su-steps .past{color:var(--ink)}.su-steps .now{color:var(--ink);font-weight:600}.su-steps .now i{border-color:var(--fill);background:var(--fill);color:#fff}
+.su-side .seg{margin-top:auto}.su-side .seg button{flex:1 1 auto;padding:6px 4px;font-size:13px}}
