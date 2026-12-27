@@ -106,7 +106,7 @@ fi
 unset TIMEZONE APP_PORT LAN_HOSTS PUBLIC_HOST PROXY APP_BIND
 say "Starting. The first time takes a few minutes…" "正在启动，第一次需要几分钟……" "Wird gestartet. Beim ersten Mal dauert es einige Minuten …"
 # The containers run as other users, who must be able to read these files even if they were unpacked for the owner only.
-chmod -R a+rX webapp
+chmod -R a+rX server web contract
 docker compose up -d --build --quiet-pull
 port=$(sed -n 's/^APP_PORT=//p' .env); port=${port:-14080}
 for _ in $(seq 60); do (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null && docker compose exec -T webapp wget -qO /dev/null http://localhost:8080/ 2>/dev/null && ready=1 && break; sleep 2; done

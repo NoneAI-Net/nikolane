@@ -1,4 +1,4 @@
-// The source of the demo (see webapp/source/index.js): an invented car that drives on and on in real time, day and night.
+// The source of the demo (see server/source/index.js): an invented car that drives on and on in real time, day and night.
 // Between two drives it stands for half a minute. Charging is played fast, about a minute and a half, so that there is
 // nearly always a drive to watch.
 import fs from 'node:fs';

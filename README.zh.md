@@ -139,4 +139,4 @@ Copyright (C) 2026 Nikolane。采用 [GNU Affero 通用公共许可证第 3 版�
 
 名称和 logo 不在许可范围内，见[名称与 logo](TRADEMARKS.md)（英文）。手机 App 是独立的项目，有各自的条款，不属于本仓库。
 
-页面包含 [Leaflet](https://leafletjs.com)（BSD-2-Clause，见 `webapp/web/public/licenses.txt`）。
+页面包含 [Leaflet](https://leafletjs.com)（BSD-2-Clause，见 `web/public/licenses.txt`）。

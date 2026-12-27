@@ -2,34 +2,44 @@
 
 ## Parts
 
-Nikolane is one container: a Node server and pages built with Vite. The server needs no npm packages.
+Nikolane has three parts that do not use each other's files:
+
+| Folder | What it is |
+|---|---|
+| `server/` | records the car and answers the API; Node, no npm packages |
+| `web/` | the pages, built with Vite; they know the server only through the API |
+| `contract/` | the description of the API and its version, for the server, the pages and other apps |
+
+Normally one container has them all. [They can also run apart](#pages-and-server-apart). Inside the server:
 
 | Part | Task |
 |---|---|
-| `webapp/source/` | gets the car's data; the only part that knows Tesla |
-| `webapp/recorder.js`, `sentry.js` | record drives, charges, states and Sentry Mode |
-| `webapp/live.js` | passes live values to open pages |
-| `webapp/queries.js`, `api.js` | answer the questions of the pages |
+| `server/source/` | gets the car's data; the only part that knows Tesla |
+| `server/recorder.js`, `sentry.js` | record drives, charges, states and Sentry Mode |
+| `server/live.js` | passes live values to open pages |
+| `server/queries.js`, `api.js` | answer the questions of the pages |
+| `server/reports.js` | works out lists and statistics in a second thread |
 
 ## Where the data comes from
 
 The interface to Tesla is Nikolane's own code, written from scratch.
 
-- Every source offers the same: `check()` tries what an administrator entered and names the cars, `create()` returns an object with `start()` and `stop()`. While running it reports values with `say(values)`, its condition with `status(code)` and changed secrets with `keep(secrets)`. The names, units and types of the values are in `source/fields.js`; anything else is dropped. The rest of the app does not know which source is in use. `test/source.test.js` contains the rules for all of them.
+- Every source offers the same: `check()` tries what an administrator entered and names the cars, `create()` returns an object with `start()` and `stop()`. While running it reports values with `say(values)`, its condition with `status(code)` and changed secrets with `keep(secrets)`. The names, units and types of the values are in `source/fields.js`; anything else is dropped. The rest of the app does not know which source is in use. `server/test/source.test.js` contains the rules for all of them.
 - `source/index.js` keeps the choice. What is needed to sign in is stored encrypted (AES-256-GCM) in `/data/source.sealed`; the key is in `/data/source.key`. Neither is in a backup, and neither leaves the server through the API.
 - **Owner API** (`owner.js`, `tesla.js`, `stream.js`, `http.js`): asks for the values every few seconds while driving and more slowly otherwise (`PACE`). While driving, Tesla also pushes speed, power and position over a WebSocket. When nothing has gone on for ten minutes, it pauses its questions about values for twenty minutes, because they keep a car awake; it then only asks whether the car is asleep. It has no code for commands or for waking the car.
 - **Fleet API** (`fleet.js`): only its place is prepared. It is shown as not available and cannot be chosen.
 - A new source: a file in `source/`, an entry in `KINDS` and its texts under `src.kinds` in `i18n.js`. For tests and the demo, `SOURCE_MODULE` names a file outside of the app to use instead.
 
-- Name, logo and icons follow the [brand guidelines](brand/nikolane/README.md). The app has copies of the files it needs in `webapp/web/public` and `webapp/web/src/brand`; a test compares them.
-- The app's own database is SQLite, built into Node. `webapp/recorder.js` writes drives, charges, states and readings from the values, `webapp/queries.js` reads them for the pages, and `webapp/places.js` looks after names and prices. With a longer recording interval, the recorder still follows every value: it writes the average power since the line before (marked with `mean` in `points`), so the energy of a drive stays right.
-- The database page is `webapp/database.js`. Slow work (queries, exports, backups, checking uploads) runs in `webapp/dbtool.js`, a process of its own, so that recording goes on. Restoring and importing copy lines into the live files (`webapp/copy.js`); a restore pauses the app for a few seconds when there is a lot of data. When importing, entries at the same time as recorded ones are skipped, and an incomplete entry (`partial`) gives way to a complete one.
+- Name, logo and icons follow the [brand guidelines](brand/nikolane/README.md). The app has copies of the files it needs in `web/public` and `web/src/brand`; a test compares them.
+- The app's own database is SQLite, built into Node. `server/recorder.js` writes drives, charges, states and readings from the values, `server/queries.js` reads them for the pages, and `server/places.js` looks after names and prices. With a longer recording interval, the recorder still follows every value: it writes the average power since the line before (marked with `mean` in `points`), so the energy of a drive stays right.
+- The database page is `server/database.js`. Slow work (queries, exports, backups, checking uploads) runs in `server/dbtool.js`, a process of its own, so that recording goes on. Restoring and importing copy lines into the live files (`server/copy.js`); a restore pauses the app for a few seconds when there is a lot of data. When importing, entries at the same time as recorded ones are skipped, and an incomplete entry (`partial`) gives way to a complete one.
+- Lists and statistics over a period (`drives`, `charges`, `parking`, `stats`, `routes`) are worked out in a thread of their own (`server/reports.js`), which only reads. Recording and live values go on meanwhile. The sandbox does without it, because its data is only in memory.
 - Backups made on the page are in `/data/backups`, temporary files in `/data/temp`.
 - Accounts, layouts, car looks, each user's page size and time zone, and settings are in `/data/auth.db`; the record of the car, places and the Sentry Mode history in `/data/history.db` (volume `nikolane-data`).
 - The currency, the Google Maps key, the battery's capacity, and the permissions to use Esri maps, to look up addresses and to ask for the navigation route are settings of the whole installation, also in `auth.db`. The currency only changes the symbol.
 - Language, theme, units, map provider and map layer are kept in each browser.
 - Cockpit layouts, and which one is in use, belong to the account and are the same on all its devices. A layout has up to three arrangements: large screen, upright (phones and upright tablets) and phone sideways. A missing one is arranged automatically.
-- Live values reach the pages through one lasting connection (`/api/live`). A page connects again by itself after an interruption, also when nothing was heard for 40 seconds. A user can have 20 open pages; the oldest makes room for a new one.
+- Live values reach the pages through one lasting connection (`/api/v1/live`). A page connects again by itself after an interruption, also when nothing was heard for 40 seconds. A user can have 20 open pages; the oldest makes room for a new one.
 
 ## Accounts
 
@@ -39,7 +49,7 @@ The interface to Tesla is Nikolane's own code, written from scratch.
 
 ## Data
 
-- Times are stored in UTC milliseconds. Days begin in the time zone the user has chosen (`prefs` in `auth.db`), otherwise in the one the browser sends with each question (`X-Time-Zone`), otherwise in `TZ`; `webapp/zone.js` works out midnight from the zone's name, so summer time is right. Names of backup files follow `TZ`. A drive or charge belongs to the day on which it began.
+- Times are stored in UTC milliseconds. Days begin in the time zone the user has chosen (`prefs` in `auth.db`), otherwise in the one the browser sends with each question (`X-Time-Zone`), otherwise in `TZ`; `server/zone.js` works out midnight from the zone's name, so summer time is right. Names of backup files follow `TZ`. A drive or charge belongs to the day on which it began.
 - Parking across the edge of the chosen dates counts only for the time inside; its loss is shared out by time. Energy charged while parked is not counted as loss.
 - A drive begins and ends with the state `driving`. If the car or the source is silent for 15 minutes, it ends with the last values received. What changed while the app was not listening becomes one "incomplete" entry.
 - The car's efficiency (kWh per km of range) is the median of the charges that added 20 km or more and ended at 95 % or less; at least two are needed. Until then energy used comes from the measured power, and losses in kWh are estimated and marked ≈.
@@ -54,22 +64,33 @@ The interface to Tesla is Nikolane's own code, written from scratch.
 
 ## Interface for developers
 
-- `webapp/api.js` answers everything under `/api`. `webapp/openapi.js` describes it in three languages; the server gives it out as `/api/openapi.json?lang=en`, and the page `/docs` (`web/src/docs.js`) shows it. Both can be read without a login and contain nothing about the car.
-- The sandbox under `/sandbox/api` is the same `api.js` with other data (`webapp/sandbox.js`): three weeks of an invented car that goes on driving, in memory only, with its own accounts and its own cookie (login `sandbox`, password `sandbox`). It is made at the first question, forgotten after half an hour without one, and begins anew after six hours at the latest. Everyone shares it. Passwords, accounts and the database page cannot be used there.
+- **Version:** every address carries it, `/api/v1/…`. Within a version, addresses and fields may be added, but none is removed or changes its meaning; for that, a new version (`VERSION` in `contract/openapi.js`) would be offered next to the old one. `/api/…` without a version means version 1.
+- `contract/openapi.json` is the same description as one file, for tools and apps in any language. After a change run `node contract/build.js`; a test fails if it is out of date.
+- `server/api.js` answers everything under `/api/v1`. `contract/openapi.js` describes it in three languages; the server gives it out as `/api/v1/openapi.json?lang=en`, and the page `/docs` (`web/src/docs.js`) shows it. Both can be read without a login and contain nothing about the car.
+- The sandbox under `/sandbox/api/v1` is the same `api.js` with other data (`server/sandbox.js`): three weeks of an invented car that goes on driving, in memory only, with its own accounts and its own cookie (login `sandbox`, password `sandbox`). It is made at the first question, forgotten after half an hour without one, and begins anew after six hours at the latest. Everyone shares it. Passwords, accounts and the database page cannot be used there.
 - `API_SANDBOX` in `.env`: `on` opens it in the home network and, under the public name, to everyone signed in; `public` opens it to all; `off` closes it. A change needs `docker compose up -d webapp`.
 - `/docs` is a page of our own, not Swagger UI; the OpenAPI file is standard 3.1 and can be loaded into Swagger UI, Postman and the like. Each address has three tabs: reference, "Try it" and example code (curl, JavaScript, Python). With the sandbox chosen, "Try it" on a reading address shows its answer at once, and an `{id}` is filled with the newest entry. The live stream and all changes wait for the button. The choice of light or dark is the same as in the app.
 - On `/docs`, "This server" uses the login of the browser and runs only reading requests. Where the sign-in page shows a login to everyone (`SHOWN_LOGIN`, the demo), `/docs` signs in with it by itself, and the sign-in and main pages show a link to `/docs`.
-- `test/openapi.test.js` compares every answer of the sandbox with its description and fails when an address or an error code is not described.
+- `server/test/openapi.test.js` compares every answer of the sandbox with its description and fails when an address or an error code is not described.
+
+## Pages and server apart
+
+    docker compose -f docker-compose.yml -f docker-compose.split.yml up -d --build
+
+- `webapp` is then only the server and `web` an nginx with the pages, which passes `/api` on (`web/nginx.conf`). Data and settings stay the same. To keep it that way, put `COMPOSE_FILE=docker-compose.yml:docker-compose.split.yml` into `.env`.
+- To change only the pages: `docker compose -f docker-compose.yml -f docker-compose.split.yml up -d --build --no-deps web`. Recording goes on.
+- Any other web server can give out `web/dist` as well. Pages and API must have the same address, because the login cookie is only for one site (`SameSite=Strict`); the server allows no requests from pages elsewhere.
+- Without `web/dist` next to it, the server answers only the API.
 
 ## Changing things
 
-- A new or changed address under `/api`: `webapp/api.js` and its description in `webapp/openapi.js`.
-- Texts and translations: `webapp/web/src/i18n.js`. All three languages need the same keys.
-- Colours, corners and sizes: `webapp/web/src/tokens.css`, used by `style.css` and `docs.css`. `cockpit.css` is loaded together with it, so do not use a class name twice.
+- A new or changed address under `/api/v1`: `server/api.js` and its description in `contract/openapi.js`; then `node contract/build.js`.
+- Texts and translations: `web/src/i18n.js`. All three languages need the same keys.
+- Colours, corners and sizes: `web/src/tokens.css`, used by `style.css` and `docs.css`. `cockpit.css` is loaded together with it, so do not use a class name twice.
 - Curves over time: `chart.js`; which ones a page shows is in `CURVES` in `main.js`.
 - Dates are chosen with one shared control: `datepicker.js`.
-- Car drawings: `cars.js`. A new model must also be added to the list in `webapp/auth.js`.
-- Map providers: `maps.js`; a new address must also be allowed in the Content-Security-Policy in `webapp/server.js`.
+- Car drawings: `cars.js`. A new model must also be added to the list in `server/auth.js`.
+- Map providers: `maps.js`; a new address must also be allowed in the Content-Security-Policy in `server/server.js` and `web/nginx.conf`.
 - A Google Maps key is visible to everyone who can sign in. In Google Cloud, limit it to your own address and the Map Tiles API, and set a daily quota.
 - Rebuild: `docker compose up -d --build webapp`
-- Live reload (Node 24): `npm ci && npm run dev` in `webapp/`, with the app running on port 14080.
+- Live reload (Node 24): `npm ci && npm run dev` in `web/`, with the app running on port 14080.

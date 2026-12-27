@@ -1,0 +1,9278 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "Nikolane API",
+  "version": "2.0.0",
+  "description": "All answers are JSON and all addresses begin with `/api/v1`. Sign in first; a cookie keeps the session. Requests that change something need `Content-Type: application/json` and an `Origin` header with the address of this server, which browsers add by themselves. Failures answer with `{\"error\": \"code\"}`. Within version 1, addresses and fields may be added, but none is removed or changes its meaning; ignore fields you do not know.",
+  "license": {
+   "name": "AGPL-3.0-or-later",
+   "identifier": "AGPL-3.0-or-later"
+  }
+ },
+ "servers": [
+  {
+   "url": "/sandbox",
+   "description": "Sandbox: an invented car"
+  },
+  {
+   "url": "/",
+   "description": "This server"
+  }
+ ],
+ "tags": [
+  {
+   "name": "account",
+   "x-title": "Sign-in",
+   "description": "A login takes three steps. 1. `POST /api/challenge` with the name gives `challenge` and `bits`. 2. Find a whole number `nonce` so that SHA-256 of `challenge:nonce` begins with `bits` zero bits; this takes a moment and slows down password guessing. 3. `POST /api/login` sets the session cookie, which goes with every further request. A session lasts 180 days, or 30 days without use."
+  },
+  {
+   "name": "car",
+   "x-title": "Car now",
+   "description": "What the car is doing. Units are always km, km/h, °C, bar, kW and kWh."
+  },
+  {
+   "name": "record",
+   "x-title": "Record",
+   "description": "Drives, charges and stays. Choose a time with `period`, or with `from` and `to`."
+  },
+  {
+   "name": "own",
+   "x-title": "Own settings",
+   "description": "Everyone changes only their own."
+  },
+  {
+   "name": "admin",
+   "x-title": "Installation",
+   "description": "Places, prices, options and accounts."
+  },
+  {
+   "name": "database",
+   "x-title": "Database",
+   "description": "Only for administrators, and not in the sandbox. Long work runs as a job, one at a time; ask for its progress with `GET /api/db/job`."
+  }
+ ],
+ "security": [
+  {
+   "session": []
+  }
+ ],
+ "paths": {
+  "/api/v1/challenge": {
+   "post": {
+    "tags": [
+     "account"
+    ],
+    "operationId": "postChallenge",
+    "summary": "Get the puzzle for a login",
+    "x-role": "all",
+    "security": [],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/NameInput"
+       },
+       "example": {
+        "name": "sandbox"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Challenge"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "`bad_name`, `bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "`blocked`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/login": {
+   "post": {
+    "tags": [
+     "account"
+    ],
+    "operationId": "postLogin",
+    "summary": "Sign in",
+    "x-role": "all",
+    "security": [],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LoginInput"
+       },
+       "example": {
+        "name": "sandbox",
+        "password": "sandbox",
+        "challenge": "",
+        "nonce": ""
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "headers": {
+       "Set-Cookie": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SignedIn"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "`challenge`, `bad_name`, `bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`bad_login`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "`blocked`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "`busy`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/me": {
+   "get": {
+    "tags": [
+     "account"
+    ],
+    "operationId": "getMe",
+    "summary": "Who is signed in",
+    "x-role": "user",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SignedIn"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`signed_out`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/logout": {
+   "post": {
+    "tags": [
+     "account"
+    ],
+    "operationId": "postLogout",
+    "summary": "Sign out",
+    "x-role": "user",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Empty"
+       },
+       "example": {}
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Empty"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "`bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`signed_out`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/password": {
+   "post": {
+    "tags": [
+     "account"
+    ],
+    "operationId": "postPassword",
+    "summary": "Change the own password",
+    "description": "Signs out all other devices.",
+    "x-role": "user",
+    "x-sandbox": false,
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PasswordInput"
+       },
+       "example": {
+        "current": "",
+        "next": ""
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Empty"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "`wrong_password`, `same`, `weak`, `short`, `bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`signed_out`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`fixed`, `bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "`blocked`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/setup": {
+   "get": {
+    "tags": [
+     "account"
+    ],
+    "operationId": "getSetup",
+    "summary": "State of the installation",
+    "x-role": "all",
+    "security": [],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Setup"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "account"
+    ],
+    "operationId": "postSetup",
+    "summary": "Create the first administrator",
+    "description": "The code is in the log of the server.",
+    "x-role": "all",
+    "x-sandbox": false,
+    "security": [],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SetupInput"
+       },
+       "example": {
+        "name": "",
+        "password": "",
+        "challenge": "",
+        "nonce": "",
+        "code": ""
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "headers": {
+       "Set-Cookie": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SignedIn"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "`challenge`, `bad_name`, `short`, `bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`bad_code`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`setup_done`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "`blocked`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/status": {
+   "get": {
+    "tags": [
+     "car"
+    ],
+    "operationId": "getStatus",
+    "summary": "Overview",
+    "x-role": "user",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "anyOf": [
+          {
+           "$ref": "#/components/schemas/Status"
+          },
+          {
+           "$ref": "#/components/schemas/NoCar"
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`signed_out`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/cockpit": {
+   "get": {
+    "tags": [
+     "car"
+    ],
+    "operationId": "getCockpit",
+    "summary": "Values and trip of the Cockpit",
+    "x-role": "user",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "anyOf": [
+          {
+           "$ref": "#/components/schemas/Cockpit"
+          },
+          {
+           "$ref": "#/components/schemas/NoCar"
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`signed_out`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/extras": {
+   "get": {
+    "tags": [
+     "car"
+    ],
+    "operationId": "getExtras",
+    "summary": "Today, week, battery, Sentry Mode",
+    "x-role": "user",
+    "parameters": [
+     {
+      "name": "tz",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      },
+      "description": "IANA time zone in which days begin; also as header X-Time-Zone. The one in the preferences comes first",
+      "example": "Europe/Berlin"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "anyOf": [
+          {
+           "$ref": "#/components/schemas/Extras"
+          },
+          {
+           "$ref": "#/components/schemas/NoCar"
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`signed_out`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/live": {
+   "get": {
+    "tags": [
+     "car"
+    ],
+    "operationId": "getLive",
+    "summary": "Live values as a stream",
+    "description": "Server-sent events that stay open. The first message has every known value, later ones only what changed; every 15 seconds comes one without values as a sign of life.",
+    "x-role": "user",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "text/event-stream": {
+        "schema": {
+         "$ref": "#/components/schemas/Frame"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`signed_out`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "`busy`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/drives": {
+   "get": {
+    "tags": [
+     "record"
+    ],
+    "operationId": "getDrives",
+    "summary": "Drives",
+    "x-role": "user",
+    "parameters": [
+     {
+      "name": "period",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "day",
+        "7d",
+        "week",
+        "month",
+        "year",
+        "all"
+       ]
+      },
+      "description": "Usually all",
+      "example": "month"
+     },
+     {
+      "name": "from",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "format": "date"
+      },
+      "description": "First day, together with to and in place of period"
+     },
+     {
+      "name": "to",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "format": "date"
+      },
+      "description": "Last day"
+     },
+     {
+      "name": "tz",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      },
+      "description": "IANA time zone in which days begin; also as header X-Time-Zone. The one in the preferences comes first",
+      "example": "Europe/Berlin"
+     },
+     {
+      "name": "page",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer"
+      },
+      "description": "Page, from 1"
+     },
+     {
+      "name": "size",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer"
+      },
+      "description": "5–50, usually 20",
+      "example": 5
+     },
+     {
+      "name": "before",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer"
+      },
+      "description": "Only what is older than this entry"
+     },
+     {
+      "name": "at",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer"
+      },
+      "description": "The page with this entry"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "anyOf": [
+          {
+           "$ref": "#/components/schemas/DriveList"
+          },
+          {
+           "$ref": "#/components/schemas/NoCar"
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`signed_out`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/drives/{id}": {
+   "get": {
+    "tags": [
+     "record"
+    ],
+    "operationId": "getDrivesId",
+    "summary": "One drive with its curves",
+    "x-role": "user",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      },
+      "example": 1
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DriveDetail"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`signed_out`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/drives/{id}/track.kml": {
+   "get": {
+    "tags": [
+     "record"
+    ],
+    "operationId": "getDrivesIdTrackKml",
+    "summary": "Track as KML",
+    "x-role": "user",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      },
+      "example": 1
+     },
+     {
+      "name": "tz",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      },
+      "description": "IANA time zone in which days begin; also as header X-Time-Zone. The one in the preferences comes first",
+      "example": "Europe/Berlin"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/vnd.google-earth.kml+xml": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`signed_out`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/drives/{id}/track.gpx": {
+   "get": {
+    "tags": [
+     "record"
+    ],
+    "operationId": "getDrivesIdTrackGpx",
+    "summary": "Track as GPX",
+    "x-role": "user",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      },
+      "example": 1
+     },
+     {
+      "name": "tz",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      },
+      "description": "IANA time zone in which days begin; also as header X-Time-Zone. The one in the preferences comes first",
+      "example": "Europe/Berlin"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/gpx+xml": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`signed_out`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/routes": {
+   "get": {
+    "tags": [
+     "record"
+    ],
+    "operationId": "getRoutes",
+    "summary": "Drives with their lines for a map",
+    "x-role": "user",
+    "parameters": [
+     {
+      "name": "period",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "day",
+        "7d",
+        "week",
+        "month",
+        "year",
+        "all"
+       ]
+      },
+      "description": "Usually all",
+      "example": "month"
+     },
+     {
+      "name": "from",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "format": "date"
+      },
+      "description": "First day, together with to and in place of period"
+     },
+     {
+      "name": "to",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "format": "date"
+      },
+      "description": "Last day"
+     },
+     {
+      "name": "tz",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      },
+      "description": "IANA time zone in which days begin; also as header X-Time-Zone. The one in the preferences comes first",
+      "example": "Europe/Berlin"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Routes"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`signed_out`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/charges": {
+   "get": {
+    "tags": [
+     "record"
+    ],
+    "operationId": "getCharges",
+    "summary": "Charges",
+    "x-role": "user",
+    "parameters": [
+     {
+      "name": "period",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "day",
+        "7d",
+        "week",
+        "month",
+        "year",
+        "all"
+       ]
+      },
+      "description": "Usually all",
+      "example": "month"
+     },
+     {
+      "name": "from",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "format": "date"
+      },
+      "description": "First day, together with to and in place of period"
+     },
+     {
+      "name": "to",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "format": "date"
+      },
+      "description": "Last day"
+     },
+     {
+      "name": "tz",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      },
+      "description": "IANA time zone in which days begin; also as header X-Time-Zone. The one in the preferences comes first",
+      "example": "Europe/Berlin"
+     },
+     {
+      "name": "page",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer"
+      },
+      "description": "Page, from 1"
+     },
+     {
+      "name": "size",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer"
+      },
+      "description": "5–50, usually 20",
+      "example": 5
+     },
+     {
+      "name": "before",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer"
+      },
+      "description": "Only what is older than this entry"
+     },
+     {
+      "name": "at",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer"
+      },
+      "description": "The page with this entry"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "anyOf": [
+          {
+           "$ref": "#/components/schemas/ChargeList"
+          },
+          {
+           "$ref": "#/components/schemas/NoCar"
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`signed_out`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/charges/{id}": {
+   "get": {
+    "tags": [
+     "record"
+    ],
+    "operationId": "getChargesId",
+    "summary": "One charge with its curves",
+    "x-role": "user",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      },
+      "example": 1
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ChargeDetail"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`signed_out`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/parking": {
+   "get": {
+    "tags": [
+     "record"
+    ],
+    "operationId": "getParking",
+    "summary": "Stays and their places",
+    "x-role": "user",
+    "parameters": [
+     {
+      "name": "period",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "day",
+        "7d",
+        "week",
+        "month",
+        "year",
+        "all"
+       ]
+      },
+      "description": "Usually all",
+      "example": "month"
+     },
+     {
+      "name": "from",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "format": "date"
+      },
+      "description": "First day, together with to and in place of period"
+     },
+     {
+      "name": "to",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "format": "date"
+      },
+      "description": "Last day"
+     },
+     {
+      "name": "tz",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      },
+      "description": "IANA time zone in which days begin; also as header X-Time-Zone. The one in the preferences comes first",
+      "example": "Europe/Berlin"
+     },
+     {
+      "name": "page",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer"
+      },
+      "description": "Page, from 1"
+     },
+     {
+      "name": "size",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer"
+      },
+      "description": "5–50, usually 20",
+      "example": 5
+     },
+     {
+      "name": "before",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer"
+      },
+      "description": "Only what is older than this entry"
+     },
+     {
+      "name": "at",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer"
+      },
+      "description": "The page with this entry"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "anyOf": [
+          {
+           "$ref": "#/components/schemas/StayList"
+          },
+          {
+           "$ref": "#/components/schemas/NoCar"
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`signed_out`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/parking/{id}": {
+   "get": {
+    "tags": [
+     "record"
+    ],
+    "operationId": "getParkingId",
+    "summary": "Temperatures of one stay",
+    "x-role": "user",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      },
+      "example": 1
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/StayDetail"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`signed_out`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/stats": {
+   "get": {
+    "tags": [
+     "record"
+    ],
+    "operationId": "getStats",
+    "summary": "Statistics",
+    "x-role": "user",
+    "parameters": [
+     {
+      "name": "period",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "day",
+        "7d",
+        "week",
+        "month",
+        "year",
+        "all"
+       ]
+      },
+      "description": "Usually all",
+      "example": "month"
+     },
+     {
+      "name": "from",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "format": "date"
+      },
+      "description": "First day, together with to and in place of period"
+     },
+     {
+      "name": "to",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "format": "date"
+      },
+      "description": "Last day"
+     },
+     {
+      "name": "tz",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      },
+      "description": "IANA time zone in which days begin; also as header X-Time-Zone. The one in the preferences comes first",
+      "example": "Europe/Berlin"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "anyOf": [
+          {
+           "$ref": "#/components/schemas/Stats"
+          },
+          {
+           "$ref": "#/components/schemas/NoCar"
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`signed_out`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/prefs": {
+   "get": {
+    "tags": [
+     "own"
+    ],
+    "operationId": "getPrefs",
+    "summary": "Preferences",
+    "x-role": "user",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Prefs"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`signed_out`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "own"
+    ],
+    "operationId": "postPrefs",
+    "summary": "Change preferences",
+    "x-role": "user",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PrefsInput"
+       },
+       "example": {
+        "pageSize": 20
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Prefs"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "`bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`signed_out`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/look": {
+   "get": {
+    "tags": [
+     "own"
+    ],
+    "operationId": "getLook",
+    "summary": "Picture of the car",
+    "x-role": "user",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LookState"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`signed_out`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "own"
+    ],
+    "operationId": "postLook",
+    "summary": "Choose the picture",
+    "x-role": "user",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LookInput"
+       },
+       "example": {
+        "model": "y",
+        "colour": "#1f6fe5"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OwnLook"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "`bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`signed_out`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/cockpits": {
+   "get": {
+    "tags": [
+     "own"
+    ],
+    "operationId": "getCockpits",
+    "summary": "Cockpit layouts",
+    "x-role": "user",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Layouts"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`signed_out`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "own"
+    ],
+    "operationId": "postCockpits",
+    "summary": "Save a new layout and use it",
+    "x-role": "user",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LayoutInput"
+       },
+       "example": {
+        "name": "Test",
+        "data": {
+         "bar": true,
+         "l": null,
+         "p": null,
+         "s": null
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SavedLayout"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "`bad_layout_name`, `bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`signed_out`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`too_many_layouts`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/cockpits/{id}": {
+   "post": {
+    "tags": [
+     "own"
+    ],
+    "operationId": "postCockpitsId",
+    "summary": "Change a layout",
+    "x-role": "user",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      },
+      "example": 1
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LayoutInput"
+       },
+       "example": {
+        "name": "Test",
+        "data": {
+         "bar": true,
+         "l": null,
+         "p": null,
+         "s": null
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SavedLayout"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "`bad_layout_name`, `bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`signed_out`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`missing_layout`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "own"
+    ],
+    "operationId": "deleteCockpitsId",
+    "summary": "Delete a layout",
+    "x-role": "user",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      },
+      "example": 1
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LayoutsLeft"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "`bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`signed_out`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`missing_layout`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/usecockpit": {
+   "post": {
+    "tags": [
+     "own"
+    ],
+    "operationId": "postUsecockpit",
+    "summary": "Choose the layout in use",
+    "x-role": "user",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/IdInput"
+       },
+       "example": {
+        "id": 0
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Empty"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "`bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`signed_out`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`missing_layout`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/options": {
+   "get": {
+    "tags": [
+     "admin"
+    ],
+    "operationId": "getOptions",
+    "summary": "Options",
+    "x-role": "user",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Options"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`signed_out`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "operationId": "postOptions",
+    "summary": "Change options",
+    "x-role": "admin",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/OptionsInput"
+       },
+       "example": {
+        "currency": "EUR",
+        "capacity": 75,
+        "price": 0.45
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Options"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "`bad_key`, `bad_capacity`, `bad_price`, `bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`signed_out`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/places": {
+   "get": {
+    "tags": [
+     "admin"
+    ],
+    "operationId": "getPlaces",
+    "summary": "Places",
+    "x-role": "admin",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Place"
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`signed_out`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "operationId": "postPlaces",
+    "summary": "Add a place",
+    "x-role": "admin",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PlaceInput"
+       },
+       "example": {
+        "name": "Garage",
+        "lat": 48.87,
+        "lon": 2.35,
+        "radius": 100,
+        "price": 0.28,
+        "fee": null
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Place"
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "`bad_place`, `bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`signed_out`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/places/{id}": {
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "operationId": "postPlacesId",
+    "summary": "Change a place",
+    "x-role": "admin",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      },
+      "example": 1
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PlaceInput"
+       },
+       "example": {
+        "name": "Garage",
+        "lat": 48.87,
+        "lon": 2.35,
+        "radius": 100,
+        "price": 0.28,
+        "fee": null
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Place"
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "`bad_place`, `bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`signed_out`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`missing_place`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "admin"
+    ],
+    "operationId": "deletePlacesId",
+    "summary": "Delete a place",
+    "x-role": "admin",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      },
+      "example": 1
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Place"
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "`bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`signed_out`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/cost/{id}": {
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "operationId": "postCostId",
+    "summary": "Enter the cost of a charge",
+    "x-role": "admin",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      },
+      "example": 1
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CostInput"
+       },
+       "example": {
+        "cost": 12.5
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Empty"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "`bad_place`, `bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`signed_out`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`missing_place`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/users": {
+   "get": {
+    "tags": [
+     "admin"
+    ],
+    "operationId": "getUsers",
+    "summary": "Accounts",
+    "x-role": "admin",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Account"
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`signed_out`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "operationId": "postUsers",
+    "summary": "Add an account",
+    "x-role": "admin",
+    "x-sandbox": false,
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/NewAccount"
+       },
+       "example": {
+        "name": "",
+        "role": "user",
+        "password": ""
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Account"
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "`bad_name`, `short`, `bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`signed_out`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`taken`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/users/{id}": {
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "operationId": "postUsersId",
+    "summary": "Change an account",
+    "x-role": "admin",
+    "x-sandbox": false,
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      },
+      "example": 1
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AccountInput"
+       },
+       "example": {
+        "name": "",
+        "role": "user"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Account"
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "`bad_name`, `short`, `bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`signed_out`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`missing`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`taken`, `last_admin`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "admin"
+    ],
+    "operationId": "deleteUsersId",
+    "summary": "Delete an account",
+    "x-role": "admin",
+    "x-sandbox": false,
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      },
+      "example": 1
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Account"
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "`bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`signed_out`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`missing`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`self`, `last_admin`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/checks": {
+   "get": {
+    "tags": [
+     "admin"
+    ],
+    "operationId": "getChecks",
+    "summary": "What works and what is missing",
+    "x-role": "admin",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Checks"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`signed_out`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/source": {
+   "get": {
+    "tags": [
+     "admin"
+    ],
+    "operationId": "getSource",
+    "summary": "Connection to Tesla",
+    "description": "Tokens never come out again.",
+    "x-role": "admin",
+    "x-sandbox": false,
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Source"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`signed_out`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "operationId": "postSource",
+    "summary": "Choose the source and connect",
+    "x-role": "admin",
+    "x-sandbox": false,
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SourceInput"
+       },
+       "example": {
+        "kind": "owner",
+        "region": "world",
+        "token": "",
+        "agree": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Source"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "`bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`signed_out`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`no_consent`, `forbidden`, `bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`source_fixed`, `source_busy`, `source_not_ready`, `source_no_car`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "502": {
+      "description": "`source_login`, `source_refused`, `source_limit`, `source_unreachable`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "admin"
+    ],
+    "operationId": "deleteSource",
+    "summary": "Disconnect and forget the token",
+    "x-role": "admin",
+    "x-sandbox": false,
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Source"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "`bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`signed_out`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`source_fixed`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/usecar": {
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "operationId": "postUsecar",
+    "summary": "Choose the car of the account",
+    "x-role": "admin",
+    "x-sandbox": false,
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CarInput"
+       },
+       "example": {
+        "key": ""
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Source"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "`bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`signed_out`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`source_fixed`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/setupdone": {
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "operationId": "postSetupdone",
+    "summary": "Finish the first steps",
+    "x-role": "admin",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Empty"
+       },
+       "example": {}
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Empty"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "`bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`signed_out`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/db": {
+   "get": {
+    "tags": [
+     "database"
+    ],
+    "operationId": "getDb",
+    "summary": "Files and tables",
+    "x-role": "admin",
+    "x-sandbox": false,
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DbInfo"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "`bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`signed_out`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/db/rows": {
+   "get": {
+    "tags": [
+     "database"
+    ],
+    "operationId": "getDbRows",
+    "summary": "Rows of a table",
+    "x-role": "admin",
+    "x-sandbox": false,
+    "parameters": [
+     {
+      "name": "file",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "history",
+        "auth"
+       ]
+      },
+      "example": "history"
+     },
+     {
+      "name": "table",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      },
+      "example": "drives"
+     },
+     {
+      "name": "page",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "name": "size",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer"
+      },
+      "description": "5–50"
+     },
+     {
+      "name": "sort",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      },
+      "description": "Column"
+     },
+     {
+      "name": "desc",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer"
+      },
+      "description": "1 = descending"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DbRows"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "`missing_table`, `bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`signed_out`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "`busy`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/db/query": {
+   "post": {
+    "tags": [
+     "database"
+    ],
+    "operationId": "postDbQuery",
+    "summary": "Reading SQL query",
+    "x-role": "admin",
+    "x-sandbox": false,
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SqlInput"
+       },
+       "example": {
+        "sql": "SELECT count(*) AS n FROM drives"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DbResult"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "`bad_sql`, `bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`signed_out`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "408": {
+      "description": "`too_slow`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "`busy`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/db/job": {
+   "get": {
+    "tags": [
+     "database"
+    ],
+    "operationId": "getDbJob",
+    "summary": "Progress of the job",
+    "x-role": "admin",
+    "x-sandbox": false,
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "anyOf": [
+          {
+           "$ref": "#/components/schemas/Job"
+          },
+          {
+           "type": "null"
+          }
+         ]
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "`bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`signed_out`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/db/stop": {
+   "post": {
+    "tags": [
+     "database"
+    ],
+    "operationId": "postDbStop",
+    "summary": "Stop the job",
+    "x-role": "admin",
+    "x-sandbox": false,
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Empty"
+       },
+       "example": {}
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "anyOf": [
+          {
+           "$ref": "#/components/schemas/Job"
+          },
+          {
+           "type": "null"
+          }
+         ]
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "`bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`signed_out`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/db/check": {
+   "post": {
+    "tags": [
+     "database"
+    ],
+    "operationId": "postDbCheck",
+    "summary": "Check the files",
+    "x-role": "admin",
+    "x-sandbox": false,
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Empty"
+       },
+       "example": {}
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Job"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "`bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`signed_out`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`db_busy`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/db/backups": {
+   "get": {
+    "tags": [
+     "database"
+    ],
+    "operationId": "getDbBackups",
+    "summary": "Backups on the server",
+    "x-role": "admin",
+    "x-sandbox": false,
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Backup"
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "`bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`signed_out`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "database"
+    ],
+    "operationId": "postDbBackups",
+    "summary": "Make a backup",
+    "x-role": "admin",
+    "x-sandbox": false,
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Empty"
+       },
+       "example": {}
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Job"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "`bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`signed_out`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`db_busy`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/db/backups/{name}": {
+   "get": {
+    "tags": [
+     "database"
+    ],
+    "operationId": "getDbBackupsName",
+    "summary": "Download a backup",
+    "x-role": "admin",
+    "x-sandbox": false,
+    "parameters": [
+     {
+      "name": "name",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/gzip": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "`bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`signed_out`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`missing_backup`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "database"
+    ],
+    "operationId": "deleteDbBackupsName",
+    "summary": "Delete a backup",
+    "x-role": "admin",
+    "x-sandbox": false,
+    "parameters": [
+     {
+      "name": "name",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Backup"
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "`bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`signed_out`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`missing_backup`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`db_busy`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/db/export": {
+   "get": {
+    "tags": [
+     "database"
+    ],
+    "operationId": "getDbExport",
+    "summary": "Export one table, or everything",
+    "x-role": "admin",
+    "x-sandbox": false,
+    "parameters": [
+     {
+      "name": "table",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      },
+      "description": "Without it: everything as ndjson.gz"
+     },
+     {
+      "name": "format",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "json",
+        "csv"
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/octet-stream": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "`missing_table`, `bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`signed_out`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "`busy`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/db/upload": {
+   "post": {
+    "tags": [
+     "database"
+    ],
+    "operationId": "postDbUpload",
+    "summary": "Begin an upload",
+    "x-role": "admin",
+    "x-sandbox": false,
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/UploadInput"
+       },
+       "example": {
+        "size": 1
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Upload"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "`bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`signed_out`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`db_busy`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "507": {
+      "description": "`no_space`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/db/part": {
+   "post": {
+    "tags": [
+     "database"
+    ],
+    "operationId": "postDbPart",
+    "summary": "Send one piece",
+    "x-role": "admin",
+    "x-sandbox": false,
+    "parameters": [
+     {
+      "name": "id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "name": "at",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer"
+      },
+      "description": "Bytes sent so far",
+      "example": 0
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/octet-stream": {
+       "schema": {}
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Got"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "`bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`signed_out`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`bad_upload`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/db/inspect": {
+   "post": {
+    "tags": [
+     "database"
+    ],
+    "operationId": "postDbInspect",
+    "summary": "Look into the uploaded file",
+    "x-role": "admin",
+    "x-sandbox": false,
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/IdInput"
+       },
+       "example": {
+        "id": 1
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Job"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "`bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`signed_out`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`bad_upload`, `db_busy`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/db/import": {
+   "post": {
+    "tags": [
+     "database"
+    ],
+    "operationId": "postDbImport",
+    "summary": "Add what is missing",
+    "x-role": "admin",
+    "x-sandbox": false,
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ImportInput"
+       },
+       "example": {}
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Job"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "`bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`signed_out`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`bad_upload`, `not_inside`, `db_busy`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/db/restore": {
+   "post": {
+    "tags": [
+     "database"
+    ],
+    "operationId": "postDbRestore",
+    "summary": "Replace everything",
+    "x-role": "admin",
+    "x-sandbox": false,
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RestoreInput"
+       },
+       "example": {
+        "sure": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Job"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "`bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`signed_out`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`missing_backup`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`bad_upload`, `db_busy`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/db/pace": {
+   "get": {
+    "tags": [
+     "database"
+    ],
+    "operationId": "getDbPace",
+    "summary": "How often lines are recorded",
+    "x-role": "admin",
+    "x-sandbox": false,
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Pace"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "`bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`signed_out`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "database"
+    ],
+    "operationId": "postDbPace",
+    "summary": "Change how often",
+    "x-role": "admin",
+    "x-sandbox": false,
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PaceInput"
+       },
+       "example": {
+        "drive": 1,
+        "charge": 1
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Pace"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "`bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`signed_out`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "components": {
+  "securitySchemes": {
+   "session": {
+    "type": "apiKey",
+    "in": "cookie",
+    "name": "nikolane_sid",
+    "description": "Over https the name is __Host-nikolane_sid, in the sandbox nikolane_sandbox or __Host-nikolane_sandbox."
+   }
+  },
+  "schemas": {
+   "Error": {
+    "type": "object",
+    "properties": {
+     "error": {
+      "type": "string",
+      "description": "One of the codes below"
+     },
+     "minutes": {
+      "type": "integer",
+      "description": "With blocked"
+     },
+     "detail": {
+      "type": "string",
+      "description": "With bad_sql"
+     }
+    },
+    "required": [
+     "error"
+    ]
+   },
+   "Empty": {
+    "type": "object",
+    "properties": {}
+   },
+   "NoCar": {
+    "type": "object",
+    "properties": {
+     "source": {
+      "type": "string",
+      "enum": [
+       "off",
+       "connecting",
+       "ok",
+       "unreachable",
+       "limit",
+       "login",
+       "refused",
+       "no_car"
+      ],
+      "description": "How the connection to Tesla is doing"
+     },
+     "car": {
+      "description": "Nothing is known about a car yet"
+     }
+    }
+   },
+   "User": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "name": {
+      "type": "string"
+     },
+     "role": {
+      "type": "string",
+      "enum": [
+       "admin",
+       "user"
+      ]
+     },
+     "fixed": {
+      "type": "boolean",
+      "description": "A shared account whose password stays"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "role"
+    ]
+   },
+   "SignedIn": {
+    "type": "object",
+    "properties": {
+     "user": {
+      "$ref": "#/components/schemas/User"
+     }
+    },
+    "required": [
+     "user"
+    ]
+   },
+   "Challenge": {
+    "type": "object",
+    "properties": {
+     "challenge": {
+      "type": "string"
+     },
+     "bits": {
+      "type": "integer",
+      "description": "Leading zero bits wanted"
+     }
+    },
+    "required": [
+     "challenge",
+     "bits"
+    ]
+   },
+   "Setup": {
+    "type": "object",
+    "properties": {
+     "needed": {
+      "type": "boolean",
+      "description": "No account exists yet"
+     },
+     "open": {
+      "type": "boolean",
+      "description": "The first steps are not finished"
+     },
+     "login": {
+      "$ref": "#/components/schemas/SharedLogin"
+     }
+    },
+    "required": [
+     "needed",
+     "open"
+    ]
+   },
+   "SharedLogin": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "password": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "password"
+    ]
+   },
+   "Checks": {
+    "type": "object",
+    "properties": {
+     "source": {
+      "type": "string",
+      "enum": [
+       "off",
+       "connecting",
+       "ok",
+       "unreachable",
+       "limit",
+       "login",
+       "refused",
+       "no_car"
+      ],
+      "description": "How the connection to Tesla is doing"
+     },
+     "car": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Name of the car"
+     },
+     "capacity": {
+      "type": "boolean"
+     },
+     "price": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "source",
+     "car",
+     "capacity",
+     "price"
+    ]
+   },
+   "Status": {
+    "type": "object",
+    "properties": {
+     "source": {
+      "type": "string",
+      "enum": [
+       "off",
+       "connecting",
+       "ok",
+       "unreachable",
+       "limit",
+       "login",
+       "refused",
+       "no_car"
+      ],
+      "description": "How the connection to Tesla is doing"
+     },
+     "car": {
+      "$ref": "#/components/schemas/StatusCar"
+     },
+     "state": {
+      "type": "string",
+      "enum": [
+       "parked",
+       "driving",
+       "charging"
+      ]
+     },
+     "connection": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "online, asleep, offline …"
+     },
+     "updated": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "level": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "%"
+     },
+     "rangeKm": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "lat": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "lon": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "inside": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "°C"
+     },
+     "outside": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "°C"
+     },
+     "odometer": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "km"
+     },
+     "version": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Software"
+     },
+     "tyres": {
+      "type": "array",
+      "prefixItems": [
+       {
+        "type": [
+         "number",
+         "null"
+        ]
+       },
+       {
+        "type": [
+         "number",
+         "null"
+        ]
+       },
+       {
+        "type": [
+         "number",
+         "null"
+        ]
+       },
+       {
+        "type": [
+         "number",
+         "null"
+        ]
+       }
+      ],
+      "minItems": 4,
+      "maxItems": 4,
+      "description": "bar; front left, front right, rear left, rear right"
+     },
+     "place": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "since": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time",
+      "description": "Since when it is in this state"
+     },
+     "charge": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ChargeNow"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "drive": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/DriveNow"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "lastDrive": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Drive"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "source",
+     "car",
+     "state",
+     "connection",
+     "updated",
+     "level",
+     "rangeKm",
+     "lat",
+     "lon",
+     "inside",
+     "outside",
+     "odometer",
+     "version",
+     "tyres",
+     "place",
+     "since",
+     "charge",
+     "drive",
+     "lastDrive"
+    ]
+   },
+   "StatusCar": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "model": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "badge": {
+      "type": [
+       "string",
+       "null"
+      ]
+     }
+    },
+    "required": [
+     "name",
+     "model",
+     "badge"
+    ]
+   },
+   "ChargeNow": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "kw": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "kwh": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "cost": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Estimate"
+     }
+    },
+    "required": [
+     "id",
+     "kw",
+     "kwh",
+     "cost"
+    ]
+   },
+   "DriveNow": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "speed": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "km/h"
+     },
+     "kw": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "km": {
+      "type": [
+       "number",
+       "null"
+      ]
+     }
+    },
+    "required": [
+     "id",
+     "speed",
+     "kw",
+     "km"
+    ]
+   },
+   "Cockpit": {
+    "type": "object",
+    "properties": {
+     "car": {
+      "$ref": "#/components/schemas/CockpitCar"
+     },
+     "driving": {
+      "type": "boolean"
+     },
+     "age": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Milliseconds since the newest value"
+     },
+     "now": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/CockpitNow"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "trip": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Trip"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The current drive or the last one"
+     }
+    },
+    "required": [
+     "car",
+     "driving",
+     "age",
+     "now",
+     "trip"
+    ]
+   },
+   "CockpitCar": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "model": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "rangeType": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "model",
+     "rangeType"
+    ]
+   },
+   "CockpitNow": {
+    "type": "object",
+    "properties": {
+     "lat": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "lon": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "speed": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "km/h"
+     },
+     "power": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "kW"
+     },
+     "elevation": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "m"
+     },
+     "odometer": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "km"
+     },
+     "level": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "%"
+     },
+     "range_km": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "climate": {
+      "type": [
+       "boolean",
+       "null"
+      ]
+     },
+     "inside": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "°C"
+     },
+     "outside": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "°C"
+     },
+     "fl": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "bar"
+     },
+     "fr": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "bar"
+     },
+     "rl": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "bar"
+     },
+     "rr": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "bar"
+     }
+    },
+    "required": [
+     "lat",
+     "lon",
+     "speed",
+     "power",
+     "elevation",
+     "odometer",
+     "level",
+     "range_km",
+     "climate",
+     "inside",
+     "outside",
+     "fl",
+     "fr",
+     "rl",
+     "rr"
+    ]
+   },
+   "Trip": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "live": {
+      "type": "boolean"
+     },
+     "min": {
+      "type": "number"
+     },
+     "km": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "maxSpeed": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "levelA": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "levelB": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "kwh": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "use": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Wh/km"
+     },
+     "useAll": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Wh/km of all drives"
+     },
+     "curve": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Curve"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "track": {
+      "type": "array",
+      "items": {
+       "type": "array",
+       "prefixItems": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "number"
+        },
+        {
+         "type": [
+          "number",
+          "null"
+         ]
+        }
+       ],
+       "minItems": 3,
+       "maxItems": 3
+      },
+      "description": "Latitude, longitude, height"
+     }
+    },
+    "required": [
+     "id",
+     "live",
+     "min",
+     "km",
+     "maxSpeed",
+     "levelA",
+     "levelB",
+     "kwh",
+     "use",
+     "useAll",
+     "curve",
+     "track"
+    ]
+   },
+   "Curve": {
+    "type": "object",
+    "properties": {
+     "step": {
+      "type": "number",
+      "description": "km"
+     },
+     "points": {
+      "type": "array",
+      "items": {
+       "type": "array",
+       "prefixItems": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "number"
+        }
+       ],
+       "minItems": 2,
+       "maxItems": 2
+      },
+      "description": "km, Wh/km"
+     }
+    },
+    "required": [
+     "step",
+     "points"
+    ]
+   },
+   "Extras": {
+    "type": "object",
+    "properties": {
+     "now": {
+      "type": "integer",
+      "format": "int64",
+      "example": 1798293600000
+     },
+     "model": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "today": {
+      "$ref": "#/components/schemas/DriveSum"
+     },
+     "week": {
+      "$ref": "#/components/schemas/Week"
+     },
+     "health": {
+      "$ref": "#/components/schemas/Health"
+     },
+     "charge": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Charge"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "parking": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Stay"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "day": {
+      "type": "array",
+      "items": {
+       "type": "array",
+       "prefixItems": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "integer",
+         "format": "int64",
+         "example": 1798293600000
+        },
+        {
+         "type": "integer",
+         "format": "int64",
+         "example": 1798293600000
+        }
+       ],
+       "minItems": 3,
+       "maxItems": 3
+      },
+      "description": "States of the last 24 hours"
+     },
+     "software": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Software"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "sentry": {
+      "$ref": "#/components/schemas/Sentry"
+     }
+    },
+    "required": [
+     "now",
+     "model",
+     "today",
+     "week",
+     "health",
+     "charge",
+     "parking",
+     "day",
+     "software",
+     "sentry"
+    ]
+   },
+   "Week": {
+    "type": "object",
+    "properties": {
+     "n": {
+      "type": "integer",
+      "description": "Number of drives"
+     },
+     "km": {
+      "type": "number"
+     },
+     "min": {
+      "type": "number",
+      "description": "Minutes"
+     },
+     "max_speed": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "km/h"
+     },
+     "longest": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Longest drive in km"
+     },
+     "outside": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "°C, weighted by distance"
+     },
+     "used": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "kWh"
+     },
+     "whkm": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Wh/km"
+     },
+     "measured": {
+      "type": "boolean",
+      "description": "Energy from the measured power, as the rate of the car is not known yet"
+     },
+     "bars": {
+      "type": "array",
+      "items": {
+       "type": "number"
+      },
+      "description": "km per day"
+     },
+     "first": {
+      "type": "string",
+      "format": "date"
+     }
+    },
+    "required": [
+     "n",
+     "km",
+     "min",
+     "max_speed",
+     "longest",
+     "outside",
+     "used",
+     "whkm",
+     "measured",
+     "bars",
+     "first"
+    ]
+   },
+   "Health": {
+    "type": "object",
+    "properties": {
+     "fullKm": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Range of a full battery"
+     },
+     "vsNew": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Difference to a new battery in %"
+     },
+     "kwh": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Capacity"
+     },
+     "cycles": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Full charges so far"
+     }
+    },
+    "required": [
+     "fullKm",
+     "vsNew",
+     "kwh",
+     "cycles"
+    ]
+   },
+   "Software": {
+    "type": "object",
+    "properties": {
+     "version": {
+      "type": "string"
+     },
+     "since": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "format": "int64",
+      "example": 1798293600000
+     }
+    },
+    "required": [
+     "version",
+     "since"
+    ]
+   },
+   "Sentry": {
+    "type": "object",
+    "properties": {
+     "since": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "format": "int64",
+      "example": 1798293600000
+     },
+     "today": {
+      "type": "number",
+      "description": "Minutes"
+     },
+     "known": {
+      "type": "number",
+      "description": "Minutes"
+     }
+    },
+    "required": [
+     "since",
+     "today",
+     "known"
+    ]
+   },
+   "Battery": {
+    "type": "object",
+    "properties": {
+     "fullKm": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Range of a full battery"
+     },
+     "vsNew": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Difference to a new battery in %"
+     },
+     "kwh": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Capacity"
+     }
+    },
+    "required": [
+     "fullKm",
+     "vsNew",
+     "kwh"
+    ]
+   },
+   "Drive": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "start_date": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "end_date": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "distance": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "km"
+     },
+     "duration_min": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "Minutes"
+     },
+     "speed_max": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "km/h"
+     },
+     "outside_temp_avg": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "°C"
+     },
+     "from_place": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "to_place": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "start_level": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Battery in %"
+     },
+     "end_level": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Battery in %"
+     },
+     "kwh": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Energy used"
+     },
+     "partial": {
+      "type": "boolean",
+      "description": "Beginning or end was not recorded"
+     }
+    },
+    "required": [
+     "id",
+     "start_date",
+     "end_date",
+     "distance",
+     "duration_min",
+     "speed_max",
+     "outside_temp_avg",
+     "from_place",
+     "to_place",
+     "start_level",
+     "end_level",
+     "kwh",
+     "partial"
+    ]
+   },
+   "DriveSum": {
+    "type": "object",
+    "properties": {
+     "n": {
+      "type": "integer",
+      "description": "Number of drives"
+     },
+     "km": {
+      "type": "number"
+     },
+     "min": {
+      "type": "number",
+      "description": "Minutes"
+     },
+     "max_speed": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "km/h"
+     },
+     "longest": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Longest drive in km"
+     },
+     "outside": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "°C, weighted by distance"
+     },
+     "used": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "kWh"
+     },
+     "whkm": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Wh/km"
+     },
+     "measured": {
+      "type": "boolean",
+      "description": "Energy from the measured power, as the rate of the car is not known yet"
+     }
+    },
+    "required": [
+     "n",
+     "km",
+     "min",
+     "max_speed",
+     "longest",
+     "outside",
+     "used",
+     "whkm",
+     "measured"
+    ]
+   },
+   "DriveList": {
+    "type": "object",
+    "properties": {
+     "from": {
+      "type": "string",
+      "format": "date",
+      "description": "First day"
+     },
+     "to": {
+      "type": "string",
+      "format": "date",
+      "description": "Last day, included"
+     },
+     "today": {
+      "type": "string",
+      "format": "date",
+      "description": "Today in the chosen time zone"
+     },
+     "sum": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/DriveSum"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "null when asked with before"
+     },
+     "items": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Drive"
+      },
+      "description": "Newest first"
+     },
+     "pages": {
+      "type": "integer",
+      "description": "Number of pages"
+     },
+     "total": {
+      "type": "integer",
+      "description": "Number of entries"
+     },
+     "page": {
+      "type": "integer",
+      "description": "This page; missing when asked with before"
+     },
+     "more": {
+      "type": "boolean",
+      "description": "Whether more follow"
+     }
+    },
+    "required": [
+     "from",
+     "to",
+     "today",
+     "sum",
+     "items",
+     "pages",
+     "total",
+     "more"
+    ]
+   },
+   "DriveDetail": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "start_date": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "end_date": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "distance": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "km"
+     },
+     "duration_min": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "Minutes"
+     },
+     "speed_max": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "km/h"
+     },
+     "outside_temp_avg": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "°C"
+     },
+     "from_place": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "to_place": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "start_level": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Battery in %"
+     },
+     "end_level": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Battery in %"
+     },
+     "kwh": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Energy used"
+     },
+     "partial": {
+      "type": "boolean",
+      "description": "Beginning or end was not recorded"
+     },
+     "odometer": {
+      "type": "array",
+      "prefixItems": [
+       {
+        "type": [
+         "number",
+         "null"
+        ]
+       },
+       {
+        "type": [
+         "number",
+         "null"
+        ]
+       }
+      ],
+      "minItems": 2,
+      "maxItems": 2,
+      "description": "km at both ends"
+     },
+     "from": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "format": "int64",
+      "example": 1798293600000
+     },
+     "to": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "format": "int64",
+      "example": 1798293600000
+     },
+     "best": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/BestUse"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Use at which 1 km costs 1 km of range"
+     },
+     "use": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/UseAt"
+      }
+     },
+     "points": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/DrivePoint"
+      },
+      "description": "At most about 400"
+     }
+    },
+    "required": [
+     "id",
+     "start_date",
+     "end_date",
+     "distance",
+     "duration_min",
+     "speed_max",
+     "outside_temp_avg",
+     "from_place",
+     "to_place",
+     "start_level",
+     "end_level",
+     "kwh",
+     "partial",
+     "odometer",
+     "from",
+     "to",
+     "best",
+     "use",
+     "points"
+    ]
+   },
+   "BestUse": {
+    "type": "object",
+    "properties": {
+     "use": {
+      "type": "number",
+      "description": "Wh/km"
+     },
+     "estimated": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "use",
+     "estimated"
+    ]
+   },
+   "UseAt": {
+    "type": "object",
+    "properties": {
+     "at": {
+      "type": "integer",
+      "format": "int64",
+      "example": 1798293600000
+     },
+     "use": {
+      "type": "number",
+      "description": "Wh/km"
+     }
+    },
+    "required": [
+     "at",
+     "use"
+    ]
+   },
+   "DrivePoint": {
+    "type": "object",
+    "properties": {
+     "at": {
+      "type": "integer",
+      "format": "int64",
+      "example": 1798293600000
+     },
+     "lat": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "lon": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "speed": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "km/h"
+     },
+     "elevation": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "m"
+     },
+     "inside": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "°C"
+     },
+     "outside": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "°C"
+     }
+    },
+    "required": [
+     "at",
+     "lat",
+     "lon",
+     "speed",
+     "elevation",
+     "inside",
+     "outside"
+    ]
+   },
+   "Charge": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "start_date": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "end_date": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time",
+      "description": "null while charging"
+     },
+     "kwh": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Energy added"
+     },
+     "cost": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "In the currency of the options"
+     },
+     "standard": {
+      "type": "boolean",
+      "description": "Cost worked out with the default price"
+     },
+     "start_level": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "%"
+     },
+     "end_level": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "%"
+     },
+     "duration_min": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "Minutes"
+     },
+     "place": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "peak_kw": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "kW"
+     },
+     "dc": {
+      "type": "boolean",
+      "description": "Fast charging with direct current"
+     },
+     "partial": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "id",
+     "start_date",
+     "end_date",
+     "kwh",
+     "cost",
+     "standard",
+     "start_level",
+     "end_level",
+     "duration_min",
+     "place",
+     "peak_kw",
+     "dc",
+     "partial"
+    ]
+   },
+   "ChargeSum": {
+    "type": "object",
+    "properties": {
+     "n": {
+      "type": "integer"
+     },
+     "kwh": {
+      "type": "number"
+     },
+     "cost": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "min": {
+      "type": "number",
+      "description": "Minutes"
+     },
+     "price": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Average price per kWh"
+     },
+     "peak": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "kW"
+     },
+     "dc": {
+      "type": "number",
+      "description": "kWh charged with direct current"
+     },
+     "efficiency": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Added energy of what left the plug, in %"
+     }
+    },
+    "required": [
+     "n",
+     "kwh",
+     "cost",
+     "min",
+     "price",
+     "peak",
+     "dc",
+     "efficiency"
+    ]
+   },
+   "ChargeList": {
+    "type": "object",
+    "properties": {
+     "from": {
+      "type": "string",
+      "format": "date",
+      "description": "First day"
+     },
+     "to": {
+      "type": "string",
+      "format": "date",
+      "description": "Last day, included"
+     },
+     "today": {
+      "type": "string",
+      "format": "date",
+      "description": "Today in the chosen time zone"
+     },
+     "sum": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ChargeSum"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "items": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Charge"
+      },
+      "description": "Newest first"
+     },
+     "pages": {
+      "type": "integer",
+      "description": "Number of pages"
+     },
+     "total": {
+      "type": "integer",
+      "description": "Number of entries"
+     },
+     "page": {
+      "type": "integer",
+      "description": "This page; missing when asked with before"
+     },
+     "more": {
+      "type": "boolean",
+      "description": "Whether more follow"
+     }
+    },
+    "required": [
+     "from",
+     "to",
+     "today",
+     "sum",
+     "items",
+     "pages",
+     "total",
+     "more"
+    ]
+   },
+   "ChargeDetail": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "start_date": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "end_date": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time",
+      "description": "null while charging"
+     },
+     "kwh": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Energy added"
+     },
+     "cost": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "In the currency of the options"
+     },
+     "standard": {
+      "type": "boolean",
+      "description": "Cost worked out with the default price"
+     },
+     "start_level": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "%"
+     },
+     "end_level": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "%"
+     },
+     "duration_min": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "Minutes"
+     },
+     "place": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "peak_kw": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "kW"
+     },
+     "dc": {
+      "type": "boolean",
+      "description": "Fast charging with direct current"
+     },
+     "partial": {
+      "type": "boolean"
+     },
+     "from": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "format": "int64",
+      "example": 1798293600000
+     },
+     "to": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "format": "int64",
+      "example": 1798293600000
+     },
+     "points": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/ChargePoint"
+      }
+     }
+    },
+    "required": [
+     "id",
+     "start_date",
+     "end_date",
+     "kwh",
+     "cost",
+     "standard",
+     "start_level",
+     "end_level",
+     "duration_min",
+     "place",
+     "peak_kw",
+     "dc",
+     "partial",
+     "from",
+     "to",
+     "points"
+    ]
+   },
+   "ChargePoint": {
+    "type": "object",
+    "properties": {
+     "at": {
+      "type": "integer",
+      "format": "int64",
+      "example": 1798293600000
+     },
+     "kw": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "level": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "%"
+     },
+     "inside": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "°C"
+     },
+     "outside": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "°C"
+     }
+    },
+    "required": [
+     "at",
+     "kw",
+     "level",
+     "inside",
+     "outside"
+    ]
+   },
+   "Stay": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer",
+      "description": "Number of the drive before it, 0 before the first drive"
+     },
+     "from": {
+      "type": "integer",
+      "format": "int64",
+      "example": 1798293600000
+     },
+     "to": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "format": "int64",
+      "example": 1798293600000,
+      "description": "null while the car still stands there"
+     },
+     "min": {
+      "type": "number",
+      "description": "Minutes"
+     },
+     "lat": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "lon": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "place": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "levelA": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "% at the start"
+     },
+     "levelB": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "% at the end"
+     },
+     "km": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Range lost"
+     },
+     "level": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "% lost"
+     },
+     "kwh": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Energy lost"
+     },
+     "estimated": {
+      "type": "boolean"
+     },
+     "charges": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/StayCharge"
+      }
+     },
+     "chargeMin": {
+      "type": "number",
+      "description": "Minutes of charging"
+     },
+     "asleep": {
+      "type": "number",
+      "description": "Minutes asleep"
+     },
+     "sentry": {
+      "type": "number",
+      "description": "Minutes with Sentry Mode"
+     },
+     "known": {
+      "type": "number",
+      "description": "Minutes for which Sentry Mode is known"
+     },
+     "watch": {
+      "type": "array",
+      "items": {
+       "type": "array",
+       "prefixItems": [
+        {
+         "type": "integer",
+         "format": "int64",
+         "example": 1798293600000
+        },
+        {
+         "type": "integer",
+         "format": "int64",
+         "example": 1798293600000
+        }
+       ],
+       "minItems": 2,
+       "maxItems": 2
+      },
+      "description": "Times with Sentry Mode, at most 50"
+     }
+    },
+    "required": [
+     "id",
+     "from",
+     "to",
+     "min",
+     "lat",
+     "lon",
+     "place",
+     "levelA",
+     "levelB",
+     "km",
+     "level",
+     "kwh",
+     "estimated",
+     "charges",
+     "chargeMin",
+     "asleep",
+     "sentry",
+     "known",
+     "watch"
+    ]
+   },
+   "StayCharge": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "kwh": {
+      "type": [
+       "number",
+       "null"
+      ]
+     }
+    },
+    "required": [
+     "id",
+     "kwh"
+    ]
+   },
+   "StayItem": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer",
+      "description": "Number of the drive before it, 0 before the first drive"
+     },
+     "from": {
+      "type": "integer",
+      "format": "int64",
+      "example": 1798293600000
+     },
+     "to": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "format": "int64",
+      "example": 1798293600000,
+      "description": "null while the car still stands there"
+     },
+     "min": {
+      "type": "number",
+      "description": "Minutes"
+     },
+     "lat": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "lon": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "place": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "levelA": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "% at the start"
+     },
+     "levelB": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "% at the end"
+     },
+     "km": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Range lost"
+     },
+     "level": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "% lost"
+     },
+     "kwh": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Energy lost"
+     },
+     "estimated": {
+      "type": "boolean"
+     },
+     "charges": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/StayCharge"
+      }
+     },
+     "chargeMin": {
+      "type": "number",
+      "description": "Minutes of charging"
+     },
+     "asleep": {
+      "type": "number",
+      "description": "Minutes asleep"
+     },
+     "sentry": {
+      "type": "number",
+      "description": "Minutes with Sentry Mode"
+     },
+     "known": {
+      "type": "number",
+      "description": "Minutes for which Sentry Mode is known"
+     },
+     "watch": {
+      "type": "array",
+      "items": {
+       "type": "array",
+       "prefixItems": [
+        {
+         "type": "integer",
+         "format": "int64",
+         "example": 1798293600000
+        },
+        {
+         "type": "integer",
+         "format": "int64",
+         "example": 1798293600000
+        }
+       ],
+       "minItems": 2,
+       "maxItems": 2
+      },
+      "description": "Times with Sentry Mode, at most 50"
+     },
+     "no": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "Number of its place in places"
+     }
+    },
+    "required": [
+     "id",
+     "from",
+     "to",
+     "min",
+     "lat",
+     "lon",
+     "place",
+     "levelA",
+     "levelB",
+     "km",
+     "level",
+     "kwh",
+     "estimated",
+     "charges",
+     "chargeMin",
+     "asleep",
+     "sentry",
+     "known",
+     "watch",
+     "no"
+    ]
+   },
+   "StaySum": {
+    "type": "object",
+    "properties": {
+     "n": {
+      "type": "integer"
+     },
+     "min": {
+      "type": "number"
+     },
+     "km": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Range lost"
+     },
+     "kwh": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "level": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "%"
+     },
+     "estimated": {
+      "type": "boolean"
+     },
+     "asleep": {
+      "type": "number",
+      "description": "Minutes"
+     },
+     "sentry": {
+      "type": "number",
+      "description": "Minutes"
+     },
+     "known": {
+      "type": "number",
+      "description": "Minutes"
+     },
+     "lossMin": {
+      "type": "number",
+      "description": "Minutes over which the loss is spread"
+     },
+     "recorded": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "format": "int64",
+      "example": 1798293600000,
+      "description": "Since when Sentry Mode is recorded"
+     }
+    },
+    "required": [
+     "n",
+     "min",
+     "km",
+     "kwh",
+     "level",
+     "estimated",
+     "asleep",
+     "sentry",
+     "known",
+     "lossMin",
+     "recorded"
+    ]
+   },
+   "StayPlace": {
+    "type": "object",
+    "properties": {
+     "no": {
+      "type": "integer"
+     },
+     "at": {
+      "type": "array",
+      "prefixItems": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "number"
+       }
+      ],
+      "minItems": 2,
+      "maxItems": 2
+     },
+     "place": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "last": {
+      "type": "integer",
+      "description": "Newest stay"
+     },
+     "n": {
+      "type": "integer"
+     },
+     "min": {
+      "type": "number"
+     },
+     "km": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Range lost"
+     },
+     "kwh": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "level": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "%"
+     },
+     "estimated": {
+      "type": "boolean"
+     },
+     "asleep": {
+      "type": "number",
+      "description": "Minutes"
+     },
+     "sentry": {
+      "type": "number",
+      "description": "Minutes"
+     },
+     "known": {
+      "type": "number",
+      "description": "Minutes"
+     },
+     "lossMin": {
+      "type": "number",
+      "description": "Minutes over which the loss is spread"
+     },
+     "recorded": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "format": "int64",
+      "example": 1798293600000,
+      "description": "Since when Sentry Mode is recorded"
+     }
+    },
+    "required": [
+     "no",
+     "at",
+     "place",
+     "last",
+     "n",
+     "min",
+     "km",
+     "kwh",
+     "level",
+     "estimated",
+     "asleep",
+     "sentry",
+     "known",
+     "lossMin",
+     "recorded"
+    ]
+   },
+   "StayList": {
+    "type": "object",
+    "properties": {
+     "from": {
+      "type": "string",
+      "format": "date",
+      "description": "First day"
+     },
+     "to": {
+      "type": "string",
+      "format": "date",
+      "description": "Last day, included"
+     },
+     "today": {
+      "type": "string",
+      "format": "date",
+      "description": "Today in the chosen time zone"
+     },
+     "sum": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/StaySum"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "items": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/StayItem"
+      }
+     },
+     "pages": {
+      "type": "integer",
+      "description": "Number of pages"
+     },
+     "total": {
+      "type": "integer",
+      "description": "Number of entries"
+     },
+     "page": {
+      "type": "integer",
+      "description": "This page; missing when asked with before"
+     },
+     "more": {
+      "type": "boolean",
+      "description": "Whether more follow"
+     },
+     "placesTotal": {
+      "type": "integer"
+     },
+     "places": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/StayPlace"
+      },
+      "description": "Longest time first"
+     }
+    },
+    "required": [
+     "from",
+     "to",
+     "today",
+     "sum",
+     "items",
+     "pages",
+     "total",
+     "more"
+    ]
+   },
+   "StayDetail": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "from": {
+      "type": "integer",
+      "format": "int64",
+      "example": 1798293600000
+     },
+     "to": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "format": "int64",
+      "example": 1798293600000
+     },
+     "end": {
+      "type": "integer",
+      "format": "int64",
+      "example": 1798293600000
+     },
+     "points": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/WarmthPoint"
+      }
+     }
+    },
+    "required": [
+     "id",
+     "from",
+     "to",
+     "end",
+     "points"
+    ]
+   },
+   "WarmthPoint": {
+    "type": "object",
+    "properties": {
+     "at": {
+      "type": "integer",
+      "format": "int64",
+      "example": 1798293600000
+     },
+     "inside": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "°C"
+     },
+     "outside": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "°C"
+     }
+    },
+    "required": [
+     "at",
+     "inside",
+     "outside"
+    ]
+   },
+   "Stats": {
+    "type": "object",
+    "properties": {
+     "from": {
+      "type": "string",
+      "format": "date",
+      "description": "First day"
+     },
+     "to": {
+      "type": "string",
+      "format": "date",
+      "description": "Last day, included"
+     },
+     "today": {
+      "type": "string",
+      "format": "date",
+      "description": "Today in the chosen time zone"
+     },
+     "unit": {
+      "type": "string",
+      "enum": [
+       "fixed",
+       "hour",
+       "day",
+       "week",
+       "month",
+       "year"
+      ],
+      "description": "What one bar stands for; fixed follows the period"
+     },
+     "km": {
+      "type": "number"
+     },
+     "drives": {
+      "type": "integer"
+     },
+     "min": {
+      "type": "number"
+     },
+     "used": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "kWh"
+     },
+     "whkm": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "measured": {
+      "type": "boolean"
+     },
+     "kwh": {
+      "type": "number",
+      "description": "Charged"
+     },
+     "cost": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "charges": {
+      "type": "integer"
+     },
+     "chargeMin": {
+      "type": "number"
+     },
+     "spots": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/ChargeSpot"
+      },
+      "description": "Most energy first"
+     },
+     "spotsTotal": {
+      "type": "integer"
+     },
+     "bars": {
+      "type": "array",
+      "items": {
+       "type": "number"
+      },
+      "description": "km"
+     },
+     "days": {
+      "type": "integer",
+      "description": "Days of the current month"
+     },
+     "battery": {
+      "$ref": "#/components/schemas/Battery"
+     },
+     "parked": {
+      "$ref": "#/components/schemas/StaySum"
+     },
+     "stays": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/StaySpot"
+      }
+     },
+     "staysTotal": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "from",
+     "to",
+     "today",
+     "unit",
+     "km",
+     "drives",
+     "min",
+     "used",
+     "whkm",
+     "measured",
+     "kwh",
+     "cost",
+     "charges",
+     "chargeMin",
+     "spots",
+     "spotsTotal",
+     "bars",
+     "days",
+     "battery",
+     "parked",
+     "stays",
+     "staysTotal"
+    ]
+   },
+   "ChargeSpot": {
+    "type": "object",
+    "properties": {
+     "place": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "lat": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "lon": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "n": {
+      "type": "integer"
+     },
+     "kwh": {
+      "type": "number"
+     },
+     "cost": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "min": {
+      "type": "number",
+      "description": "Minutes"
+     },
+     "price": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Average price per kWh"
+     },
+     "peak": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "kW"
+     },
+     "dc": {
+      "type": "number",
+      "description": "kWh charged with direct current"
+     },
+     "efficiency": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Added energy of what left the plug, in %"
+     },
+     "paid": {
+      "type": "integer",
+      "description": "Charges with a cost"
+     },
+     "last": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/SpotCharge"
+      }
+     }
+    },
+    "required": [
+     "place",
+     "lat",
+     "lon",
+     "n",
+     "kwh",
+     "cost",
+     "min",
+     "price",
+     "peak",
+     "dc",
+     "efficiency",
+     "paid",
+     "last"
+    ]
+   },
+   "SpotCharge": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "start_date": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "kwh": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "cost": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "dc": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "id",
+     "start_date",
+     "kwh",
+     "cost",
+     "dc"
+    ]
+   },
+   "StaySpot": {
+    "type": "object",
+    "properties": {
+     "place": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "lat": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "lon": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "n": {
+      "type": "integer"
+     },
+     "min": {
+      "type": "number"
+     },
+     "km": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Range lost"
+     },
+     "kwh": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "level": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "%"
+     },
+     "estimated": {
+      "type": "boolean"
+     },
+     "asleep": {
+      "type": "number",
+      "description": "Minutes"
+     },
+     "sentry": {
+      "type": "number",
+      "description": "Minutes"
+     },
+     "known": {
+      "type": "number",
+      "description": "Minutes"
+     },
+     "lossMin": {
+      "type": "number",
+      "description": "Minutes over which the loss is spread"
+     },
+     "recorded": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "format": "int64",
+      "example": 1798293600000,
+      "description": "Since when Sentry Mode is recorded"
+     },
+     "last": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/SpotStay"
+      }
+     }
+    },
+    "required": [
+     "place",
+     "lat",
+     "lon",
+     "n",
+     "min",
+     "km",
+     "kwh",
+     "level",
+     "estimated",
+     "asleep",
+     "sentry",
+     "known",
+     "lossMin",
+     "recorded",
+     "last"
+    ]
+   },
+   "SpotStay": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "from": {
+      "type": "integer",
+      "format": "int64",
+      "example": 1798293600000
+     },
+     "to": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "format": "int64",
+      "example": 1798293600000
+     },
+     "min": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "id",
+     "from",
+     "to",
+     "min"
+    ]
+   },
+   "Routes": {
+    "type": "object",
+    "properties": {
+     "from": {
+      "type": "string",
+      "format": "date",
+      "description": "First day"
+     },
+     "to": {
+      "type": "string",
+      "format": "date",
+      "description": "Last day, included"
+     },
+     "total": {
+      "type": "integer",
+      "description": "Drives in the period; only the newest are sent"
+     },
+     "items": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Route"
+      },
+      "description": "Oldest first"
+     }
+    },
+    "required": [
+     "items"
+    ]
+   },
+   "Route": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "start_date": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "end_date": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "distance": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "km"
+     },
+     "duration_min": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "Minutes"
+     },
+     "speed_max": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "km/h"
+     },
+     "outside_temp_avg": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "°C"
+     },
+     "from_place": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "to_place": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "start_level": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Battery in %"
+     },
+     "end_level": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Battery in %"
+     },
+     "kwh": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Energy used"
+     },
+     "partial": {
+      "type": "boolean",
+      "description": "Beginning or end was not recorded"
+     },
+     "track": {
+      "type": "array",
+      "items": {
+       "type": "array",
+       "prefixItems": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "number"
+        }
+       ],
+       "minItems": 2,
+       "maxItems": 2
+      },
+      "description": "Latitude, longitude"
+     }
+    },
+    "required": [
+     "id",
+     "start_date",
+     "end_date",
+     "distance",
+     "duration_min",
+     "speed_max",
+     "outside_temp_avg",
+     "from_place",
+     "to_place",
+     "start_level",
+     "end_level",
+     "kwh",
+     "partial",
+     "track"
+    ]
+   },
+   "Frame": {
+    "type": "object",
+    "properties": {
+     "link": {
+      "type": "boolean",
+      "description": "Connected to the car data"
+     },
+     "age": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Milliseconds since the newest value"
+     },
+     "v": {
+      "description": "Changed values by name; the first message has all of them. `road` is the likely way to the destination as [lat, lon] points"
+     }
+    },
+    "required": [
+     "link",
+     "age",
+     "v"
+    ]
+   },
+   "Prefs": {
+    "type": "object",
+    "properties": {
+     "pageSize": {
+      "type": "integer",
+      "description": "5–50"
+     },
+     "tz": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "IANA time zone, null = that of the caller"
+     }
+    },
+    "required": [
+     "pageSize",
+     "tz"
+    ]
+   },
+   "PrefsInput": {
+    "type": "object",
+    "properties": {
+     "pageSize": {
+      "type": "integer",
+      "description": "5–50"
+     },
+     "tz": {
+      "type": [
+       "string",
+       "null"
+      ]
+     }
+    }
+   },
+   "Look": {
+    "type": "object",
+    "properties": {
+     "model": {
+      "type": "string",
+      "enum": [
+       "m3",
+       "m30",
+       "y",
+       "y0",
+       "s",
+       "s0",
+       "x",
+       "x0",
+       "c"
+      ]
+     },
+     "colour": {
+      "type": "string",
+      "description": "#rrggbb"
+     }
+    },
+    "required": [
+     "model",
+     "colour"
+    ]
+   },
+   "LookInput": {
+    "type": "object",
+    "properties": {
+     "model": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "enum": [
+       "m3",
+       "m30",
+       "y",
+       "y0",
+       "s",
+       "s0",
+       "x",
+       "x0",
+       "c",
+       null
+      ],
+      "description": "null goes back to the car"
+     },
+     "colour": {
+      "type": "string",
+      "description": "#rrggbb"
+     }
+    },
+    "required": [
+     "model"
+    ]
+   },
+   "LookState": {
+    "type": "object",
+    "properties": {
+     "own": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Look"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "car": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/CarLook"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "own",
+     "car"
+    ]
+   },
+   "OwnLook": {
+    "type": "object",
+    "properties": {
+     "own": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Look"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "own"
+    ]
+   },
+   "CarLook": {
+    "type": "object",
+    "properties": {
+     "model": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "exterior_color": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "wheel_type": {
+      "type": [
+       "string",
+       "null"
+      ]
+     }
+    },
+    "required": [
+     "model",
+     "exterior_color",
+     "wheel_type"
+    ]
+   },
+   "Options": {
+    "type": "object",
+    "properties": {
+     "google": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Google Maps key"
+     },
+     "esri": {
+      "type": "boolean",
+      "description": "Satellite pictures by Esri"
+     },
+     "currency": {
+      "type": "string",
+      "description": "ISO 4217"
+     },
+     "capacity": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Battery when new, 10–300 kWh"
+     },
+     "addresses": {
+      "type": "boolean",
+      "description": "Look up addresses at OpenStreetMap"
+     },
+     "roads": {
+      "type": "boolean",
+      "description": "Ask OSRM for the road to the destination"
+     },
+     "price": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Default price per kWh"
+     }
+    },
+    "required": [
+     "google",
+     "esri",
+     "currency",
+     "capacity",
+     "addresses",
+     "roads",
+     "price"
+    ]
+   },
+   "OptionsInput": {
+    "type": "object",
+    "properties": {
+     "google": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Google Maps key"
+     },
+     "esri": {
+      "type": "boolean",
+      "description": "Satellite pictures by Esri"
+     },
+     "currency": {
+      "type": "string",
+      "description": "ISO 4217"
+     },
+     "capacity": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Battery when new, 10–300 kWh"
+     },
+     "addresses": {
+      "type": "boolean",
+      "description": "Look up addresses at OpenStreetMap"
+     },
+     "roads": {
+      "type": "boolean",
+      "description": "Ask OSRM for the road to the destination"
+     },
+     "price": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Default price per kWh"
+     }
+    }
+   },
+   "Place": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "name": {
+      "type": "string"
+     },
+     "lat": {
+      "type": "number"
+     },
+     "lon": {
+      "type": "number"
+     },
+     "radius": {
+      "type": "number",
+      "description": "10–2000 m"
+     },
+     "price": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Per kWh, 0 = free"
+     },
+     "fee": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Per charge"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "lat",
+     "lon",
+     "radius",
+     "price",
+     "fee"
+    ]
+   },
+   "PlaceInput": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "lat": {
+      "type": "number"
+     },
+     "lon": {
+      "type": "number"
+     },
+     "radius": {
+      "type": "number",
+      "description": "10–2000 m"
+     },
+     "price": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Per kWh, 0 = free"
+     },
+     "fee": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Per charge"
+     }
+    },
+    "required": [
+     "name",
+     "lat",
+     "lon",
+     "radius"
+    ]
+   },
+   "CostInput": {
+    "type": "object",
+    "properties": {
+     "cost": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "null removes it"
+     }
+    },
+    "required": [
+     "cost"
+    ]
+   },
+   "Account": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "name": {
+      "type": "string"
+     },
+     "role": {
+      "type": "string",
+      "enum": [
+       "admin",
+       "user"
+      ]
+     },
+     "fixed": {
+      "type": "boolean",
+      "description": "A shared account whose password stays"
+     },
+     "created": {
+      "type": "integer",
+      "format": "int64",
+      "example": 1798293600000
+     },
+     "sessions": {
+      "type": "integer"
+     },
+     "seen": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "format": "int64",
+      "example": 1798293600000
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "role",
+     "created",
+     "sessions",
+     "seen"
+    ]
+   },
+   "NewAccount": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "role": {
+      "type": "string",
+      "enum": [
+       "admin",
+       "user"
+      ]
+     },
+     "password": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "role",
+     "password"
+    ]
+   },
+   "AccountInput": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "role": {
+      "type": "string",
+      "enum": [
+       "admin",
+       "user"
+      ]
+     },
+     "password": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "role"
+    ]
+   },
+   "LoginInput": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "password": {
+      "type": "string"
+     },
+     "challenge": {
+      "type": "string"
+     },
+     "nonce": {
+      "type": "string",
+      "description": "The number found, as text"
+     }
+    },
+    "required": [
+     "name",
+     "password",
+     "challenge",
+     "nonce"
+    ]
+   },
+   "SetupInput": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "password": {
+      "type": "string"
+     },
+     "challenge": {
+      "type": "string"
+     },
+     "nonce": {
+      "type": "string",
+      "description": "The number found, as text"
+     },
+     "code": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "password",
+     "challenge",
+     "nonce",
+     "code"
+    ]
+   },
+   "NameInput": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ]
+   },
+   "PasswordInput": {
+    "type": "object",
+    "properties": {
+     "current": {
+      "type": "string"
+     },
+     "next": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "current",
+     "next"
+    ]
+   },
+   "Widget": {
+    "type": "object",
+    "properties": {
+     "t": {
+      "type": "string",
+      "description": "Kind"
+     },
+     "s": {
+      "type": "string",
+      "description": "Style"
+     },
+     "x": {
+      "type": "integer"
+     },
+     "y": {
+      "type": "integer"
+     },
+     "w": {
+      "type": "integer"
+     },
+     "h": {
+      "type": "integer"
+     },
+     "c": {
+      "type": "string",
+      "description": "Colour"
+     },
+     "f": {
+      "type": "boolean",
+      "description": "false = without a frame"
+     }
+    },
+    "required": [
+     "t",
+     "s",
+     "x",
+     "y",
+     "w",
+     "h"
+    ]
+   },
+   "LayoutData": {
+    "type": "object",
+    "properties": {
+     "bar": {
+      "type": "boolean"
+     },
+     "l": {
+      "type": [
+       "array",
+       "null"
+      ],
+      "items": {
+       "$ref": "#/components/schemas/Widget"
+      },
+      "description": "Large screen, 24 × 40"
+     },
+     "p": {
+      "type": [
+       "array",
+       "null"
+      ],
+      "items": {
+       "$ref": "#/components/schemas/Widget"
+      },
+      "description": "Phone upright, 12 × 48"
+     },
+     "s": {
+      "type": [
+       "array",
+       "null"
+      ],
+      "items": {
+       "$ref": "#/components/schemas/Widget"
+      },
+      "description": "Phone sideways, 24 × 24"
+     }
+    },
+    "required": [
+     "bar",
+     "l",
+     "p",
+     "s"
+    ]
+   },
+   "Layout": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "name": {
+      "type": "string"
+     },
+     "data": {
+      "$ref": "#/components/schemas/LayoutData"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "data"
+    ]
+   },
+   "LayoutInput": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "data": {
+      "$ref": "#/components/schemas/LayoutData"
+     }
+    },
+    "required": [
+     "name",
+     "data"
+    ]
+   },
+   "Layouts": {
+    "type": "object",
+    "properties": {
+     "list": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Layout"
+      }
+     },
+     "chosen": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "0 = the standard one"
+     }
+    },
+    "required": [
+     "list",
+     "chosen"
+    ]
+   },
+   "SavedLayout": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "list": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Layout"
+      }
+     }
+    },
+    "required": [
+     "id",
+     "list"
+    ]
+   },
+   "LayoutsLeft": {
+    "type": "object",
+    "properties": {
+     "list": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Layout"
+      }
+     }
+    },
+    "required": [
+     "list"
+    ]
+   },
+   "IdInput": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "id"
+    ]
+   },
+   "Job": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "kind": {
+      "type": "string"
+     },
+     "running": {
+      "type": "boolean"
+     },
+     "step": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "done": {
+      "type": "integer"
+     },
+     "total": {
+      "type": "integer"
+     },
+     "error": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "result": {}
+    },
+    "required": [
+     "id",
+     "kind",
+     "running",
+     "step",
+     "done",
+     "total",
+     "error",
+     "result"
+    ]
+   },
+   "Backup": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "bytes": {
+      "type": "integer"
+     },
+     "at": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "name",
+     "bytes",
+     "at"
+    ]
+   },
+   "Pace": {
+    "type": "object",
+    "properties": {
+     "drive": {
+      "type": "integer",
+      "description": "Seconds"
+     },
+     "charge": {
+      "type": "integer",
+      "description": "Seconds"
+     },
+     "choices": {}
+    },
+    "required": [
+     "drive",
+     "charge",
+     "choices"
+    ]
+   },
+   "PaceInput": {
+    "type": "object",
+    "properties": {
+     "drive": {
+      "type": "integer",
+      "description": "1, 2, 5, 10, 30, 60"
+     },
+     "charge": {
+      "type": "integer",
+      "description": "1, 5, 10, 30, 60"
+     }
+    }
+   },
+   "DbInfo": {
+    "type": "object",
+    "properties": {
+     "sqlite": {
+      "type": "string"
+     },
+     "node": {
+      "type": "string"
+     },
+     "free": {
+      "type": "integer"
+     },
+     "files": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/DbFile"
+      }
+     },
+     "version": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sqlite",
+     "node",
+     "free",
+     "files",
+     "version"
+    ]
+   },
+   "DbFile": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string",
+      "enum": [
+       "history",
+       "auth"
+      ]
+     },
+     "name": {
+      "type": "string"
+     },
+     "bytes": {
+      "type": "integer"
+     },
+     "wal": {
+      "type": "integer"
+     },
+     "page": {
+      "type": "integer"
+     },
+     "pages": {
+      "type": "integer"
+     },
+     "unused": {
+      "type": "integer"
+     },
+     "journal": {
+      "type": "string"
+     },
+     "encoding": {
+      "type": "string"
+     },
+     "tables": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/DbTable"
+      }
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "bytes",
+     "wal",
+     "page",
+     "pages",
+     "unused",
+     "journal",
+     "encoding",
+     "tables"
+    ]
+   },
+   "DbTable": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "rows": {
+      "type": "integer"
+     },
+     "bytes": {
+      "type": "integer"
+     },
+     "index": {
+      "type": "integer"
+     },
+     "columns": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/DbColumn"
+      }
+     }
+    },
+    "required": [
+     "name",
+     "rows",
+     "bytes",
+     "index",
+     "columns"
+    ]
+   },
+   "DbColumn": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "type": {
+      "type": "string"
+     },
+     "key": {
+      "type": "boolean"
+     },
+     "required": {
+      "type": "boolean"
+     },
+     "secret": {
+      "type": "boolean",
+      "description": "Always comes out empty"
+     }
+    },
+    "required": [
+     "name",
+     "type",
+     "key",
+     "required",
+     "secret"
+    ]
+   },
+   "DbRows": {
+    "type": "object",
+    "properties": {
+     "columns": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/DbColumn"
+      }
+     },
+     "total": {
+      "type": "integer"
+     },
+     "page": {
+      "type": "integer"
+     },
+     "pages": {
+      "type": "integer"
+     },
+     "rows": {
+      "type": "array",
+      "items": {}
+     }
+    },
+    "required": [
+     "columns",
+     "total",
+     "page",
+     "pages",
+     "rows"
+    ]
+   },
+   "SqlInput": {
+    "type": "object",
+    "properties": {
+     "sql": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sql"
+    ]
+   },
+   "DbResult": {
+    "type": "object",
+    "properties": {
+     "columns": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "rows": {
+      "type": "array",
+      "items": {}
+     },
+     "more": {
+      "type": "boolean",
+      "description": "Only the first 500 rows are given"
+     },
+     "ms": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "columns",
+     "rows",
+     "more",
+     "ms"
+    ]
+   },
+   "UploadInput": {
+    "type": "object",
+    "properties": {
+     "size": {
+      "type": "integer",
+      "description": "Bytes"
+     }
+    },
+    "required": [
+     "size"
+    ]
+   },
+   "Upload": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "part": {
+      "type": "integer",
+      "description": "Largest piece in bytes"
+     }
+    },
+    "required": [
+     "id",
+     "part"
+    ]
+   },
+   "Got": {
+    "type": "object",
+    "properties": {
+     "got": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "got"
+    ]
+   },
+   "ImportInput": {
+    "type": "object",
+    "properties": {
+     "backup": {
+      "type": "boolean",
+      "description": "false leaves out the backup before it"
+     }
+    }
+   },
+   "RestoreInput": {
+    "type": "object",
+    "properties": {
+     "sure": {
+      "type": "boolean",
+      "description": "Must be true"
+     },
+     "name": {
+      "type": "string",
+      "description": "A backup kept here; otherwise the upload"
+     },
+     "car": {
+      "type": "boolean"
+     },
+     "accounts": {
+      "type": "boolean"
+     },
+     "backup": {
+      "type": "boolean",
+      "description": "false leaves out the backup before it"
+     }
+    },
+    "required": [
+     "sure"
+    ]
+   },
+   "SureInput": {
+    "type": "object",
+    "properties": {
+     "sure": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "sure"
+    ]
+   },
+   "Source": {
+    "type": "object",
+    "properties": {
+     "kind": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "enum": [
+       "owner",
+       "fleet",
+       null
+      ],
+      "description": "null = not set up"
+     },
+     "state": {
+      "type": "string",
+      "enum": [
+       "off",
+       "connecting",
+       "ok",
+       "unreachable",
+       "limit",
+       "login",
+       "refused",
+       "no_car"
+      ],
+      "description": "How the connection to Tesla is doing"
+     },
+     "since": {
+      "type": "integer",
+      "format": "int64",
+      "example": 1798293600000
+     },
+     "fixed": {
+      "type": "boolean",
+      "description": "Given by the installation"
+     },
+     "car": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Key of the car in use"
+     },
+     "cars": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/SourceCar"
+      }
+     },
+     "region": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "kinds": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/SourceKind"
+      }
+     }
+    },
+    "required": [
+     "kind",
+     "state",
+     "since",
+     "fixed",
+     "car",
+     "cars",
+     "region",
+     "kinds"
+    ]
+   },
+   "SourceCar": {
+    "type": "object",
+    "properties": {
+     "key": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "key",
+     "name"
+    ]
+   },
+   "SourceKind": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "ready": {
+      "type": "boolean",
+      "description": "Can be chosen"
+     },
+     "official": {
+      "type": "boolean"
+     },
+     "lacks": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Live values it cannot deliver"
+     }
+    },
+    "required": [
+     "id",
+     "ready",
+     "official",
+     "lacks"
+    ]
+   },
+   "SourceInput": {
+    "type": "object",
+    "properties": {
+     "kind": {
+      "type": "string",
+      "enum": [
+       "owner",
+       "fleet"
+      ]
+     },
+     "region": {
+      "type": "string",
+      "enum": [
+       "world",
+       "china"
+      ]
+     },
+     "token": {
+      "type": "string",
+      "description": "Refresh token, for owner"
+     },
+     "agree": {
+      "type": "boolean",
+      "description": "Must be true"
+     }
+    },
+    "required": [
+     "kind",
+     "agree"
+    ]
+   },
+   "CarInput": {
+    "type": "object",
+    "properties": {
+     "key": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "key"
+    ]
+   }
+  }
+ },
+ "x-errors": [
+  {
+   "code": "bad_request",
+   "status": 400,
+   "description": "The request does not make sense. Also 403 for a missing or foreign Origin, 413 when too large, 415 without application/json"
+  },
+  {
+   "code": "signed_out",
+   "status": 401,
+   "description": "Not signed in"
+  },
+  {
+   "code": "bad_login",
+   "status": 401,
+   "description": "Wrong name or password"
+  },
+  {
+   "code": "bad_code",
+   "status": 401,
+   "description": "Wrong setup code"
+  },
+  {
+   "code": "forbidden",
+   "status": 403,
+   "description": "Only for administrators"
+  },
+  {
+   "code": "sandbox",
+   "status": 403,
+   "description": "Not possible in the sandbox"
+  },
+  {
+   "code": "no_sandbox",
+   "status": 403,
+   "description": "The sandbox is closed or needs a login"
+  },
+  {
+   "code": "fixed",
+   "status": 403,
+   "description": "This account keeps its password"
+  },
+  {
+   "code": "no_consent",
+   "status": 403,
+   "description": "agree is missing"
+  },
+  {
+   "code": "challenge",
+   "status": 400,
+   "description": "The puzzle is wrong, used or older than five minutes"
+  },
+  {
+   "code": "blocked",
+   "status": 429,
+   "description": "Too many attempts; minutes tells how long to wait"
+  },
+  {
+   "code": "not found",
+   "status": 404,
+   "description": "No such address or entry, or a parameter makes no sense"
+  },
+  {
+   "code": "missing",
+   "status": 404,
+   "description": "No such account"
+  },
+  {
+   "code": "missing_place",
+   "status": 404,
+   "description": "No such place or charge"
+  },
+  {
+   "code": "missing_layout",
+   "status": 404,
+   "description": "No such layout"
+  },
+  {
+   "code": "missing_backup",
+   "status": 404,
+   "description": "No such backup"
+  },
+  {
+   "code": "missing_table",
+   "status": 400,
+   "description": "No such table; 404 for an export"
+  },
+  {
+   "code": "bad_name",
+   "status": 400,
+   "description": "Names have 2–64 letters, digits or . _ @ -"
+  },
+  {
+   "code": "short",
+   "status": 400,
+   "description": "The password needs 2–200 characters"
+  },
+  {
+   "code": "weak",
+   "status": 400,
+   "description": "The password is too weak"
+  },
+  {
+   "code": "same",
+   "status": 400,
+   "description": "The new password is the old one"
+  },
+  {
+   "code": "wrong_password",
+   "status": 400,
+   "description": "The current password is wrong"
+  },
+  {
+   "code": "bad_place",
+   "status": 400,
+   "description": "A value of the place is not allowed"
+  },
+  {
+   "code": "bad_key",
+   "status": 400,
+   "description": "Not a Google Maps key"
+  },
+  {
+   "code": "bad_capacity",
+   "status": 400,
+   "description": "10–300 kWh"
+  },
+  {
+   "code": "bad_price",
+   "status": 400,
+   "description": "Not a price"
+  },
+  {
+   "code": "bad_layout_name",
+   "status": 400,
+   "description": "Names have 1–40 characters"
+  },
+  {
+   "code": "bad_sql",
+   "status": 400,
+   "description": "SQLite refuses it; detail tells why"
+  },
+  {
+   "code": "too_slow",
+   "status": 408,
+   "description": "Stopped after ten seconds"
+  },
+  {
+   "code": "taken",
+   "status": 409,
+   "description": "The name is taken"
+  },
+  {
+   "code": "self",
+   "status": 409,
+   "description": "Nobody can remove themselves"
+  },
+  {
+   "code": "last_admin",
+   "status": 409,
+   "description": "One administrator must remain"
+  },
+  {
+   "code": "setup_done",
+   "status": 409,
+   "description": "There is an account already"
+  },
+  {
+   "code": "too_many_layouts",
+   "status": 409,
+   "description": "At most 30 layouts"
+  },
+  {
+   "code": "db_busy",
+   "status": 409,
+   "description": "Another job is running"
+  },
+  {
+   "code": "bad_upload",
+   "status": 409,
+   "description": "The upload is missing or out of order"
+  },
+  {
+   "code": "not_inside",
+   "status": 409,
+   "description": "The file does not hold this"
+  },
+  {
+   "code": "no_space",
+   "status": 507,
+   "description": "Not enough space on the disk"
+  },
+  {
+   "code": "source_login",
+   "status": 502,
+   "description": "Tesla does not accept the token"
+  },
+  {
+   "code": "source_refused",
+   "status": 502,
+   "description": "Tesla refuses this kind of access"
+  },
+  {
+   "code": "source_limit",
+   "status": 502,
+   "description": "Too many questions to Tesla for now"
+  },
+  {
+   "code": "source_unreachable",
+   "status": 502,
+   "description": "Tesla does not answer"
+  },
+  {
+   "code": "source_no_car",
+   "status": 409,
+   "description": "There is no car in this account"
+  },
+  {
+   "code": "source_busy",
+   "status": 409,
+   "description": "A connection is being tried already"
+  },
+  {
+   "code": "source_fixed",
+   "status": 409,
+   "description": "The installation decides on the source"
+  },
+  {
+   "code": "source_not_ready",
+   "status": 409,
+   "description": "This source cannot be chosen yet"
+  },
+  {
+   "code": "busy",
+   "status": 503,
+   "description": "Too much at once; try again later"
+  },
+  {
+   "code": "unavailable",
+   "status": 503,
+   "description": "Something went wrong on the server"
+  }
+ ]
+}

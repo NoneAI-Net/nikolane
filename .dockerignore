@@ -1,0 +1,9 @@
+# Only what the image needs; secrets, backups and pictures never get near it.
+*
+!server
+!web
+!contract
+**/node_modules
+**/dist
+**/test
+**/.DS_Store

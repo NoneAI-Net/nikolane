@@ -1,0 +1,20 @@
+# The pages and the server in two containers. Everything else, also the data and the commands in the README, stays the same:
+#   docker compose -f docker-compose.yml -f docker-compose.split.yml up -d --build
+# To make it permanent, put COMPOSE_FILE=docker-compose.yml:docker-compose.split.yml into .env.
+services:
+  webapp:
+    build: { context: ., target: server }
+    image: nikolane-server:2.0.0
+    ports: !reset []
+  web:
+    build: { context: ., target: web }
+    image: nikolane-web:2.0.0
+    restart: always
+    depends_on: [webapp]
+    ports:
+      - "${APP_BIND:-127.0.0.1}:${APP_PORT:-14080}:8080"
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: [all]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 64m

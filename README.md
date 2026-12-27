@@ -139,4 +139,4 @@ Copyright (C) 2026 Nikolane. Licensed under the [GNU Affero General Public Licen
 
 The name and the logo are not covered: see [Name and logo](TRADEMARKS.md). Apps for phones are separate projects with their own terms and not part of this repository.
 
-The pages include [Leaflet](https://leafletjs.com) (BSD-2-Clause, see `webapp/web/public/licenses.txt`).
+The pages include [Leaflet](https://leafletjs.com) (BSD-2-Clause, see `web/public/licenses.txt`).

@@ -2,7 +2,7 @@ name: nikolane
 
 services:
   webapp:
-    build: ./webapp
+    build: .
     image: nikolane:2.0.0
     restart: always
     environment:

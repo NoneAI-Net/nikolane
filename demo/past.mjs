@@ -1,5 +1,7 @@
 // Three months of an invented car up to this minute, told to the app's own recorder the way a source would, and two accounts.
-import fs from 'node:fs';import createAuth from '/app/auth.js';import createRecorder from '/app/recorder.js';import createSentry from '/app/sentry.js';import createPlaces from '/app/places.js';import {drive,rng} from './drive.mjs';import {cabin,outside} from './warmth.mjs';
+import fs from 'node:fs';import {drive,rng} from './drive.mjs';import {cabin,outside} from './warmth.mjs';
+// The app's own parts, from the folder this is started in (start.mjs).
+const [createAuth,createRecorder,createSentry,createPlaces]=await Promise.all(['auth','recorder','sentry','places'].map(async n=>(await import(process.cwd()+`/${n}.js`)).default));
 const {P,R}=JSON.parse(fs.readFileSync(new URL('routes.json',import.meta.url))),SEC=1e3,MIN=6e4,H=36e5,CAP=75,rand=rng(7),DAYS=92;let FULL=505; // the battery ages a little
 const file='/data/history.db',sentry=createSentry(file),rec=createRecorder(file,id=>places.price(id)),places=createPlaces(rec,{allowed:()=>false,usual:()=>.45});
 rec.db.exec('PRAGMA synchronous=OFF');

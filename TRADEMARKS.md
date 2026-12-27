@@ -2,7 +2,7 @@
 
 The [AGPL](LICENSE) covers the code and the documentation of this project. It does **not** cover the name "Nikolane", the logo, the wave symbol and the app icons ("the brand"). All rights in the brand are reserved.
 
-The brand files are everything in `docs/brand/` and `webapp/web/src/brand/`, and in `webapp/web/public/` the files `app.svg`, `favicon.svg`, `app-*.png`, `favicon-*.png`, `apple-touch-icon.png` and `maskable-512.png`.
+The brand files are everything in `docs/brand/` and `web/src/brand/`, and in `web/public/` the files `app.svg`, `favicon.svg`, `app-*.png`, `favicon-*.png`, `apple-touch-icon.png` and `maskable-512.png`.
 
 **You may, without asking:**
 

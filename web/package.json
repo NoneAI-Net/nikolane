@@ -1,0 +1,19 @@
+{
+  "name": "nikolane-web",
+  "version": "2.0.0",
+  "private": true,
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "test": "node --disable-warning=ExperimentalWarning --test \"test/*.test.js\""
+  },
+  "devDependencies": {
+    "leaflet": "^1.9.4",
+    "vite": "^8.4.6"
+  }
+}

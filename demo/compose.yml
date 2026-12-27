@@ -3,7 +3,7 @@
 name: nikolane-demo
 services:
   webapp:
-    build: ../webapp
+    build: ..
     image: nikolane:2.0.0
     restart: unless-stopped
     init: true

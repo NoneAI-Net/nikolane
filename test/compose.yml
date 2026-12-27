@@ -2,19 +2,19 @@
 services:
   webapp:
     restart: "no"
-    environment: { SOURCE_MODULE: /app/test/source.mjs }
-    volumes: ["./test:/app/test:ro"]
+    environment: { SOURCE_MODULE: /app/server/test/source.mjs }
+    volumes: ["./test:/app/server/test:ro"]
   filler:
     image: nikolane:2.0.0
     profiles: [test]
-    command: ["node", "--disable-warning=ExperimentalWarning", "/app/test/fill.mjs"]
+    command: ["node", "--disable-warning=ExperimentalWarning", "/app/server/test/fill.mjs"]
     environment: { TZ: "${TIMEZONE}" }
-    volumes: ["nikolane-data:/data", "./test/fill.mjs:/app/test/fill.mjs:ro"]
+    volumes: ["nikolane-data:/data", "./test/fill.mjs:/app/server/test/fill.mjs:ro"]
     mem_limit: 200m
   tester:
     image: nikolane:2.0.0
     profiles: [test]
-    command: ["node", "--disable-warning=ExperimentalWarning", "--test", "--test-force-exit", "/app/test/stack.mjs"]
+    command: ["node", "--disable-warning=ExperimentalWarning", "--test", "--test-force-exit", "/app/server/test/stack.mjs"]
     environment: { CODE: "${CODE:-}" }
-    volumes: ["./test:/app/test:ro"]
+    volumes: ["./test:/app/server/test:ro"]
     mem_limit: 200m

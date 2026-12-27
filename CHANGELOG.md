@@ -3,6 +3,9 @@
 ## 2.0.0 (in development)
 
 - One container, set up with `install.sh`; the server needs no npm packages
+- Server (`server/`), pages (`web/`) and the description of the API between them (`contract/`) are separate; they run in one container or, if wanted, in two
+- The API has a version, `/api/v1`, which keeps its meaning for other apps
+- Lists and statistics are worked out in a thread of their own, so recording and live values never wait for them
 - An interface to Tesla of its own, written from scratch; no other data logger, database or message service is needed
 - The source of the car's data is chosen at the first setup or in the settings. All sources offer the same interface to the app
 - Owner API: live values, pauses so that the car can fall asleep, no commands, no waking; the token is stored encrypted
