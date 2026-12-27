@@ -265,14 +265,16 @@ export default async function auth(file, { fixed = [], shown = null } = {}) {
     run('UPDATE chosen SET cockpit = 0 WHERE user_id = ? AND cockpit = ?', me.id, id);
   }
   // Choices for the whole installation. Browsers need the Google Maps key to fetch map pictures, so everyone signed in gets it.
-  const options = () => ({ google: setting('google_maps'), esri: setting('esri') === 'on', currency: setting('currency') ?? 'EUR', capacity: Number(setting('capacity')) || null, addresses: setting('addresses') === 'on', roads: setting('roads') === 'on', price: setting('price') == null ? null : Number(setting('price')) }); // price: for charges outside all places, 0 = free, null = none
+  const options = () => ({ google: setting('google_maps'), esri: setting('esri') === 'on', currency: setting('currency') ?? 'EUR', capacity: Number(setting('capacity')) || null, addresses: setting('addresses') === 'on', roads: setting('roads') === 'on', price: setting('price') == null ? null : Number(setting('price')), pull: setting('pull') ?? 'saving' }); // pull: how often the source is asked, saving or standard; price: for charges outside all places, 0 = free, null = none
   function setOptions(b) {
-    const { google, esri, currency, capacity, addresses, roads, price } = b, has = v => v !== undefined;
+    const { google, esri, currency, capacity, addresses, roads, price, pull } = b, has = v => v !== undefined;
     if (has(google) && (typeof google !== 'string' || google !== '' && !/^[A-Za-z0-9_-]{20,120}$/.test(google))) throw new AuthError('bad_key');
     if (has(esri) && typeof esri !== 'boolean' || has(currency) && !CURRENCIES.has(currency)) throw new AuthError('bad_request');
     if (has(addresses) && typeof addresses !== 'boolean' || has(roads) && typeof roads !== 'boolean') throw new AuthError('bad_request');
     if (has(capacity) && capacity !== null && !(typeof capacity === 'number' && capacity >= 10 && capacity <= 300)) throw new AuthError('bad_capacity');
     if (has(price) && price !== null && !(typeof price === 'number' && price >= 0 && price <= 1e6)) throw new AuthError('bad_price');
+    if (has(pull) && !['saving', 'standard'].includes(pull)) throw new AuthError('bad_request');
+    if (has(pull)) put('pull', pull);
     if (has(price)) put('price', price === null ? null : String(price));
     if (has(capacity)) put('capacity', capacity === null ? null : String(capacity));
     if (has(addresses)) put('addresses', addresses ? 'on' : null);

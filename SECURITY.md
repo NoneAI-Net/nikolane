@@ -4,6 +4,7 @@
 
 ## What is protected, and how
 
+- **Sign-in to Tesla:** on Tesla's own page, so Nikolane never sees the password. Each sign-in has a secret (PKCE) that stays on the server; without it the address Tesla opens afterwards is worthless. It works once and for ten minutes, and only for the sign-in that an administrator began here. The helper script contains neither password nor token.
 - **Tesla token:** stored encrypted in the app's volume, not part of backups, exports or the database page, and never given out again. It is sent only to Tesla. This protects copies of single files; whoever can read the whole volume has the key as well. The VIN is stored only there, too.
 - **The car:** the app only reads. It has no code for commands or for waking the car.
 - **First account:** needs a code that is shown only on the computer where the app was installed.

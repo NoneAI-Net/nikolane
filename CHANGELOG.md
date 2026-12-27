@@ -9,6 +9,8 @@
 - An interface to Tesla of its own, written from scratch; no other data logger, database or message service is needed
 - The source of the car's data is chosen at the first setup or in the settings. All sources offer the same interface to the app
 - Owner API: live values, pauses so that the car can fall asleep, no commands, no waking; the token is stored encrypted
+- Sign-in on Tesla's own page, started from the setup page, with a helper for macOS, Windows and Linux that removes itself; a refresh token can still be entered
+- How often Tesla is asked can be chosen: *Saving*, which is the usual one, or *Standard*
 - Fleet API: shown, not available yet
 - License: AGPL-3.0-or-later for the code; name and logo are reserved (`TRADEMARKS.md`)
 - Setup page: first account, preferences, connection to Tesla, battery and price

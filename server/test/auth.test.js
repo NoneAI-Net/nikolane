@@ -125,9 +125,9 @@ test('every user has an own time zone, and none means the one of the browser', a
 });
 test('options accept only known values', async () => {
   const { a } = await fresh();
-  assert.deepEqual(a.options(), { google: null, esri: false, currency: 'EUR', capacity: null, addresses: false, roads: false, price: null });
-  for (const b of [{ currency: 'XX' }, { esri: 'on' }, { google: '<x>' }, { capacity: 5 }, { capacity: '78' }, { addresses: 'on' }, { roads: 'on' }, { price: -1 }, { price: '0.3' }]) assert.throws(() => a.setOptions(b));
-  assert.deepEqual(a.setOptions({ esri: true, currency: 'CNY', capacity: 78, addresses: true, roads: true }), { google: null, esri: true, currency: 'CNY', capacity: 78, addresses: true, roads: true, price: null });
+  assert.deepEqual(a.options(), { google: null, esri: false, currency: 'EUR', capacity: null, addresses: false, roads: false, price: null, pull: 'saving' });
+  for (const b of [{ currency: 'XX' }, { esri: 'on' }, { google: '<x>' }, { capacity: 5 }, { capacity: '78' }, { addresses: 'on' }, { roads: 'on' }, { price: -1 }, { price: '0.3' }, { pull: 'never' }]) assert.throws(() => a.setOptions(b));
+  assert.deepEqual(a.setOptions({ esri: true, currency: 'CNY', capacity: 78, addresses: true, roads: true }), { google: null, esri: true, currency: 'CNY', capacity: 78, addresses: true, roads: true, price: null, pull: 'saving' });
   assert.equal(a.setOptions({ price: 0 }).price, 0); assert.equal(a.options().price, 0); assert.equal(a.setOptions({ price: .31 }).price, .31); assert.equal(a.setOptions({ price: null }).price, null);
-  assert.equal(a.setOptions({ capacity: null }).capacity, null);
+  assert.equal(a.setOptions({ capacity: null }).capacity, null); assert.equal(a.setOptions({ pull: 'standard' }).pull, 'standard'); assert.equal(a.options().pull, 'standard');
 });

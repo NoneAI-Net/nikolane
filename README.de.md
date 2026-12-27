@@ -6,8 +6,6 @@
 
 **Sieh, wohin die Energie deines Tesla geht, was sie kostet und wohin er dich gebracht hat, und gestalte dein eigenes Live-Cockpit.** Nikolane ist eine Web-App für Handy, Tablet und Desktop. Sie liest die Daten des Autos über eine eigene Schnittstelle direkt von Tesla und zeichnet sie auf deinem eigenen Computer auf.
 
-> Nikolane is intended for personal study and research only.
-
 „Tesla“ und verwandte Zeichen sind Marken von Tesla, Inc.
 
 **Stand: 2.0, in Entwicklung, noch nicht veröffentlicht.**
@@ -59,13 +57,18 @@ Bei der Ersteinrichtung oder später unter *Einstellungen → Tesla-Verbindung* 
 |---|---|---|
 | Stand in Nikolane | verfügbar | **noch nicht verfügbar** |
 | Von Tesla für andere Apps angeboten | nein | ja |
-| Braucht | ein Refresh-Token | eine Tesla-Entwickler-App, eine Domain und einen öffentlichen Server |
+| Braucht | eine Anmeldung mit deinem Tesla-Konto | eine Tesla-Entwickler-App, eine Domain und einen öffentlichen Server |
 | Kosten | keine | nach Nutzung, mit monatlichem Rabatt |
 
 Für die Owner API:
 
-1. Hole dir auf deinem eigenen Computer mit einem Werkzeug wie [tesla_auth](https://github.com/adriankumpf/tesla_auth) ein Refresh-Token. Es ist ein Projekt anderer; dort meldest du dich bei Tesla an, nicht in Nikolane.
-2. Füge das Token in Nikolane ein, wähle die Region deines Tesla-Kontos (Festlandchina oder außerhalb) und verbinde.
+1. Öffne Nikolane auf einem Computer, wähle die Region deines Tesla-Kontos (Festlandchina oder außerhalb) und drücke *Tesla verbinden*.
+2. Nikolane zeigt einen Befehl für macOS, Windows oder Linux. Füge ihn im Terminal des Computers ein, an dem du sitzt; das muss nicht der sein, auf dem Nikolane läuft.
+3. Melde dich auf Teslas Seite an und erlaube dem Browser, *Nikolane Sign-in* zu öffnen. Danach kommst du automatisch zu Nikolane zurück, und es ist verbunden.
+
+Der Befehl holt ein kurzes Skript aus deinem eigenen Nikolane, das du vorher lesen kannst. Nach der Anmeldung öffnet Tesla eine Adresse, die für seine Handy-App gedacht ist; höchstens zehn Minuten lang nimmt das Skript sie an und gibt sie an die Seite weiter. Es sieht weder Passwort noch Token, braucht keine Administratorrechte und entfernt sich selbst.
+
+Es gibt zwei andere Wege: die Adresse nach der Anmeldung einfügen, solange Tesla diese Seite noch anbietet, oder ein vorhandenes Refresh-Token eingeben.
 
 **Bitte zuerst lesen.** Die Owner API ist die Schnittstelle von Teslas eigener Handy-App. Tesla unterstützt ihre Nutzung durch andere Apps nicht: Sie kann jederzeit ausfallen, und Tesla kann den Zugriff einschränken. Wer das Token hat, kann möglicherweise dein Auto steuern. Bewahre es also auf wie einen Autoschlüssel. Du nutzt es auf eigenes Risiko. Nikolane liest nur: Es sendet keine Befehle und weckt das Auto nie, und es macht Pausen, wenn nichts geschieht, damit das Auto einschlafen kann.
 
@@ -74,7 +77,7 @@ Du kannst den Zugriff jederzeit in deinem Tesla-Konto unter Drittanbieter-Apps w
 ## Sicherheit
 
 - Das Refresh-Token liegt verschlüsselt im Volume der App, wird nie wieder angezeigt und ist in keiner Sicherung. Der Schlüssel liegt im selben Volume. Wer das ganze Volume lesen kann, kann also auch das Token lesen.
-- Gib das Token nur in deinem eigenen Nikolane ein, auf dem Computer selbst oder über HTTPS, nie in einer fremden Installation.
+- Verbinde nur dein eigenes Nikolane, auf dem Computer selbst oder über HTTPS, nie in einer fremden Installation.
 - **Aus dem Internet:** Stelle Cloudflare Tunnel (`PROXY=cloudflare`) oder einen anderen Reverse Proxy (`PROXY=proxy`) mit HTTPS vor Port 14080 und setze `PUBLIC_HOST`. Ein anderer Proxy muss den `Host`-Header beibehalten, `X-Forwarded-Proto` setzen und den Besucher an `X-Forwarded-For` anhängen. Wähle, was wirklich davorsteht: Fehlversuche werden nach der gemeldeten Adresse gezählt.
 - **Im Heimnetz:** Das Skript kann die App für andere Geräte über einfaches HTTP öffnen. Passwörter werden dann unverschlüsselt übertragen, das Wachhalten des Bildschirms funktioniert nicht, und Docker öffnet den Port auch bei aktiver Firewall wie ufw. Wer in diesem Netz auch deinen öffentlichen Namen kennt, kann die Grenze für Fehlversuche umgehen. Nutze das nicht in einem Netz, dem du nicht vertraust.
 - `docker compose down -v` löscht alle Daten.

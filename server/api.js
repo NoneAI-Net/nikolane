@@ -65,7 +65,7 @@ export default function createApi({ name: sid, accounts, places, q, live, source
     const m = req.method, [, , name, id] = path.split('/'), route = `${m} ${name}`;
     if (id !== undefined && (!['users', 'cockpits', 'places', 'cost'].includes(name) || !/^\d{1,9}$/.test(id))) return null;
     if (m !== 'GET') ownPage(req);
-    if (!database && (['POST setup', 'POST password'].includes(route) || name === 'users' && m !== 'GET' || name === 'source' || name === 'usecar')) throw new AuthError('sandbox', 403);
+    if (!database && (['POST setup', 'POST password'].includes(route) || name === 'users' && m !== 'GET' || ['source', 'usecar', 'signin', 'signedin'].includes(name))) throw new AuthError('sandbox', 403);
     if (route === 'POST challenge') return [200, accounts.challenge((await readBody(req)).name, ip)];
     if (route === 'POST login') { const r = await accounts.login(await readBody(req), ip); if (me) accounts.logout(me.sid); return [200, { user: r.user }, cookie(local, r.token, 180 * 86400)]; }
     if (route === 'GET setup') return [200, accounts.setupState(me)];
@@ -103,10 +103,12 @@ export default function createApi({ name: sid, accounts, places, q, live, source
       if (m === 'POST') return [200, places.save(id ? Number(id) : null, await readBody(req))];
       if (m === 'DELETE' && id) return [200, places.remove(Number(id))];
     }
-    if (name === 'source' || name === 'usecar') {
+    if (['source', 'usecar', 'signin', 'signedin'].includes(name)) {
       if (me.role !== 'admin') throw new AuthError('forbidden', 403);
       if (route === 'GET source') return [200, source.about()];
       if (route === 'POST source') return [200, await source.connect(await readBody(req, 16384))];
+      if (route === 'POST signin') return [200, source.signIn(await readBody(req))];
+      if (route === 'POST signedin') return [200, await source.signedIn(await readBody(req, 16384))];
       if (route === 'DELETE source') return [200, source.drop()];
       if (route === 'POST usecar') return [200, source.choose((await readBody(req)).key)];
     }
@@ -147,6 +149,13 @@ export default function createApi({ name: sid, accounts, places, q, live, source
       if (req.method !== 'GET') ownPage(req);
       const r = await database.handle(req, res, u, me, { readBody, readRaw, headers });
       return r ? send(r[0], JSON.stringify(r[1])) : undefined;
+    }
+    // The helper for the sign-in at Tesla is fetched by a terminal, which has no cookie: whoever knows the address may read it.
+    const help = /^\/api\/helper\/([\w-]{1,64})$/.exec(u.pathname);
+    if (help && read) {
+      if (!source) throw new AuthError('sandbox', 403);
+      const text = source.helper(help[1], u.searchParams.get('system'), `${local ? 'http' : 'https'}://${req.headers.host.toLowerCase()}`, u.searchParams.get('lang'));
+      return text ? send(200, text, 'text/plain; charset=utf-8') : send(404, '{"error":"not found"}');
     }
     const r = await account(req, u.pathname, local, ip, me);
     if (r) return send(r[0], JSON.stringify(r[1]), undefined, undefined, r[2] ? { 'Set-Cookie': r[2] } : {});

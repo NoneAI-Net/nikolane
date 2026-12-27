@@ -9,7 +9,7 @@ import trips from './trips.js';
 import chargeMap from './chargemap.js';
 import parkingMap from './parking.js';
 import setupPage, { LAST } from './setup.js';
-import sourcePart, { resetSource, sourceForm, troubled } from './source.js';
+import sourcePart, { arrivedSource, chooseSystem, resetSource, sourceForm, troubled, waitFor } from './source.js';
 import { providers, allowEsri, esriOn, provider, setProvider, googleKey, setGoogleKey, tryGoogle, mapControls, edge, isDark } from './maps.js';
 import { MODELS, PAINTS, carPicture, carLabel, look, chosenLook, setLook } from './cars.js';
 import { MIN, MAX, pageSize, setPageSize, paged, onPaged, foot, settle, join, local, forgetPages } from './pager.js';
@@ -72,12 +72,18 @@ let setup = { needed: false, open: false }, setupStep = 1, checks = null, source
 const inSetup = () => me === null ? setup.needed : !!me && setup.open && setupStep > 1;
 class Refused extends Error { constructor(code, extra) { super(code); this.extra = extra; } }
 async function send(path, body, method = 'POST') {
-  const r = await fetch('/api/v1/' + path, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}), signal: AbortSignal.timeout(path === 'source' ? 70000 : 20000) });
+  const r = await fetch('/api/v1/' + path, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}), signal: AbortSignal.timeout(path === 'source' || path === 'signedin' ? 70000 : 20000) });
   const d = await r.json().catch(() => ({}));
   if (!r.ok) { if (d.error === 'signed_out') signedOut(); throw new Refused(d.error, d); }
   return d;
 }
 const reason = e => { const t = e instanceof Refused ? T.err[e.message] ?? T.err.other : T.failed; return typeof t === 'function' ? t(e.extra.minutes) : t; };
+// Without https, as in the home network, browsers have no clipboard for pages; then the text is selected and copied.
+async function copyText(b) {
+  const code = b.parentElement.querySelector('code'); let ok = true;
+  try { await navigator.clipboard.writeText(code.textContent); } catch { getSelection().selectAllChildren(code); ok = document.execCommand('copy'); }
+  if (ok) { b.textContent = T.src.si.copied; setTimeout(() => { b.textContent = T.src.si.copy; }, 1500); }
+}
 function signedOut() {
   epoch++; me = null; forgetDatabase(); setup.open = false; setupStep = 1; checks = source = null; resetSource(); setGoogleKey(null); setLook(null, null); setZone(null); users = null; places = null; query = ''; status = null; lists = {}; routes = {}; details = new Map(); stat = {}; choice = null; openPark = null; seekPark = null; pageNo = {}; forgetPages(); setPageSize(null); Object.assign(chosen, { day: null, from: null, to: null, today: null }); offline = false; noCar = false; scroll.clear();
   if (homeMap) { homeMap.map.remove(); homeMap = null; }
@@ -463,7 +469,7 @@ const message = '<p class="msg" role="alert"></p>';
 const login = () => `<form class="login card" data-form="login"><a class="site" href="${SITE}" target="_blank" rel="noopener noreferrer" aria-label="Nikolane"><img src="/app.svg" alt="" width="72" height="72"></a><h1>Nikolane</h1>
   ${field('name', T.userName, `autocomplete="username" ${nameAttrs} value="${esc(setup.login?.name ?? '')}"`)}${field('password', T.password, `type="password" autocomplete="current-password" maxlength="200" required value="${esc(setup.login?.password ?? '')}"`)}
   <div class="trap" aria-hidden="true"><input name="hp_extra" tabindex="-1" autocomplete="off"></div>${message}<button class="btn main">${T.signIn}</button>${docsLink('btn')}</form>${legal()}`;
-const legal = () => `<p class="note legal"><span lang="en">Nikolane is intended for personal study and research only.</span><br>AGPL-3.0-or-later · <a href="/licenses.txt" target="_blank" rel="noopener">${T.licenses}</a> · <a href="/docs">${T.api.link}</a></p>`;
+const legal = () => `<p class="note legal">AGPL-3.0-or-later · <a href="/licenses.txt" target="_blank" rel="noopener">${T.licenses}</a> · <a href="/docs">${T.api.link}</a></p>`;
 const roleName = r => r === 'admin' ? T.admin : T.user;
 const segment = (key, now, options) => `<div class="seg">${options.map(([k, t, lang]) => `<button type="button" data-${key}="${k}" ${lang ? `lang="${k}"` : ''} aria-pressed="${k === now}">${t}</button>`).join('')}</div>`;
 const opt = (name, choice, hint = '') => `<div class="opt" role="group" aria-label="${name}"><span>${name}${hint ? `<small>${hint}</small>` : ''}</span>${choice}</div>`;
@@ -584,7 +590,7 @@ const SECTIONS = {
   ${me.fixed ? part(T.changePw, `<p class="note">${T.err.fixed}</p>`) : part(T.changePw, `<input class="trap" name="username" autocomplete="username" value="${esc(me.name)}" tabindex="-1" aria-hidden="true" readonly>
   ${field('current', T.curPw, 'type="password" autocomplete="current-password" maxlength="200" required')}${field('next', T.newPw, 'type="password" autocomplete="new-password" maxlength="200" required', me.role === 'admin' ? T.pwHint : T.pwStrong)}${field('repeat', T.repeatPw, 'type="password" autocomplete="new-password" maxlength="200" required')}
   ${message}<button class="btn main">${T.save}</button>`, 'form', 'data-form="password"')}`,
-  source: () => source ? sourcePart(source, { T, segment, field, message, car: status?.car?.name ?? null }) : waiting(),
+  source: () => source ? sourcePart(source, { T, segment, field, message, pull: options.pull ?? 'saving', car: status?.car?.name ?? null }) : waiting(),
   places: () => placePart(),
   general: () => part('', `${currencyChoice(T.su.curHint)}${message}`) + part(T.pl.battery, `${capacityField()}${message}<button class="btn main">${T.save}</button>`, 'form', 'data-form="capacity"'),
 };
@@ -625,6 +631,7 @@ function userForm(id) {
 const makePassword = () => { const abc = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let r = ''; while (r.length < 14) for (const x of crypto.getRandomValues(new Uint8Array(32))) if (x < 220 && r.length < 14) r += abc[x % 55]; return r; };
 const languages = () => [['auto', T.auto], ...Object.keys(L10N).map(k => [k, L10N[k].name, true])], themes = () => [['auto', T.auto], ['light', T.light], ['dark', T.dark]];
 const unitChoices = () => unitKeys.map(k => opt(T.unit[k], segment(k, getUnit(k), k === 'pressure' ? [['bar', 'bar'], ['psi', 'psi']] : [['metric', `${T.metric} (${k === 'distance' ? 'km' : '°C'})`], ['imperial', `${T.imperial} (${k === 'distance' ? 'mi' : '°F'})`]]))).join('');
+function connectedTo(r) { source = r; resetSource(); forget(); noCar = false; draw(); loadChecks(); }
 const FORMS = {
   async login(v) { await signIn(v.name, v.password, v.hp_extra); offline = false; await begin(); },
   async setup(v, form, say) {
@@ -637,9 +644,11 @@ const FORMS = {
     setup = { needed: false, open: true }; offline = false; await loadShared(); toStep(2);
   },
   async source(v, form, say) {
-    say(T.src.state.connecting, true);
-    source = await send('source', { kind: sourceForm().kind, region: sourceForm().region, token: v.token, agree: v.agree === 'on' }); resetSource(); forget(); noCar = false; draw(); loadChecks();
+    const f = sourceForm(), about = { kind: f.kind, region: f.region, agree: v.agree === 'on' };
+    if (!f.token) { const before = source?.connected; waitFor(await send('signin', about), before); draw(); view.querySelector('[data-copy]')?.focus({ preventScroll: true }); return; }
+    say(T.src.state.connecting, true); connectedTo(await send('source', { ...about, token: v.token }));
   },
+  async signedin(v, form, say) { say(T.src.si.finishing, true); connectedTo(await send('signedin', { back: v.back })); },
   async password(v, form, say) {
     if (v.next !== v.repeat) return say(T.err.mismatch);
     await send('password', { current: v.current, next: v.next });
@@ -728,9 +737,25 @@ function drawRoute(el, points) {
 const loadShared = () => Promise.allSettled([get('options').then(applyOptions), get('look').then(r => setLook(r.own, r.car)), get('prefs').then(r => { setPageSize(r.pageSize); setZone(r.tz); }), me?.role === 'admin' && get('source').then(r => { source = r; })]);
 // The state of the connection, while its page is open. A form that is being filled in is left alone.
 async function loadSource() {
-  const { tab, id } = page(), form = () => view.querySelector('[data-form=source]'); if (me?.role !== 'admin' || inSetup() || document.hidden || tab !== 'settings' || id !== 'source' || form()) return;
+  const { tab, id } = page(), form = () => view.querySelector('[data-form=source], .signin'); if (me?.role !== 'admin' || inSetup() || document.hidden || tab !== 'settings' || id !== 'source' || form() && !sourceForm().wait) return;
   let r; try { r = await get('source'); } catch { return; }
+  if (sourceForm().wait) { if (arrivedSource(r)) connectedTo(r); else signInOver(); return; }
   if (JSON.stringify(r) !== JSON.stringify(source) && !form() && page().id === 'source') { source = r; draw(); }
+}
+// The page of a sign-in that is over changes by itself.
+function signInOver() { const w = sourceForm().wait; if (Date.now() >= w.end && view.querySelector('.signin .cmd')) draw(); }
+// The helper opens this app with #tesla/ and the address Tesla opened. It holds a code that works once, so it leaves the
+// address bar and the history at once. Whoever is not signed in here does that first.
+let brought = null;
+function takeBrought() {
+  const m = /^#\/?tesla\/(tesla:\/\/.+)$/.exec(location.hash); if (!m) return false;
+  brought = m[1]; history.replaceState(null, '', location.pathname + '#settings/source'); return true;
+}
+async function finishSignIn() {
+  if (!brought || me?.role !== 'admin') return; const back = brought; brought = null; resetSource(); if (setup.open) setupStep = 3;
+  try { if (!source) source = await get('source'); } catch { /* the answer brings it */ }
+  sourceForm().open = true; draw(); const say = (t, good) => { const m = view.querySelector('.msg'); if (m) { m.textContent = t; m.classList.toggle('good', good); m.scrollIntoView({ block: 'center' }); } }; say(T.src.si.finishing, true);
+  try { connectedTo(await send('signedin', { back })); } catch (e) { say(reason(e), false); }
 }
 // Names and prices appear on every page, so what was loaded before is dropped.
 function forget() { status = null; lists = {}; stat = {}; routes = {}; details = new Map(); }
@@ -741,14 +766,15 @@ const later = { get() { try { return localStorage.getItem('setupLater') === '1';
 // After signing in, or when the page is opened by someone signed in.
 async function begin() {
   await Promise.all([loadShared(), get('setup').then(r => { setup = r; }).catch(() => {})]);
-  draw(); load();
+  draw(); load(); finishSignIn();
 }
 /* the steps after the first installation */
 function toStep(n) { setupStep = Math.max(2, Math.min(LAST, n)); draw(); view.querySelector('h1')?.focus({ preventScroll: true }); view.querySelector('.pane')?.scrollTo({ top: 0 }); loadChecks(); }
 async function loadChecks() {
   if (!inSetup() || !me || document.hidden) return;
-  const now = () => JSON.stringify([checks, source]), before = now();
+  const now = () => JSON.stringify([checks, source]), before = now(), waits = () => setupStep === 3 && sourceForm().wait;
   try { [checks, source] = await Promise.all([get('checks'), get('source')]); } catch { return; }
+  if (waits() && me) { if (arrivedSource(source)) { resetSource(); forget(); noCar = false; draw(); } else signInOver(); return; }
   if (!inSetup() || !me || view.querySelector('[data-form=source] input[name=token]')?.value) return; // nobody likes to paste twice
   if (setupStep > 2 && now() !== before) { const f = document.activeElement?.dataset?.setup; draw(); if (f) $(`[data-setup="${f}"]`)?.focus({ preventScroll: true }); }
 }
@@ -895,11 +921,18 @@ document.addEventListener('click', async e => {
     setProvider(d.provider); draw(); $(`[data-provider="${d.provider}"]`)?.focus({ preventScroll: true });
   }
   else if (d.region) { sourceForm().region = d.region; for (const x of b.parentElement.children) x.setAttribute('aria-pressed', x === b); }
+  else if (d.system) { chooseSystem(d.system); draw(); $(`[data-system="${d.system}"]`)?.focus({ preventScroll: true }); }
+  else if ('copy' in d) copyText(b);
+  else if (d.source === 'way') { sourceForm().token = !sourceForm().token; const ok = view.querySelector('[name=agree]')?.checked; draw(); const a = view.querySelector('[name=agree]'); if (a) a.checked = ok; }
+  else if (d.source === 'again') {
+    b.disabled = true; const f = sourceForm(), before = f.wait.before; try { waitFor(await send('signin', { kind: f.kind, region: f.region, agree: true }), before); draw(); } catch (x) { b.disabled = false; const m = view.querySelector('.signin [role=status]'); if (m) m.textContent = reason(x); }
+  }
   else if (d.source === 'change' || d.source === 'cancel') { resetSource(); sourceForm().open = d.source === 'change'; draw(); }
   else if (d.source === 'drop') {
     if (!('sure' in d)) { d.sure = ''; b.textContent = T.removeSure; return; }
     b.disabled = true; try { source = await send('source', {}, 'DELETE'); resetSource(); forget(); draw(); } catch (x) { b.disabled = false; const m = view.querySelector('.msg'); if (m) m.textContent = reason(x); }
   }
+  else if (d.pull) saveOption({ pull: d.pull }, `[data-pull="${d.pull}"]`);
   else if (d.esri) saveOption({ esri: d.esri === 'on' }, `[data-esri="${d.esri}"]`);
   else if (d.road) saveOption({ roads: d.road === 'on' }, `[data-road="${d.road}"]`);
   else if (d.addr) saveOption({ addresses: d.addr === 'on' }, `[data-addr="${d.addr}"]`);
@@ -948,6 +981,7 @@ document.addEventListener('click', async e => {
   else if ('reload' in d) location.reload();
 });
 addEventListener('hashchange', () => {
+  if (takeBrought()) { if (me) { draw(); finishSignIn(); } return; }
   const { tab, id } = page(), k = listKey(tab); if (id && isList(tab) && lists[k] && !lists[k].items.some(x => x.id === +id)) delete pageNo[k]; // the list then shows the page with this record
   flash = flashNext; flashNext = ''; closeDates(); draw(); load();
 });
@@ -961,7 +995,7 @@ let lastWidth = 0;
 document.addEventListener('change', e => { if (e.target.matches?.('input[inputmode=decimal]')) { const n = numberOf(e.target.value); if (typeof n === 'number') e.target.value = decimalText(n, T.locale); } });
 new ResizeObserver(([e]) => { const w = Math.round(e.contentRect.width); if (w !== lastWidth) { lastWidth = w; drawCharts(); homeMap?.map.invalidateSize({ pan: false }); tripMap?.resize(); spotMap?.resize(); stayMap?.resize(); parkMap?.resize(); routeMap?.invalidateSize({ pan: false }); } }).observe(view);
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => draw());
-setLang(); draw();
+takeBrought(); setLang(); draw();
 try {
   setup = await get('setup');
   if (setup.needed) { me = null; draw(); } else { me = (await get('me')).user; if (setup.open && !later.get()) setupStep = 2; await begin(); }

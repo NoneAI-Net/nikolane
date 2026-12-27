@@ -3119,6 +3119,242 @@
     }
    }
   },
+  "/api/v1/signin": {
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "operationId": "postSignin",
+    "summary": "Begin a sign-in at Tesla",
+    "x-role": "admin",
+    "x-sandbox": false,
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SignInInput"
+       },
+       "example": {
+        "kind": "owner",
+        "region": "world",
+        "agree": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SignInStart"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "`bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`signed_out`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`no_consent`, `forbidden`, `bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`source_fixed`, `source_not_ready`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/signedin": {
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "operationId": "postSignedin",
+    "summary": "Finish the sign-in and connect",
+    "x-role": "admin",
+    "x-sandbox": false,
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SignInEnd"
+       },
+       "example": {
+        "back": ""
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Source"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "`signin_address`, `bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "`signed_out`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "`forbidden`, `bad_request`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "`signin_over`, `source_fixed`, `source_busy`, `source_no_car`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "502": {
+      "description": "`signin_failed`, `source_login`, `source_refused`, `source_limit`, `source_unreachable`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/helper/{id}": {
+   "get": {
+    "tags": [
+     "admin"
+    ],
+    "operationId": "getHelperId",
+    "summary": "Script that brings the answer of Tesla back to the page",
+    "description": "It can be read without a login, because a terminal fetches it. It holds no token and is gone after ten minutes.",
+    "x-role": "all",
+    "x-sandbox": false,
+    "security": [],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "example": "x"
+     },
+     {
+      "name": "system",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "mac",
+        "linux",
+        "windows"
+       ]
+      }
+     },
+     {
+      "name": "lang",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "en",
+        "de",
+        "zh"
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "text/plain; charset=utf-8": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "`not found`",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/usecar": {
    "post": {
     "tags": [
@@ -7976,6 +8212,14 @@
        "null"
       ],
       "description": "Default price per kWh"
+     },
+     "pull": {
+      "type": "string",
+      "enum": [
+       "standard",
+       "saving"
+      ],
+      "description": "How often Tesla is asked"
      }
     },
     "required": [
@@ -7985,7 +8229,8 @@
      "capacity",
      "addresses",
      "roads",
-     "price"
+     "price",
+     "pull"
     ]
    },
    "OptionsInput": {
@@ -8027,6 +8272,14 @@
        "null"
       ],
       "description": "Default price per kWh"
+     },
+     "pull": {
+      "type": "string",
+      "enum": [
+       "standard",
+       "saving"
+      ],
+      "description": "How often Tesla is asked"
      }
     }
    },
@@ -8928,6 +9181,15 @@
        "null"
       ]
      },
+     "connected": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "format": "int64",
+      "example": 1798293600000,
+      "description": "When it was connected last"
+     },
      "kinds": {
       "type": "array",
       "items": {
@@ -8943,6 +9205,7 @@
      "car",
      "cars",
      "region",
+     "connected",
      "kinds"
     ]
    },
@@ -9029,6 +9292,67 @@
     },
     "required": [
      "key"
+    ]
+   },
+   "SignInInput": {
+    "type": "object",
+    "properties": {
+     "kind": {
+      "type": "string",
+      "enum": [
+       "owner",
+       "fleet"
+      ]
+     },
+     "region": {
+      "type": "string",
+      "enum": [
+       "world",
+       "china"
+      ]
+     },
+     "agree": {
+      "type": "boolean",
+      "description": "Must be true"
+     }
+    },
+    "required": [
+     "kind",
+     "agree"
+    ]
+   },
+   "SignInStart": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string",
+      "description": "For GET helper/{id}"
+     },
+     "seconds": {
+      "type": "integer",
+      "description": "How long it can be used"
+     },
+     "page": {
+      "type": "string",
+      "description": "Sign-in page of Tesla whose last address can be copied from the browser"
+     }
+    },
+    "required": [
+     "id",
+     "seconds",
+     "page"
+    ]
+   },
+   "SignInEnd": {
+    "type": "object",
+    "properties": {
+     "back": {
+      "type": "string",
+      "description": "The address Tesla opened after the sign-in"
+     }
+    },
+    "required": [
+     "back"
     ]
    }
   }
@@ -9263,6 +9587,21 @@
    "code": "source_not_ready",
    "status": 409,
    "description": "This source cannot be chosen yet"
+  },
+  {
+   "code": "signin_address",
+   "status": 400,
+   "description": "Not the address Tesla opens after a sign-in"
+  },
+  {
+   "code": "signin_over",
+   "status": 409,
+   "description": "This sign-in is unknown, used or older than ten minutes"
+  },
+  {
+   "code": "signin_failed",
+   "status": 502,
+   "description": "Tesla did not complete the sign-in; begin again"
   },
   {
    "code": "busy",

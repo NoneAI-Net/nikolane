@@ -17,9 +17,9 @@ On the road it is a live dashboard you design yourself. Once parked, it shows wh
 | How far did I drive this month, and where? | [Statistics](#statistics-all-routes-on-one-map) |
 | How much capacity has the battery lost? | [Statistics](#statistics-all-routes-on-one-map) |
 
-> The pictures show invented data. Maps © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors. Nikolane is intended for personal study and research only.
+> The pictures show invented data. Maps © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors.
 
-**Contents:** [Cockpit](#cockpit-the-live-dashboard) · [Your own Cockpit](#design-your-own-cockpit) · [Car](#car-everything-at-a-glance) · [Drives](#drives-every-trip-on-record) · [Parking](#parking-where-did-the-energy-go) · [Charging](#charging-every-kwh-every-cent) · [Statistics](#statistics-all-routes-on-one-map) · [Dates](#choosing-dates) · [Places and prices](#places-and-prices) · [Settings](#make-it-yours) · [Database](#database-management) · [Phone, tablet, desktop](#phone-tablet-and-desktop) · [Accounts and privacy](#accounts-and-privacy) · [Get started](#get-started) · [Limits of 2.0](#limits-of-01)
+**Contents:** [Cockpit](#cockpit-the-live-dashboard) · [Your own Cockpit](#design-your-own-cockpit) · [Car](#car-everything-at-a-glance) · [Drives](#drives-every-trip-on-record) · [Parking](#parking-where-did-the-energy-go) · [Charging](#charging-every-kwh-every-cent) · [Statistics](#statistics-all-routes-on-one-map) · [Dates](#choosing-dates) · [Places and prices](#places-and-prices) · [Settings](#make-it-yours) · [Database](#database-management) · [Phone, tablet, desktop](#phone-tablet-and-desktop) · [Accounts and privacy](#accounts-and-privacy) · [Get started](#get-started) · [Limits of 2.0](#limits-of-20)
 
 ## Cockpit: the live dashboard
 
@@ -224,6 +224,7 @@ At first Nikolane records every change while driving and charging, about one rec
 - It applies at once and only to new data. Records that exist are never thinned out.
 - Distance, top speed, energy added and peak power stay exact. The energy used on a drive is worked out from the average power of each interval.
 - The longer the interval, the coarser the route on the map and the curves.
+- How often Tesla is asked is a separate choice under **Settings → Tesla connection**: *Saving* (the usual one) or *Standard*. Only when Tesla sends no live stream during a drive do the questions follow the interval chosen here, with at least 5 seconds between them.
 
 ## Phone, tablet and desktop
 
@@ -238,14 +239,14 @@ Not one page shrunk to fit: phones get a menu at the bottom and a single column,
 - **The data stays on your computer.** It passes through no server of this project, and there is no tracking.
 - **An account for everyone.** Administrators add, change and delete users. Other users see the data, design their own Cockpit and change their own password.
 - **A protected login:** bots are kept out without a third-party service, and repeated wrong passwords lead to a temporary block.
-- **Your Tesla password is never asked for.** Nikolane works with a refresh token, which it stores encrypted and never shows again. It only reads: it sends no commands and never wakes the car. The [README](../README.md#connect-your-tesla) says what the token can do and what the risks are.
+- **Your Tesla password is never asked for.** You sign in on Tesla's own page. Nikolane gets a token for it, which it stores encrypted and never shows again. It only reads: it sends no commands and never wakes the car. The [README](../README.md#connect-your-tesla) says what the token can do and what the risks are.
 - The server asks Tesla for the car's data. Apart from that, only three things contact the outside by themselves: map pictures, loaded by your browser, and the address lookup and the navigation route if you switch them on. Google Maps gets positions only when you tap a link to it. An exported track shows exactly where you were, so be careful whom you give it to.
 
 **How to use it:** Administrators add users under **Users**. Changing a password signs out the other devices.
 
 ## Get started
 
-You need a computer that stays on, with Docker, and a refresh token of your Tesla account.
+You need a computer that stays on, with Docker, and your Tesla account.
 
     ./install.sh
 
@@ -254,7 +255,7 @@ You need a computer that stays on, with Docker, and a refresh token of your Tesl
 
    ![First setup: create the administrator's account](images/en/setup.jpg)
 
-3. Choose the source of the data, paste the refresh token and connect.
+3. Choose the source of the data and sign in to Tesla.
 
    ![First setup: choosing the source and connecting](images/en/setup-source.jpg)
 
@@ -267,6 +268,7 @@ Options, access from the internet, backup and updates are in the [README](../REA
 - **The record begins on the day you connect your Tesla.** The sooner you start, the more you will have.
 - **The data comes through the Owner API,** which Tesla does not support for other apps. It may stop at any time. Tesla's official Fleet API is planned and cannot be chosen yet.
 - Nikolane must keep running. Of drives made while it was stopped, only the distance and the battery levels are known afterwards.
+- Elevation and gradient come only with Tesla's live stream while driving. Without the stream they stay empty, and the route is coarser.
 - It shows one car.
 - Navigation means destination, distance, time and battery on arrival. There are no turn-by-turn directions.
 - Losses in kWh are estimated at first (marked ≈). After two longer charges your own car's efficiency is used.

@@ -68,12 +68,13 @@ test('users see the data but may not administer', async () => {
   assert.equal((await ask('POST', '/api/v1/users', { cookie: admin, body: { name: 'guest', password: 'gg', role: 'user' } })).status, 200);
   const cookie = cookieOf(await login('guest', 'gg'));
   assert.equal((await ask('GET', '/api/v1/status', { cookie })).status, 200);
-  for (const [m, p, body] of [['GET', 'users'], ['GET', 'checks'], ['GET', 'db'], ['GET', 'db/export'], ['GET', 'db/rows?table=users&file=auth'], ['POST', 'db/query', { sql: 'SELECT 1' }], ['POST', 'db/backups', {}], ['GET', 'source'], ['POST', 'source', {}], ['POST', 'usecar', {}], ['POST', 'setupdone', {}], ['POST', 'options', { esri: true }], ['GET', 'places'], ['POST', 'places', {}], ['POST', 'cost/1', { cost: 1 }], ['POST', 'users/1', { name: 'demo', role: 'user' }], ['DELETE', 'users/1', {}]]) assert.equal((await ask(m, '/api/v1/' + p, { cookie, body })).status, 403, p);
+  for (const [m, p, body] of [['GET', 'users'], ['GET', 'checks'], ['GET', 'db'], ['GET', 'db/export'], ['GET', 'db/rows?table=users&file=auth'], ['POST', 'db/query', { sql: 'SELECT 1' }], ['POST', 'db/backups', {}], ['GET', 'source'], ['POST', 'source', {}], ['POST', 'signin', {}], ['POST', 'signedin', {}], ['POST', 'usecar', {}], ['POST', 'setupdone', {}], ['POST', 'options', { esri: true }], ['GET', 'places'], ['POST', 'places', {}], ['POST', 'cost/1', { cost: 1 }], ['POST', 'users/1', { name: 'demo', role: 'user' }], ['DELETE', 'users/1', {}]]) assert.equal((await ask(m, '/api/v1/' + p, { cookie, body })).status, 403, p);
 });
 test('the connections are found', async () => {
   assert.equal((await ask('POST', '/api/v1/options', { cookie: admin, body: { capacity: 78 } })).data.capacity, 78);
   const c = await get('checks'); assert.deepEqual([c.source, c.car, c.capacity, c.price], ['ok', 'Demo', true, true]); const a = await get('source'); assert.deepEqual([a.fixed, a.state, a.kinds.map(k => k.id)], [true, 'ok', ['owner', 'fleet']]);
   const r = await ask('POST', '/api/v1/source', { cookie: admin, body: { kind: 'owner', token: 'x'.repeat(40), agree: true } }); assert.deepEqual([r.status, r.data.error], [409, 'source_fixed']);
+  assert.equal((await ask('POST', '/api/v1/signin', { cookie: admin, body: { kind: 'owner', agree: true } })).data.error, 'source_fixed'); assert.equal((await ask('GET', '/api/v1/helper/unknown?system=mac')).status, 404);
   await say({ status: 'login' }); assert.equal((await get('status')).source, 'login'); await say({ status: 'ok' }); assert.equal((await get('status')).source, 'ok');
 });
 test('drives: every one is listed once, and the totals fit', async () => {

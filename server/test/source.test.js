@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import createSource, { KINDS, createVault } from '../source/index.js';
 import { FIELDS, STATES, clean } from '../source/fields.js';
-import owner, { PACE, createApi } from '../source/owner.js';
+import owner, { PACE, SAVING, createApi } from '../source/owner.js';
 import { line } from '../source/stream.js';
 import { values } from '../source/tesla.js';
 import request from '../source/http.js';
@@ -39,9 +39,9 @@ function tesla() {
   };
   return w;
 }
-async function car(w, config = { stream: false }) {
+async function car(w, config = { stream: false }, pull) {
   const got = [], codes = []; let kept = { refresh: w.refresh }; const r = await owner.check({ token: w.refresh }, { ask: w.ask, agent: 'test' }); kept = r.secrets;
-  const s = owner.create({ config: { ...r.config, ...config }, secrets: kept, car: r.cars[0].key, keep: v => { kept = v; }, say: v => got.push(v), status: c => codes.push(c), ask: w.ask, agent: 'test', now: () => w.t });
+  const s = owner.create({ config: { ...r.config, ...config }, secrets: kept, car: r.cars[0].key, keep: v => { kept = v; }, say: v => got.push(v), status: c => codes.push(c), ask: w.ask, agent: 'test', now: () => w.t, pull });
   return { s, got, codes, kept: () => kept, state: () => got.at(-1)?.state, step: async () => { w.asked.length = 0; const n = await s.step(); if (n) w.t += n; return n; } };
 }
 
@@ -85,6 +85,28 @@ test('driving, charging and parking are told apart', async () => {
   w.data.vehicle_state.software_update = { status: 'installing', version: '1' }; await c.step(); assert.equal(c.state(), 'updating'); for (const v of c.got) assert.ok(STATES.includes(v.state) && !('installing' in v));
   w.state = 'offline'; await c.step(); await c.step(); assert.equal(c.state(), 'offline');
 });
+test('asking less often: alternating current and sleep, but not fast charging; driving follows the recording interval', async () => {
+  const set = { saving: true, drive: 1 }, w = tesla(), c = await car(w, undefined, () => set), C = w.data.charge_state; Object.assign(C, { charging_state: 'Charging', charger_power: 11, charger_phases: 3 });
+  assert.equal(await c.step(), SAVING.slow); set.saving = false; assert.equal(await c.step(), PACE.charging); set.saving = true; Object.assign(C, { charger_power: 150, charger_phases: null }); assert.equal(await c.step(), PACE.charging); C.charging_state = 'Complete'; assert.equal(await c.step(), PACE.parked);
+  w.data.drive_state.shift_state = 'D'; for (const [s, ms] of [[1, 5e3], [2, 5e3], [5, 5e3], [10, 1e4], [60, 6e4]]) { set.drive = s; for (const saving of [true, false]) { set.saving = saving; assert.equal(await c.step(), ms, `${s} s`); } }
+  w.data.drive_state.shift_state = 'P'; w.state = 'asleep'; set.saving = true; let n; while ((n = await c.step()) === 5e3); assert.equal(n, SAVING.asleep); set.saving = false; assert.equal(await c.step(), PACE.asleep);
+});
+test('a drive asked for only once a minute is recorded with its distance and energy', async () => {
+  const w = tesla(), pace = { drive: 60, charge: 1 }, rec = createRecorder(':memory:', () => {}, () => pace), c = await car(w, undefined, () => ({ saving: true, drive: 60 })), D = w.data; let told = 0;
+  const run = async (ms, each = () => {}) => { for (const end = w.t + ms; w.t < end;) { const at = w.t += 700; await c.step(); each(w.t - at); for (; told < c.got.length; told++) for (const [k, v] of Object.entries(c.got[told])) { const x = clean(k, v); if (x !== undefined) rec.feed(1, k, x, at); } for (let t = at + 500; t <= w.t; t += 500) rec.tick(t); } }; // an answer takes a while
+  await run(MIN); Object.assign(D.drive_state, { shift_state: 'D', speed: 50, power: 20 }); await run(20 * MIN, ms => { D.vehicle_state.odometer += 50 * ms / 36e5; }); Object.assign(D.drive_state, { shift_state: 'P', speed: null, power: 0 }); await run(2 * MIN);
+  const l = rec.all('SELECT * FROM drives'); assert.equal(l.length, 1); near(l[0].km, 50 / 3 * 1.609344, 1.6); near(l[0].kwh, 20 / 3, .8); near(l[0].kwh_km, l[0].km, 1.6); rec.close();
+});
+test('an answer without a known state is checked against the list of cars', async () => {
+  const w = tesla(), ask = w.ask, said = [], real = [console.log, console.error]; w.ask = async (u, o) => /vehicles\/901$/.test(u) ? { status: 200, headers: {}, json: { response: { id_s: '901' } } } : ask(u, o);
+  console.log = console.error = (...a) => said.push(a.join(' '));
+  try { const c = await car(w); await c.step(); assert.equal(c.state(), 'online'); w.state = 'asleep'; for (let i = 0; i < 3; i++) await c.step(); assert.equal(c.state(), 'asleep'); } finally { [console.log, console.error] = real; }
+  assert.equal(said.length, 1); assert.match(said[0], /^car data: first answer received; without a value: .*elevation/); assert.ok(!/battery_level|48\.85|SECRET/.test(said[0]));
+});
+test('every value of the app comes from the answer about the car, except the elevation, which only the stream has', () => {
+  const v = values({ drive_state: { shift_state: 'D', heading: 1, latitude: 1, longitude: 2 }, charge_state: {}, climate_state: {}, vehicle_state: { vehicle_name: 'a', car_version: '1 b', odometer: 1 }, vehicle_config: { car_type: 'modely', trim_badging: 'x', exterior_color: 'x', wheel_type: 'x' } });
+  assert.deepEqual(FIELDS.filter(k => k !== 'state' && !(k in v)), ['elevation']); assert.ok('elevation' in line('1800000000000,50,1000.5,86,270,48.85,2.3,21,D'));
+});
 test('tokens: renewed in time, kept before use, and a refused one stops the questions', async () => {
   const w = tesla(), c = await car(w); await c.step(); const first = c.kept().refresh; w.t += 7.9 * 60 * MIN; await c.step(); assert.notEqual(c.kept().refresh, first); assert.equal(c.kept().refresh, w.refresh);
   w.access = 'changed'; await c.step(); assert.equal(c.codes.at(-1), 'ok'); // renewed after a 401
@@ -114,6 +136,15 @@ test('questions over HTTP/2; an error never tells the token', async () => {
   await new Promise(ok => server.listen(0, '127.0.0.1', ok)); const at = `http://127.0.0.1:${server.address().port}`;
   assert.deepEqual((await request(at + '/x', { method: 'POST', body: { a: 'ü' }, headers: { authorization: 'Bearer T' } })).json, { got: { a: 'ü' }, auth: 'Bearer T' }); assert.equal((await request(at + '/bad')).status, 403); assert.equal((await request(at + '/text')).json, null);
   await assert.rejects(request(at + '/slow', { timeout: 100, headers: { authorization: 'Bearer SECRET' } }), e => e.code === 'no_answer' && !String(e.stack).includes('SECRET')); await new Promise(ok => server.close(ok)); await assert.rejects(request(at + '/x'), { code: 'no_answer' });
+});
+
+test("an address without a port is sent without one: Tesla's servers answer host:443 with 404", async () => {
+  const seen = [], server = http2.createServer((q, r) => { seen.push(q.headers[':authority']); r.writeHead(200); r.end('{}'); }); await new Promise(ok => server.listen(0, '127.0.0.1', ok));
+  const real = http2.connect; http2.connect = () => real(`http://127.0.0.1:${server.address().port}`); try { await request('https://owner-api.teslamotors.com/api/1/products'); } finally { http2.connect = real; } assert.deepEqual(seen, ['owner-api.teslamotors.com']); await new Promise(ok => server.close(ok));
+});
+test('an unknown answer to the list of cars is not taken for an account without cars', async () => {
+  const w = tesla(), said = [], real = console.error; console.error = (...a) => said.push(a.join(' '));
+  try { await assert.rejects(owner.check({ token: TOKEN }, { agent: 'x', ask: async (u, o) => u.endsWith('/products') ? { status: 404, headers: {}, json: null } : w.ask(u, o) }), { message: 'unreachable' }); } finally { console.error = real; } assert.deepEqual(said, ['car data: Tesla answered 404 to the list of cars']);
 });
 
 const manager = (b, w, more = {}) => { const live = createLive(); return { live, m: createSource({ vault: b.vault, live, carId: () => null, version: '0', tools: { ask: w.ask, now: () => w.t, Socket: class { close() {} } }, ...more }) }; };

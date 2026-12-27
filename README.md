@@ -6,8 +6,6 @@
 
 **See where your Tesla's energy goes, what it costs and where it took you, and design your own live dashboard.** Nikolane is a web app for phone, tablet and desktop. It reads the car's data directly from Tesla, through an interface of its own, and keeps the record on your own computer.
 
-> Nikolane is intended for personal study and research only.
-
 "Tesla" and related marks are trademarks of Tesla, Inc.
 
 **Status: 2.0, in development, not released.**
@@ -59,13 +57,18 @@ At the first setup, or later under *Settings → Tesla connection*, you choose w
 |---|---|---|
 | State in Nikolane | available | **not available yet** |
 | Offered by Tesla for other apps | no | yes |
-| Needs | a refresh token | a Tesla developer app, a domain and a public server |
+| Needs | a sign-in with your Tesla account | a Tesla developer app, a domain and a public server |
 | Fees | none | by use, with a monthly discount |
 
 For the Owner API:
 
-1. Get a refresh token on your own computer with a tool such as [tesla_auth](https://github.com/adriankumpf/tesla_auth). It is a project of others; you sign in to Tesla with it, not with Nikolane.
-2. Paste the token in Nikolane, choose the region of your Tesla account (mainland China or elsewhere) and connect.
+1. Open Nikolane on a computer, choose the region of your Tesla account (mainland China or elsewhere) and press *Connect Tesla*.
+2. Nikolane shows one command for macOS, Windows or Linux. Paste it into the terminal of the computer you are sitting at; that need not be the one Nikolane runs on.
+3. Sign in on Tesla's page and allow the browser to open *Nikolane Sign-in*. You come back to Nikolane automatically, and it is connected.
+
+The command fetches a short script from your own Nikolane, which you can read before. After the sign-in Tesla opens an address meant for its phone app; for at most ten minutes the script takes it and hands it to the page. It sees neither password nor token, needs no administrator rights and removes itself.
+
+There are two other ways: paste the address that follows the sign-in, as long as Tesla still offers that page, or enter a refresh token you already have.
 
 **Please read this first.** The Owner API is the interface of Tesla's own phone app. Tesla does not support its use by other apps: it may stop working at any time, and Tesla may restrict access. Whoever has the token may be able to control your car, so look after it like a car key. You use it at your own risk. Nikolane only reads: it sends no commands and never wakes the car, and it pauses its questions when nothing goes on so that the car can fall asleep.
 
@@ -74,7 +77,7 @@ You can revoke access at any time under third-party apps in your Tesla account.
 ## Safety
 
 - The refresh token is stored encrypted in the app's volume, is never shown again and is in no backup. The key lies in the same volume, so whoever can read the whole volume can also read the token.
-- Enter the token only in your own Nikolane, on the computer itself or over HTTPS, never in someone else's installation.
+- Connect only your own Nikolane, on the computer itself or over HTTPS, never in someone else's installation.
 - **From the internet:** put Cloudflare Tunnel (`PROXY=cloudflare`) or another reverse proxy (`PROXY=proxy`) with HTTPS in front of port 14080 and set `PUBLIC_HOST`. Another proxy must keep the `Host` header, set `X-Forwarded-Proto` and add the visitor to `X-Forwarded-For`. Choose the one that is really there: failed logins are counted by the address it reports.
 - **In the home network:** the script can open the app for other devices over plain HTTP. Passwords then travel unencrypted, keeping the screen on does not work, and Docker opens the port even if a firewall such as ufw is active. Anyone in that network who also knows your public name can get around the limit on failed logins. Do not use it in a network you do not trust.
 - `docker compose down -v` deletes all data.

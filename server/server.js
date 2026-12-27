@@ -35,7 +35,7 @@ const live = createLive({
 const database = createDatabase({ history: HISTORY, auth: AUTH, record, places, accounts, version, replay: live.replay });
 // SOURCE_MODULE: a file with a source of its own, as the invented car of the demo. Otherwise an administrator chooses one.
 const only = env.SOURCE_MODULE ? (await import(pathToFileURL(env.SOURCE_MODULE).href)).default : null;
-source = createSource({ vault: createVault(dirname(HISTORY)), live, version, only, carId: () => record.one('SELECT min(id) AS id FROM cars').id });
+source = createSource({ vault: createVault(dirname(HISTORY)), live, version, only, pull: () => ({ saving: accounts.options().pull === 'saving', drive: accounts.pace().drive }), carId: () => record.one('SELECT min(id) AS id FROM cars').id });
 const api = createApi({ name: 'nikolane_sid', accounts, places, q: { ...q, ...reports.ask }, live, database, source });
 // The sandbox for developers: open in the home network and to everyone signed in; `public` opens it to all, `off` closes it.
 const SANDBOX = env.API_SANDBOX || 'on', sandbox = SANDBOX === 'off' ? null : createSandbox(version);

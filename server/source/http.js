@@ -9,7 +9,8 @@ export default function request(url, { method = 'GET', headers = {}, body, timeo
     const limit = setTimeout(fail, timeout, 'no answer in time');
     s.on('error', e => fail(e.code ?? 'connection failed')); s.on('goaway', () => {});
     const text = body === undefined ? null : JSON.stringify(body);
-    const q = s.request({ ':method': method, ':path': u.pathname + u.search, accept: 'application/json', ...(text !== null && { 'content-type': 'application/json', 'content-length': Buffer.byteLength(text) }), ...headers });
+    // Without :authority Node names the port as well (host:443), and Tesla's servers answer that with 404.
+    const q = s.request({ ':method': method, ':authority': u.host, ':path': u.pathname + u.search, accept: 'application/json', ...(text !== null && { 'content-type': 'application/json', 'content-length': Buffer.byteLength(text) }), ...headers });
     let status = 0, got = {}, size = 0; const parts = [];
     q.on('response', h => { status = h[':status']; got = h; }); q.on('data', d => { size += d.length; if (size > most) fail('answer too large'); else parts.push(d); });
     q.on('error', e => fail(e.code ?? 'request failed'));
