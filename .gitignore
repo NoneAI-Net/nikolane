@@ -1,0 +1,46 @@
+# Secrets: passwords, keys, tunnel credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+credentials*.json
+*.sealed
+
+# Databases and backups: they contain every place the car has been
+*.db
+*.db-shm
+*.db-wal
+*.db-journal
+*.sqlite*
+*.sql
+*.dump
+*.bck
+*.sql.gz
+*.tar.gz
+backups/
+
+# Node and Vite
+node_modules/
+dist/
+.vite/
+coverage/
+*.tsbuildinfo
+
+# Local Docker changes
+docker-compose.override.yml
+
+# Logs and temporary files
+*.log
+*.tmp
+*.partial
+*.swp
+*~
+
+# macOS, Windows, editors, local tools
+.DS_Store
+._*
+Thumbs.db
+.idea/
+.vscode/

@@ -1,0 +1,29 @@
+# A demo with an invented car, without a connection to Tesla. Use demo.sh to start and stop it.
+# Everything is kept in memory: nothing is shared with a real installation, and nothing remains.
+name: nikolane-demo
+services:
+  webapp:
+    build: ../webapp
+    image: nikolane:2.0.0
+    restart: unless-stopped
+    init: true
+    command: ["node", "/demo/start.mjs"]
+    environment:
+      DEMO_PASS: ${DEMO_PASS:?}
+      ADMIN_PASS: ${ADMIN_PASS:?}
+      APP_PORT: ${DEMO_PORT:-14090}
+      FIXED_PASSWORDS: demo
+      SHOWN_LOGIN: demo:${DEMO_PASS:?}
+      API_SANDBOX: public
+      ROUTER_URL: ${ROUTER_URL:-}
+      PUBLIC_HOST: ${DEMO_HOST:-}
+      PROXY: ${DEMO_PROXY:-cloudflare}
+      TZ: ${DEMO_TZ:-Europe/Berlin}
+    ports: ["127.0.0.1:${DEMO_PORT:-14090}:8080"]
+    volumes: [".:/demo:ro"]
+    tmpfs: ["/data:uid=1000,gid=1000,mode=700,size=300m"]
+    read_only: true
+    cap_drop: [all]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 640m
+    healthcheck: { test: ["CMD-SHELL", "wget -qO /dev/null http://localhost:8080/healthz || exit 1"], interval: 30s, timeout: 5s, start_period: 180s, start_interval: 2s }

@@ -1,0 +1,20 @@
+# Added to docker-compose.yml by test/run.sh: nothing is kept, the values come from test/source.mjs, and a container runs the tests.
+services:
+  webapp:
+    restart: "no"
+    environment: { SOURCE_MODULE: /app/test/source.mjs }
+    volumes: ["./test:/app/test:ro"]
+  filler:
+    image: nikolane:2.0.0
+    profiles: [test]
+    command: ["node", "--disable-warning=ExperimentalWarning", "/app/test/fill.mjs"]
+    environment: { TZ: "${TIMEZONE}" }
+    volumes: ["nikolane-data:/data", "./test/fill.mjs:/app/test/fill.mjs:ro"]
+    mem_limit: 200m
+  tester:
+    image: nikolane:2.0.0
+    profiles: [test]
+    command: ["node", "--disable-warning=ExperimentalWarning", "--test", "--test-force-exit", "/app/test/stack.mjs"]
+    environment: { CODE: "${CODE:-}" }
+    volumes: ["./test:/app/test:ro"]
+    mem_limit: 200m

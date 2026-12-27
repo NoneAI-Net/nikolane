@@ -1,0 +1,27 @@
+name: nikolane
+
+services:
+  webapp:
+    build: ./webapp
+    image: nikolane:2.0.0
+    restart: always
+    environment:
+      # The names the app answers to; others get error 421. See .env.example.
+      APP_PORT: ${APP_PORT:-14080}
+      LAN_HOSTS: ${LAN_HOSTS:-}
+      PUBLIC_HOST: ${PUBLIC_HOST:-}
+      PROXY: ${PROXY:-cloudflare}
+      API_SANDBOX: ${API_SANDBOX:-on}
+      ROUTER_URL: ${ROUTER_URL:-}
+      TZ: ${TIMEZONE:-UTC}
+    ports:
+      - "${APP_BIND:-127.0.0.1}:${APP_PORT:-14080}:8080"
+    volumes:
+      - nikolane-data:/data
+    read_only: true
+    cap_drop: [all]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+
+volumes:
+  nikolane-data:

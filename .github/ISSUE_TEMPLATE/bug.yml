@@ -1,0 +1,11 @@
+name: Something does not work
+description: Report a mistake in Nikolane
+body:
+  - type: markdown
+    attributes: { value: "Issues are public. **Remove tokens, passwords, addresses, coordinates and your public host name** from texts and screenshots. For a security problem use Security → Report a vulnerability instead." }
+  - { type: textarea, id: what, attributes: { label: "What happens, and what did you expect?" }, validations: { required: true } }
+  - { type: textarea, id: steps, attributes: { label: "How can it be repeated?" }, validations: { required: true } }
+  - { type: input, id: version, attributes: { label: "Version of Nikolane", placeholder: "2.0.0" }, validations: { required: true } }
+  - { type: dropdown, id: source, attributes: { label: "Source of the data", options: [Owner API, Not connected] }, validations: { required: true } }
+  - { type: input, id: system, attributes: { label: "Computer and browser", placeholder: "Ubuntu 26.04 on a Raspberry Pi 5; Safari on an iPhone" } }
+  - { type: textarea, id: log, attributes: { label: "Log", description: "docker compose logs --tail 50 webapp", render: text } }
