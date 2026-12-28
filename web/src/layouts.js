@@ -4,12 +4,29 @@
 export const GRID = { l: { cols: 24, rows: 20, max: 40, min: [3, 2] }, p: { cols: 12, rows: 24, max: 48, min: [3, 2] }, s: { cols: 24, rows: 12, max: 24, min: [4, 2] } };
 export const SCREENS = Object.keys(GRID);
 
+// The picker keeps the original order in All; filters never change a saved layout.
+export const widgetGroups = {
+  driving: ['drive', 'speed', 'power', 'heading', 'height'],
+  trips: ['map', 'route', 'trip', 'use', 'figures', 'today'],
+  vehicle: ['climate', 'tyres', 'status', 'sentry', 'doors', 'cabin', 'parking', 'software', 'day'],
+  energy: ['energy', 'charging', 'health', 'lastcharge'],
+};
+export const initialStyle = (type, screen, first) => type === 'drive' && screen !== 'l' ? 'compact' : first;
+
 const at = (t, s, x, y, w, h) => ({ t, s, x, y, w, h });
 export const DEFAULT = {
   bar: true,
   l: [at('drive', 'classic', 0, 0, 12, 11), at('use', 'classic', 0, 11, 12, 4), at('map', 'classic', 12, 0, 12, 15), at('energy', 'classic', 0, 15, 6, 5), at('trip', 'classic', 6, 15, 6, 5), at('climate', 'classic', 12, 15, 6, 5), at('tyres', 'classic', 18, 15, 6, 5)],
   p: [at('drive', 'compact', 0, 0, 12, 6), at('map', 'classic', 0, 6, 12, 10), at('use', 'classic', 0, 16, 12, 4), at('figures', 'classic', 0, 20, 12, 4)],
   s: [at('drive', 'compact', 0, 0, 12, 7), at('figures', 'classic', 0, 7, 12, 5), at('map', 'classic', 12, 0, 12, 7), at('use', 'classic', 12, 7, 12, 5)],
+};
+// The other built-in layout is drawn as a whole (simpleBoard). These widgets come closest to it: they make its small
+// picture in the list and what a copy of it starts with. The server knows it by its number.
+export const SIMPLE_ID = -1, SIMPLE = {
+  bar: true,
+  l: [at('speed', 'ring', 0, 0, 12, 11), at('power', 'bar', 0, 11, 12, 4), at('energy', 'classic', 0, 15, 12, 5), at('route', 'classic', 12, 0, 12, 5), at('map', 'clean', 12, 5, 12, 15)],
+  p: [at('speed', 'ring', 0, 0, 12, 7), at('power', 'bar', 0, 7, 12, 3), at('energy', 'classic', 0, 10, 12, 4), at('route', 'classic', 0, 14, 12, 3), at('map', 'clean', 0, 17, 12, 7)],
+  s: [at('speed', 'ring', 0, 0, 12, 5), at('power', 'bar', 0, 5, 12, 3), at('energy', 'classic', 0, 8, 12, 4), at('route', 'classic', 12, 0, 12, 4), at('map', 'clean', 12, 4, 12, 8)],
 };
 // The size a widget starts with.
 const SIZE = {

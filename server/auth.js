@@ -244,11 +244,11 @@ export default async function auth(file, { fixed = [], shown = null } = {}) {
   }
   /* Cockpit layouts: everyone sees and changes only their own */
   const cockpits = me => all('SELECT id, name, data FROM cockpits WHERE user_id = ? ORDER BY id', me.id).map(c => ({ id: c.id, name: c.name, data: JSON.parse(c.data) }));
-  // The layout in use, the same on all devices of a user: 0 is the standard one, null means nothing was chosen yet.
+  // The layout in use, the same on all devices of a user: 0 is the built-in detailed one, -1 the built-in simple one, null means nothing was chosen yet.
   const chosenCockpit = me => one('SELECT cockpit FROM chosen WHERE user_id = ?', me.id)?.cockpit ?? null;
   function chooseCockpit(me, id) {
-    if (!Number.isSafeInteger(id) || id < 0) throw new AuthError('bad_request');
-    if (id && !one('SELECT 1 FROM cockpits WHERE id = ? AND user_id = ?', id, me.id)) throw new AuthError('missing_layout', 404);
+    if (!Number.isSafeInteger(id) || id < -1) throw new AuthError('bad_request');
+    if (id > 0 && !one('SELECT 1 FROM cockpits WHERE id = ? AND user_id = ?', id, me.id)) throw new AuthError('missing_layout', 404);
     run('INSERT INTO chosen (user_id, cockpit) VALUES (?, ?) ON CONFLICT (user_id) DO UPDATE SET cockpit = excluded.cockpit', me.id, id);
   }
   function saveCockpit(me, id, b) {
@@ -307,7 +307,7 @@ export default async function auth(file, { fixed = [], shown = null } = {}) {
     replaceTables(db, path, ['users', 'cockpits', 'settings', 'looks', 'prefs', 'chosen'], () => run('DELETE FROM sessions'));
     run("DELETE FROM settings WHERE key = 'setup_code'");
   }
-  // Short notes about the whole installation, such as the last synchronisation.
+  // Short notes about the whole installation, such as how often lines are recorded (pace).
   const memo = k => { try { return JSON.parse(setting('memo_' + k)); } catch { return null; } }, setMemo = (k, v) => put('memo_' + k, v === null ? null : JSON.stringify(v));
   // How many seconds lie between two recorded lines of a drive or a charge.
   const pace = () => { const m = memo('pace'); return Object.fromEntries(Object.entries(PACES).map(([k, l]) => [k, l.includes(m?.[k]) ? m[k] : USUAL_PACE[k]])); };

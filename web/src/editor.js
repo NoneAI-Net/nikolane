@@ -2,7 +2,7 @@
 // server together with the choice, so all devices of a user show the same one. The browser keeps a copy for the
 // time without a connection, and unsaved changes in case the page is closed.
 import { TYPES, COLORS, mount, styleOf } from './widgets.js';
-import { DEFAULT, GRID, SCREENS, listOf, rowsOf, settle, insert, same, merged } from './layouts.js';
+import { widgetGroups, initialStyle, DEFAULT, SIMPLE, SIMPLE_ID, GRID, SCREENS, listOf, rowsOf, settle, insert, same, merged } from './layouts.js';
 import { local } from './pager.js';
 import { withIds } from './cockpit.js';
 
@@ -22,8 +22,15 @@ const drafts = user => { const k = 'cockpit-draft:' + user; return {
 export default function createEditor(o) {
   const { W, T, app: A, user, env, ck, root, stage, board, get, send, reason, screenNow, show } = o, mine = store(user), kept = drafts(user), grid = stage.firstElementChild;
   let list = cache?.user === user ? cache.list : null, now = mine.get(), E = null, dialog = null, closed = false, native = null, turn = 0, owed = false;
+  // The two built-in layouts. The detailed one is in use until another is chosen (now = null).
+  const simple = { id: SIMPLE_ID, name: W.simple, data: SIMPLE }, detailed = { id: 0, name: W.detailed, data: DEFAULT };
+  if (now?.id === SIMPLE_ID) now = simple;
+  const display = () => show((now ?? detailed).data, now === simple);
+  // Before, the simple view was a switch of this browser beside the layouts.
+  const old = 'cockpit-mode:' + user; let wasSimple = false;
+  try { wasSimple = localStorage.getItem(old) === 'simple'; if (!wasSimple) localStorage.removeItem(old); } catch { /* private mode */ }
   const keep = l => { list = l; cache = { user, list: l }; };
-  const put = x => { now = x; mine.set(x); if (!E) show(x?.data ?? DEFAULT); };
+  const put = x => { now = x; mine.set(x); if (!E) display(); };
   const use = x => { turn++; owed = true; put(x); tell(); };
   // Tells the server which layout is in use. Without a connection it is tried again with the next sync.
   async function tell() { const at = turn; try { await send('usecockpit', { id: now?.id ?? 0 }); } catch (e) { if (e.message !== 'missing_layout') return; } if (at === turn) owed = false; }
@@ -32,13 +39,14 @@ export default function createEditor(o) {
     if (closed || E) return; if (owed) await tell(); if (owed) return;
     const at = turn; let r; try { r = await get('cockpits'); } catch { return; } // offline: the layout kept in this browser is used
     if (closed || E || at !== turn) return;
-    keep(r.list); const want = r.chosen === null ? now?.id : r.chosen, x = list.find(c => c.id === want) ?? null;
+    keep(r.list); const want = r.chosen === null ? now?.id : r.chosen, x = want === SIMPLE_ID ? simple : list.find(c => c.id === want) ?? null;
+    if (wasSimple) { wasSimple = false; try { localStorage.removeItem(old); } catch { /* private mode */ } if (!x) return use(simple); }
     if (!same(x, now)) put(x);
   }
   const btn = (act, icon, label, cls = '', extra = '') => `<button class="tool ${cls}" data-act="${act}" aria-label="${esc(label)}" title="${esc(label)}" ${extra}>${ic(ICON[icon])}</button>`;
 
   async function start() {
-    if (now) show(now.data);
+    if (now) display();
     if (draft?.user === user) return open(draft);
     draft = null; const d = kept.get(); if (d) { open(d); return say(W.draftBack); }
     await sync();
@@ -59,16 +67,16 @@ export default function createEditor(o) {
   /* the list of layouts */
   const thumb = data => { const scr = screenNow(), l = listOf(data, scr); return `<span class="thumb" data-screen="${scr}" style="grid-template:repeat(${rowsOf(l, scr)},1fr)/repeat(${GRID[scr].cols},1fr)">${l.map(w => `<i class="k-${w.t}" style="grid-area:${w.y + 1}/${w.x + 1}/span ${w.h}/span ${w.w}"></i>`).join('')}</span>`; };
   function menu(fresh = false) {
-    const all = list ?? (now ? [now] : []);
-    const row = (x, on) => `<li ${on ? 'class="on"' : ''}><button class="pick" data-use="${x.id ?? 'std'}" aria-pressed="${on}">${thumb(x.data)}<span><b>${esc(x.name)}</b><small>${on ? W.inUse : x.id ? W.own : W.standard}</small></span></button>${x.id ? btn('edit', 'edit', `${W.edit}: ${x.name}`, '', `data-id="${x.id}"`) : ''}${btn('copy', 'copy', `${W.copy}: ${x.name}`, '', `data-id="${x.id ?? 'std'}"`)}${x.id ? btn('remove', 'remove', `${W.remove}: ${x.name}`, '', `data-id="${x.id}"`) : ''}</li>`;
-    const rows = [[{ name: W.defaultName, data: DEFAULT }, !now], ...all.map(l => [l, l.id === now?.id])];
-    const { x, close } = openDialog(W.layouts, `<div class="laybox"><ul class="lay pgrows"></ul><div class="pgfoot"></div></div><p class="sub">${W.synced}</p><p class="msg" role="alert"></p><footer><button class="btn go" data-act="${now ? 'edit' : 'copy'}" data-id="${now?.id ?? 'std'}">${W.change}</button><button class="btn" data-act="blank">${W.blank}</button></footer>`);
+    const own = list ?? (now && now !== simple ? [now] : []), all = [simple, detailed, ...own], used = now?.id ?? 0;
+    const row = (x, on) => `<li ${on ? 'class="on"' : ''}><button class="pick" data-use="${x.id}" aria-pressed="${on}">${thumb(x.data)}<span><b>${esc(x.name)}</b><small>${on ? W.inUse : x.id > 0 ? W.own : W.standard}</small></span></button>${x.id > 0 ? btn('edit', 'edit', `${W.edit}: ${x.name}`, '', `data-id="${x.id}"`) : ''}${btn('copy', 'copy', `${W.copy}: ${x.name}`, '', `data-id="${x.id}"`)}${x.id > 0 ? btn('remove', 'remove', `${W.remove}: ${x.name}`, '', `data-id="${x.id}"`) : ''}</li>`;
+    const rows = all.map(l => [l, l.id === used]);
+    const { x, close } = openDialog(W.layouts, `<div class="laybox"><ul class="lay pgrows"></ul><div class="pgfoot"></div></div><p class="sub">${W.synced}</p><p class="msg" role="alert"></p><footer><button class="btn go" data-act="${used > 0 ? 'edit' : 'copy'}" data-id="${used}">${W.change}</button><button class="btn" data-act="blank">${W.blank}</button></footer>`);
     const l = local({ kind: 'layouts', box: x.querySelector('.laybox'), total: rows.length, T: A, html: (a, b) => rows.slice(a, b).map(r => row(...r)).join('') }); if (!fresh) l.reveal(rows.findIndex(r => r[1]));
     const drawn = JSON.stringify([list, now?.id]); if (!fresh) sync().then(() => { if (dialog?.x === x && !E && JSON.stringify([list, now?.id]) !== drawn) menu(true); });
-    const byId = id => id === 'std' ? { name: W.defaultName, data: DEFAULT } : all.find(l => l.id === +id);
+    const byId = id => all.find(l => l.id === +id);
     x.addEventListener('click', async e => {
       const b = e.target.closest('button'); if (!b) return; const { act, id } = b.dataset;
-      if (b.dataset.use) { close(); use(b.dataset.use === 'std' ? null : byId(b.dataset.use)); }
+      if (b.dataset.use) { close(); use(+b.dataset.use ? byId(b.dataset.use) : null); }
       else if (act === 'edit') { const l = byId(id); close(); use(l); open({ id: l.id, name: l.name, data: clone(l.data) }); }
       else if (act === 'copy') { const l = byId(id); close(); open({ id: null, name: [...W.copyOf(l.name)].slice(0, 40).join(''), data: clone(l.data), dirty: true }); }
       else if (act === 'blank') { close(); open({ id: null, name: W.newName, data: { bar: true, l: null, p: null, s: null }, dirty: true }); }
@@ -84,7 +92,7 @@ export default function createEditor(o) {
   let bar, side, views = [], drag = null;
   const el = id => board.get(id), item = () => E.list.find(w => w.id === E.sel), typeName = t => W.type[t];
   function open(d) {
-    o.beforeEdit(); // A recovered draft needs the professional grid visible before measuring it.
+    o.beforeEdit(); // A recovered draft needs the grid visible before measuring it.
     const r = grid.getBoundingClientRect(); native = { scr: screenNow(), w: r.width, h: r.height };
     draft = E = { user, undo: [], redo: [], dirty: false, scr: screenNow(), sel: null, orig: { name: d.name, data: clone(d.data) }, ...d }; E.list = withIds(listOf(E.data, E.scr)); E.sel = null;
     document.querySelector('.app').classList.add('ck-editing'); ck.classList.add('editing');
@@ -97,8 +105,8 @@ export default function createEditor(o) {
   }
   function leave() {
     for (const v of views) v.close(); views = []; E = draft = null; kept.set(null); bar.remove(); side.remove(); stage.removeEventListener('pointerdown', down); stage.removeEventListener('keydown', keys); stage.removeEventListener('focusin', focused);
-    document.querySelector('.app').classList.remove('ck-editing'); ck.classList.remove('editing'); grid.removeAttribute('style'); stage.classList.remove('grid-on'); board.close(); show(now?.data ?? DEFAULT);
-    ck.querySelector(ck.classList.contains('simple') ? '.ck-choice select' : '[data-act=layouts]').focus({ preventScroll: true });
+    document.querySelector('.app').classList.remove('ck-editing'); ck.classList.remove('editing'); grid.removeAttribute('style'); stage.classList.remove('grid-on'); board.close(); display();
+    ck.querySelector('[data-act=layouts]').focus({ preventScroll: true });
   }
   // The arrangement is drawn at its real size and scaled down to the room there is.
   function fit() {
@@ -121,8 +129,8 @@ export default function createEditor(o) {
   const snap = () => JSON.stringify([E.data, E.scr]);
   function remember() { E.undo.push(snap()); if (E.undo.length > 60) E.undo.shift(); E.redo = []; E.dirty = true; }
   function commit(l) { if (!l) return false; remember(); E.data[E.scr] = strip(l); E.list = l;
-    // Arrangements for other screens that are still the standard ones follow the changed one.
-    for (const k of SCREENS) if (k !== E.scr && same(E.data[k], DEFAULT[k])) E.data[k] = null;
+    // Arrangements for other screens that are still the built-in ones follow the changed one.
+    for (const k of SCREENS) if (k !== E.scr && [DEFAULT, SIMPLE].some(d => same(E.data[k], d[k]))) E.data[k] = null;
     redraw(); return true; }
   function back(from, to) { if (!from.length) return; to.push(snap()); [E.data, E.scr] = JSON.parse(from.pop()); E.dirty = true; E.sel = null; board.close(); E.list = withIds(listOf(E.data, E.scr)); redraw(); inspect(); }
   const say = (t, stay) => { bar.querySelector('.msg').textContent = t; if (t && !stay) setTimeout(() => { if (bar.isConnected && bar.querySelector('.msg').textContent === t) bar.querySelector('.msg').textContent = ''; }, 5000); };
@@ -149,8 +157,23 @@ export default function createEditor(o) {
     commit(l); select(l.at(-1).id); el(E.sel)?.focus({ preventScroll: true });
   }
   function gallery() {
-    const d = openDialog(W.add, `<div class="gal">${Object.keys(TYPES).map(t => `<button class="pv" data-new="${t}"><span class="pvbox" aria-hidden="true" data-t="${t}" data-color="blue"></span><span><b>${typeName(t)}</b><small>${W.about[t]}</small></span></button>`).join('')}</div><p class="sub">${W.example}</p>`, 'wide');
-    d.x.querySelectorAll('[data-new]').forEach(b => { d.views.push(preview(b.firstElementChild, { t: b.dataset.new })); b.onclick = () => { const t = b.dataset.new; d.close(); add(t, t === 'drive' && E.scr !== 'l' ? 'compact' : Object.keys(TYPES[t].styles)[0]); }; });
+    const labels = { all: A.all, driving: A.ck.x.st.driving, trips: A.drives, vehicle: A.home, energy: A.ck.energy };
+    const tabs = Object.entries(labels).map(([k, label]) => `<button data-group="${k}" aria-pressed="${k === 'all'}">${label}</button>`).join('');
+    const cards = Object.keys(TYPES).map(t => `<button class="pv" data-new="${t}"><span class="pvbox" aria-hidden="true" data-t="${t}" data-color="blue"></span><span><b>${typeName(t)}${ic(ICON.add)}</b><small>${W.about[t]}</small></span></button>`).join('');
+    const d = openDialog(W.add, `<div class="gal-tabs" role="group" aria-label="${W.add}">${tabs}</div><div class="gal">${cards}</div><p class="sub">${W.example}</p>`, 'wide');
+    const grid = d.x.querySelector('.gal'), filters = d.x.querySelectorAll('[data-group]');
+    for (const button of grid.children) {
+      const t = button.dataset.new, s = initialStyle(t, E.scr, Object.keys(TYPES[t].styles)[0]);
+      d.views.push(preview(button.firstElementChild, { t, s }));
+      button.onclick = () => { d.close(); add(t, s); };
+    }
+    for (const tab of filters) tab.onclick = () => {
+      const types = widgetGroups[tab.dataset.group];
+      for (const b of filters) b.setAttribute('aria-pressed', String(b === tab));
+      for (const card of grid.children) card.hidden = !!types && !types.includes(card.dataset.new);
+      grid.scrollTop = 0;
+      tab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    };
   }
   async function save(b) {
     const name = E.name.trim(); if (!name) { say(W.needName); return bar.querySelector('input').focus(); }

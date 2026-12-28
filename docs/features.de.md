@@ -1,4 +1,4 @@
-# Was Nikolane 2.0 kann
+# Nikolane 2.0: Funktionen und Anleitung
 
 [English](features.md) · **Deutsch** · [中文](features.zh.md) · [Zurück zur README](../README.de.md)
 
@@ -19,7 +19,19 @@ Unterwegs ist es ein Live-Cockpit, das du selbst gestaltest. Nach dem Parken zei
 
 > Die Bilder zeigen erfundene Daten. Karten © [OpenStreetMap](https://www.openstreetmap.org/copyright)-Mitwirkende.
 
-**Inhalt:** [Cockpit](#cockpit-die-live-anzeige) · [Eigenes Cockpit](#gestalte-dein-eigenes-cockpit) · [Fahrzeug](#fahrzeug-alles-auf-einen-blick) · [Fahrten](#fahrten-jede-strecke-aufgezeichnet) · [Parken](#parken-wohin-ging-die-energie) · [Laden](#laden-jede-kwh-jeder-cent) · [Statistik](#statistik-alle-routen-auf-einer-karte) · [Zeitraum](#zeitraum-wählen) · [Orte und Preise](#orte-und-preise) · [Einstellungen](#so-wie-du-es-magst) · [Datenbank](#datenbankverwaltung) · [Handy, Tablet, Desktop](#handy-tablet-und-desktop) · [Konten und Datenschutz](#konten-und-datenschutz) · [Loslegen](#loslegen) · [Grenzen von 2.0](#grenzen-von-20)
+**Inhalt:** [Anmelden und Hilfe](#anmelden-und-hilfe) · [Cockpit](#cockpit-die-live-anzeige) · [Eigenes Cockpit](#gestalte-dein-eigenes-cockpit) · [Fahrzeug](#fahrzeug-alles-auf-einen-blick) · [Fahrten](#fahrten-jede-strecke-aufgezeichnet) · [Parken](#parken-wohin-ging-die-energie) · [Laden](#laden-jede-kwh-jeder-cent) · [Statistik](#statistik-alle-routen-auf-einer-karte) · [Zeitraum](#zeitraum-wählen) · [Orte und Preise](#orte-und-preise) · [Einstellungen](#so-wie-du-es-magst) · [Benutzer](#benutzer) · [Datenbank](#datenbankverwaltung) · [Handy, Tablet, Desktop](#handy-tablet-und-desktop) · [Konten und Datenschutz](#konten-und-datenschutz) · [Loslegen](#loslegen) · [Grenzen von 2.0](#grenzen-von-20)
+
+## Anmelden und Hilfe
+
+![Die Anmeldeseite: Name, Passwort, Sprache und Darstellung](images/de/login.jpg)
+
+**So geht's**
+
+1. Öffne die Adresse deines Nikolane im Browser, gib Benutzername und Passwort ein und tippe auf **Anmelden**. Das Auge neben dem Passwort zeigt, was du eingegeben hast.
+2. Darstellung und Sprache findest du oben rechts, schon vor dem Anmelden.
+3. **Hilfe** öffnet diese Anleitung jederzeit, auch ohne Anmeldung. Nach dem Anmelden steht sie ganz unten im Menü links, auf dem Handy ist es das Fragezeichen oben rechts auf der Fahrzeugseite. Die Anleitung öffnet sich in einem neuen Tab und unterbricht nichts.
+
+Passwort vergessen? Ein Administrator kann unter [Benutzer](#benutzer) ein neues setzen.
 
 ## Cockpit: die Live-Anzeige
 
@@ -44,7 +56,9 @@ Auf dem Handy passt alles auf einen Bildschirm, ganz ohne Scrollen.
 
 ## Gestalte dein eigenes Cockpit
 
-Das Standardlayout gefällt dir nicht? Dann ersetze es. **24 Arten von Widgets, 145 Stile und 6 Farben** ergeben eine Anzeige, die ganz deine ist. Hier ein anderes Layout mit denselben Daten:
+Es gibt zwei Standardlayouts; die Layout-Taste oben rechts wechselt zwischen ihnen: **Detailliert** zeigt alle Fahrdaten auf einem Bildschirm, **Einfach** nur Geschwindigkeit, Leistung, Akku, Ziel und Karte.
+
+Keines gefällt dir? Dann baue dein eigenes. **24 Arten von Widgets, 145 Stile und 6 Farben** ergeben eine Anzeige, die ganz deine ist. Hier ein anderes Layout mit denselben Daten:
 
 ![Ein eigenes Layout: Sportinstrumente, Höhe, Reifenringe, 24-Stunden-Status und Batteriezustand](images/de/cockpit-own.jpg)
 
@@ -56,11 +70,11 @@ Neben Tempo, Leistung und Karte gibt es Wächter-Modus, Ladedetails, Türen und 
 
 **So geht's**
 
-1. Tippe im Cockpit oben rechts auf die Layout-Taste und wähle **Dieses Layout ändern** oder **Neues leeres Layout**. Das Standardlayout bleibt unverändert; du bearbeitest eine Kopie.
+1. Tippe im Cockpit oben rechts auf die Layout-Taste und wähle **Dieses Layout ändern** oder **Neues leeres Layout**. Die Standardlayouts bleiben unverändert; du bearbeitest eine Kopie. Eine Kopie von „Einfach“ besteht aus den ähnlichsten Widgets und sieht etwas anders aus.
 2. Tippe auf **Widget hinzufügen** und suche eines aus.
 3. Wähle ein Widget, um Stil und Farbe zu ändern. Ziehe es, um es zu verschieben; ziehe an einem blauen Punkt für die Größe.
 4. Wechsle zwischen **Großer Bildschirm**, **Hochkant** und **Handy quer**, um jeden einzeln anzuordnen. Was du nicht anfasst, wird automatisch angeordnet.
-5. Gib einen Namen ein und tippe auf **Speichern**. Jeder Schritt lässt sich rückgängig machen, und das Standardlayout lässt sich jederzeit wiederherstellen.
+5. Gib einen Namen ein und tippe auf **Speichern**. Jeder Schritt lässt sich rückgängig machen, und du kannst jederzeit mit dem Layout „Detailliert“ neu beginnen.
 
 Du kannst mehrere Layouts speichern. **Das gewählte oder gespeicherte Layout erscheint auf allen Geräten mit demselben Konto**: Gestalte es am Schreibtisch, und im Auto ist es schon da. Mit eigenem Konto hat jeder in der Familie sein eigenes Cockpit.
 
@@ -70,7 +84,9 @@ Du kannst mehrere Layouts speichern. **Das gewählte oder gespeicherte Layout er
 
 ![Die Fahrzeugseite: Ladestand, Reichweite, Standort, letzte Fahrt](images/de/car.jpg)
 
-Die erste Seite nach dem Öffnen: Ladestand, geschätzte Reichweite, wo das Auto steht und wie lange schon, die letzte Fahrt, Temperaturen, Kilometerstand, Softwareversion und Reifendruck. Beim Laden kommen Leistung, geladene Energie und geschätzte Kosten dazu.
+Die erste Seite nach dem Öffnen: Ladestand, geschätzte Reichweite, wo das Auto steht und wie lange schon, die letzte Fahrt, Temperaturen, Kilometerstand, Softwareversion und Reifendruck. Während der Fahrt zeigt sie Tempo, Leistung und die Strecke dieser Fahrt, beim Laden Leistung, geladene Energie und geschätzte Kosten.
+
+Die Zeile **Server** zeigt den letzten Abgleich; ein Tipp darauf zeigt, von wann der letzte Messwert ist. Ein schlafendes Auto sendet nichts Neues, das ist normal.
 
 **So geht's:** Tippe auf *Letzte Fahrt* für die Details. **In Karten öffnen** unter der Karte führt dich mit der Karten-App deines Handys zurück zum Auto.
 
@@ -78,16 +94,18 @@ Die erste Seite nach dem Öffnen: Ladestand, geschätzte Reichweite, wo das Auto
 
 ![Die Seite Fahrten: Liste, Route und Werte](images/de/drives.jpg)
 
-Jede Fahrt wird aufgezeichnet, ohne dass du etwas drücken musst. Die Karten oben fassen den Zeitraum zusammen: Strecke, Fahrzeit, Verbrauch, Durchschnittsverbrauch, Durchschnitts- und Höchsttempo, längste Fahrt. Öffne eine Fahrt für Route, Strecke, Dauer, Verbrauch, Energie, Ladestand, Kilometerstand vorher und nachher und die Kurven von Verbrauch, Geschwindigkeit, Höhe und Temperatur (innen und außen). Die gestrichelte Linie in der Verbrauchskurve bedeutet **100 % Effizienz**: Ein gefahrener Kilometer kostet genau einen Kilometer der angezeigten Reichweite.
+Jede Fahrt wird aufgezeichnet, ohne dass du etwas drücken musst. Oben steht der Zeitraum im Überblick: Strecke, Zahl der Fahrten, Fahrzeit, Durchschnittsverbrauch und Energie; **Alle Werte** ergänzt Durchschnittstempo, Höchsttempo und die längste Fahrt. Die Liste ist nach Tagen geordnet, jeweils mit Zahl der Fahrten und Gesamtstrecke.
+
+Öffne eine Fahrt für Strecke, Verbrauch, Dauer, Energie, Durchschnittstempo, Ladestand und Kilometerstand vorher und nachher, dann die Route auf der Karte und die Kurven von Verbrauch, Geschwindigkeit, Höhe und Temperatur (innen und außen). Die gestrichelte Linie in der Verbrauchskurve bedeutet **100 % Effizienz**: Ein gefahrener Kilometer kostet genau einen Kilometer der angezeigten Reichweite.
 
 **So geht's**
 
 1. Wähle **Fahrten** im Menü und oben den Zeitraum.
 2. Tippe auf eine Fahrt. Auf großen Bildschirmen erscheinen die Details daneben, auf dem Handy als neue Seite.
 3. **Lange Listen sind in Seiten geteilt.** Am Computer führen die Tasten unter der Liste zur ersten, vorherigen, nächsten und letzten Seite, oder du gibst eine Seitenzahl ein und drückst Enter. Auf Handys, Tablets und anderen Touchscreens scrollst du einfach weiter: Die nächsten Einträge laden von selbst. So funktionieren alle Listen der App.
-4. Fahre mit Maus oder Finger über eine Kurve, um Wert und Uhrzeit in diesem Moment abzulesen. Die Achse zeigt die Minuten seit dem Beginn und die Uhrzeit.
-5. **In Google Maps öffnen** unter der Karte zeigt dort die ganze Fahrt. Google nimmt nur wenige Punkte unterwegs an (neun, im Browser von Handy oder Tablet drei) und berechnet die Route dazwischen selbst, sie kann also von der echten abweichen. Start, Ziel und diese Punkte gehen an Google, wenn du darauf tippst.
-6. **Echte Strecke exportieren** speichert jede aufgezeichnete Position in einer Datei. Um sie auf einer Google-Karte zu sehen, melde dich am Computer bei [Google My Maps](https://www.google.com/mymaps) an, erstelle eine Karte, wähle *Importieren* und dann die KML-Datei. Auch Google Earth öffnet KML. GPX enthält zusätzlich Zeiten und Höhen, für andere Karten- und Sportprogramme.
+4. Fahre mit Maus oder Finger über eine Kurve, um Wert und Uhrzeit in diesem Moment abzulesen; auch die Pfeiltasten gehen. Der Moment bleibt, wenn du zwischen Verbrauch, Tempo, Höhe und Temperatur wechselst, und die Strecke zeigt, wo das Auto war. Die Achse zeigt die Minuten seit dem Beginn und die Uhrzeit.
+5. **In Google Maps öffnen** unter den Werten zeigt dort die ganze Fahrt. Google nimmt nur wenige Punkte unterwegs an (neun, im Browser von Handy oder Tablet drei) und berechnet die Route dazwischen selbst, sie kann also von der echten abweichen. Start, Ziel und diese Punkte gehen an Google, wenn du darauf tippst.
+6. **Strecke exportieren** oben auf der Seite speichert jede aufgezeichnete Position in einer Datei, wahlweise als KML oder GPX. Um sie auf einer Google-Karte zu sehen, melde dich am Computer bei [Google My Maps](https://www.google.com/mymaps) an, erstelle eine Karte, wähle *Importieren* und dann die KML-Datei. Auch Google Earth öffnet KML. GPX enthält zusätzlich Zeiten und Höhen, für andere Karten- und Sportprogramme.
 
 <img src="images/de/phone-drive.jpg" width="32%" alt="Details einer Fahrt auf dem Handy">
 
@@ -95,25 +113,28 @@ Jede Fahrt wird aufgezeichnet, ohne dass du etwas drücken musst. Die Karten obe
 
 ![Die Seite Parken: Dauer, Verlust und Wächter-Modus jedes Parkvorgangs](images/de/parking.jpg)
 
-Auch ein geparktes Auto braucht Energie. Hier siehst du, wie viel und warum. Zu jedem Parkvorgang gehören Ort, Dauer, **der Verlust in kWh, Reichweite und Prozent**, die durchschnittliche Leistung, die Schlafzeit und **ob und wie lange der Wächter-Modus an war**.
+Auch ein geparktes Auto braucht Energie. Hier siehst du, wie viel und warum. Oben stehen Standverlust, Verlust pro Tag, Parkzeit und wie lange der Wächter-Modus an war; **Alle Werte** ergänzt den Verlust als Reichweite und in Prozent, die Zahl der Orte und Parkvorgänge, die durchschnittliche Leistung und die Schlafzeit.
 
-Die Karte fasst jeden Ort zusammen: Tippe auf eine Nummer und sieh, wie lange du dort insgesamt geparkt und wie viel Energie das gekostet hat. Das beantwortet Fragen wie: „Wie viel braucht der Wächter-Modus an einem Tag im Büro?“
+Jeder Parkvorgang zeigt **den Verlust in kWh und Reichweite**, die Dauer, die durchschnittliche Leistung, den Ladestand als Balken, die Schlafzeit und **wie lange und wann der Wächter-Modus an war**. Der Wächter-Modus zählt nur, wo er erfasst wurde; fehlt ein Teil, sagt die Seite, wie viel bekannt ist.
 
-Parken und Laden sind gleich aufgebaut: Wähle einen Eintrag in der Liste, und die Karte geht zu seinem Ort und zeigt die Details. Wählst du ihn noch einmal oder tippst auf **Alle Orte** oder eine leere Stelle der Karte, sind wieder alle Orte zu sehen. Auf dem Handy haben die Details eine eigene Seite.
+Jeder Ort hat eine Nummer auf der Karte, sein Name steht daneben. Tippe auf die Nummer oder den Namen: Die Karte geht dorthin und zeigt, wie lange du dort insgesamt geparkt und wie viel Energie das gekostet hat, **und die Liste enthält nur noch die Parkvorgänge an diesem Ort**. Das beantwortet Fragen wie: „Wie viel braucht der Wächter-Modus an einem Tag im Büro?“
+
+Parken und Laden sind gleich aufgebaut. Wähle auf einem großen Bildschirm einen Eintrag in der Liste: Rechts erscheinen die Details, und die Karte darunter geht zu seinem Ort. Wählst du ihn noch einmal oder tippst auf **Alle Orte** oder eine leere Stelle der Karte, sind wieder alle Orte zu sehen. Auf dem Handy steht die Karte über der Liste, und die Details haben eine eigene Seite; dort zeigt **Karte ansehen** die genaue Position.
 
 **So geht's**
 
 1. Wähle **Parken** im Menü und den Zeitraum.
-2. Tippe auf einen Parkvorgang für Details, die Zeiten des Wächter-Modus und die Temperaturen innen und außen. Ein schlafendes Auto sendet keine; solche Lücken sind gepunktet.
-3. Tippe auf eine Nummer in der Karte für die Summe dieses Ortes.
+2. Tippe auf einen Parkvorgang für Details und die Temperaturen innen und außen. Ein schlafendes Auto sendet keine; dort ist die Kurve unterbrochen. Auf dem Handy klappst du die Liste zuerst mit **Parkvorgänge anzeigen** auf.
+3. Tippe auf **Verluste ohne Ladezeiten**, um die gezählte Zeit zu sehen. Wurde beim Parken geladen, öffnet ein Tipp auf diese Zeile den Ladevorgang.
+4. Tippe auf eine Nummer in der Karte oder den Namen eines Ortes für seine Summe und seine Parkvorgänge; **Alle Orte** hebt die Auswahl auf. **Mehr laden** zeigt weitere Orte.
 
 ## Laden: jede kWh, jeder Cent
 
-![Die Seite Laden: Kosten, Preis und Leistungskurve](images/de/charging.jpg)
+![Die Seite Laden: Liste, Kosten, Preis und Karte](images/de/charging.jpg)
 
-Geladene Energie, Kosten, Preis, Ladestand, Dauer, maximale Leistung, **die Ladekurve** und die Kurven von Ladestand und Temperatur, mit Kennzeichnung von AC und DC. Die Karten oben zeigen Gesamtkosten, Durchschnittspreis, DC-Anteil und Ladeeffizienz.
+Jeder Ladevorgang zeigt Kosten, geladene Energie, Preis, Dauer, maximale Leistung, Ladestand, **die Ladekurve** und die Kurven von Ladestand und Temperatur, mit Kennzeichnung von AC und DC. Oben stehen bekannte Kosten, geladene Energie, Durchschnittspreis und Ladezeit; **Alle Werte** ergänzt die Zahl der Ladevorgänge, die höchste Leistung, den DC-Anteil und die Ladeeffizienz. Ein laufender Ladevorgang steht als erster in der Liste, seine Werte laufen mit.
 
-Eine Karte zeigt alle Orte, an denen geladen wurde: Tippe auf eine Nummer für die Summe dieses Ortes. Die Details eines Ladevorgangs zeigen, wie die eines Parkvorgangs, die genaue Position auf einer eigenen Karte.
+Eine Karte zeigt alle Orte, an denen geladen wurde. Tippe auf eine Nummer oder einen Namen für die Summe dieses Ortes und die Ladevorgänge dort, genau wie auf der Seite [Parken](#parken-wohin-ging-die-energie).
 
 Trage den Preis zu Hause einmal ein, und die Kosten jedes Ladevorgangs werden von da an berechnet. Frühere Ladevorgänge dort ohne Kosten werden ergänzt. Für das Laden an allen anderen Stellen kannst du einen Standardpreis festlegen; 0 bedeutet kostenlos.
 
@@ -121,7 +142,8 @@ Trage den Preis zu Hause einmal ein, und die Kosten jedes Ladevorgangs werden vo
 
 1. Trage unter [Orte und Preise](#orte-und-preise) einen Preis ein.
 2. Wähle **Laden** im Menü und tippe auf einen Ladevorgang.
-3. Wo die Preise schwanken, etwa am Supercharger, kann ein Administrator auf **Kosten eintragen** tippen und den Rechnungsbetrag eingeben.
+3. Wo die Preise schwanken, etwa am Supercharger, kann ein Administrator auf **Kosten eintragen** oder **Kosten ändern** tippen und den Rechnungsbetrag eingeben.
+4. Fehlen bei manchen Ladevorgängen die Kosten, steht das oben, zum Beispiel „3/5 Ladevorgänge mit Preis“. Tippe darauf, und die Liste zeigt nur die ohne Preis, damit du sie nacheinander ergänzen kannst.
 
 <img src="images/de/phone-charging.jpg" width="32%" alt="Details eines Ladevorgangs auf dem Handy">
 
@@ -129,7 +151,7 @@ Trage den Preis zu Hause einmal ein, und die Kosten jedes Ladevorgangs werden vo
 
 ![Die Statistik: Strecke, Energie, Kosten, Diagramm und Batteriezustand](images/de/statistics.jpg)
 
-Strecke, Zeit, Energie, Verbrauch, Ladekosten, Parkzeit, Energieverbrauch beim Parken (auch als Reichweite) und Wächter-Modus auf einer Seite. Der **Batteriezustand** zeigt die Reichweite bei vollem Akku. Trägst du die Kapazität im Neuzustand ein, siehst du nach einigen Ladevorgängen auch den Vergleich zu neu.
+Auf den ersten Blick: Strecke, Fahrzeit, ein Balkendiagramm, Durchschnittsverbrauch und Fahrenergie, daneben Energie und Kosten des Ladens. Die Ladekarte führt zur Seite Laden; fehlen bei manchen Ladevorgängen die Kosten, kannst du sie dort aufklappen und öffnen. **Alle Werte** ergänzt Dauer und Zahl der Ladevorgänge, Parkzeit und Zahl der Parkvorgänge, Energieverlust beim Parken und Wächter-Modus. Der **Batteriezustand** zeigt die Reichweite bei vollem Akku. Trägst du die Kapazität im Neuzustand ein, siehst du nach einigen Ladevorgängen auch den Vergleich zu neu.
 
 Weiter unten liegen **alle Fahrten des Zeitraums auf einer Karte**, jede mit eigener Nummer:
 
@@ -141,7 +163,7 @@ Darunter zeigt eine zweite Karte **alle Ladeorte** desselben Zeitraums. Je grö�
 
 **So geht's**
 
-1. Wähle **Statistik** im Menü und dann einen Tag, die letzten 7 Tage, Woche, Monat, Jahr, alles oder einen eigenen Zeitraum.
+1. Wähle **Statistik** im Menü. Sie beginnt mit dieser Woche; andere Zeiträume stehen unter [Zeitraum wählen](#zeitraum-wählen).
 2. Zeige auf eine Route, eine Nummer oder eine Zeile der Liste, um die Details zu sehen. Auf dem Handy tippst du darauf.
 3. **Fahrt öffnen** führt zur vollständigen Seite der Fahrt.
 4. Zeige auf der Karte der Ladeorte auf einen Ort oder seine Zeile, um Energie, Kosten, Durchschnittspreis, Zeit, höchste Leistung und Gleichstromanteil zu sehen. Ein Klick hält die Details offen und listet die letzten Ladevorgänge auf, die du öffnen kannst.
@@ -153,9 +175,21 @@ Sehr lange Zeiträume: Die Zahlen und Balken zählen immer alles, aber jede Kart
 
 ![Die Datumsauswahl mit einem Zeitraum](images/de/dates.jpg)
 
-Fahrten, Parken, Laden und Statistik benutzen dieselbe Datumsauswahl.
+Fahrten, Parken, Laden und Statistik wählen ihren Zeitraum auf dieselbe Weise, und was du auf einer Seite wählst, gilt auch auf den anderen.
 
-**So geht's:** Tippe auf **Zeitraum**, dann auf den ersten Tag, den letzten Tag und **Übernehmen**. Ein Tipp auf den Monatsnamen springt zu einem anderen Monat. Bei **Tag** blättern die Pfeile einen Tag vor oder zurück.
+**So geht's**
+
+1. Tippe auf eine der Tasten unter oder neben dem Titel. Große Bildschirme haben **Tag**, **7 Tage**, **Woche**, **Monat**, **Jahr**, **Alle** und **Zeitraum**, Handys zeigen die häufigsten.
+2. Ein Tipp auf das Datum neben dem Titel öffnet den Kalender: Wähle den ersten Tag, den letzten Tag und **Übernehmen**. Auf dem Handy bietet der Kalender auch **Tag**, **Jahr** und **Alle**.
+3. Ein Tipp auf den Monatsnamen springt zu einem anderen Monat.
+4. Bei **Tag** blätterst du mit **Tag davor** und **Tag danach**.
+
+**Excel-Export**
+
+Die Taste **Excel-Export** neben dem Datum (auf dem Handy nur ihr Pfeil) speichert alles aus dem gewählten Zeitraum als `.xlsx`-Datei, in deiner Sprache, deinen Einheiten und deiner Zeitzone. Ein auf der Karte gewählter Ort schränkt sie nicht ein.
+
+- **Fahrten, Parken, Laden:** ein Blatt mit den Kennzahlen des Zeitraums und eines mit jedem Eintrag. Fahrten enthalten die Koordinaten von Start und Ziel, Aufenthalte und Ladevorgänge die ihres Ortes.
+- **Statistik:** die Kennzahlen, die Strecke je Balken, alle Fahrten sowie die Lade- und Parkorte (wie auf den Karten höchstens je 500).
 
 ## Orte und Preise
 
@@ -181,7 +215,7 @@ Aus „Unbekannter Ort“ werden „Zuhause“ und „Büro“. Ein Ort hat Name
 - **Einheiten:** metrisch oder imperial, bar oder psi, °C oder °F.
 - **Einträge pro Seite:** 5 bis 50 für alle Listen, anfangs 20. Jeder Benutzer hat seinen eigenen Wert, auf allen seinen Geräten.
 - **Karten:** OpenStreetMap (Standard), Google Maps (mit eigenem Schlüssel) oder Esri (wenn der Administrator es erlaubt). Jede Karte hat eine Ebenen-Taste.
-
+- **Konto und Passwort:** Tippe ganz oben auf deinen Namen, um das Passwort zu ändern oder dich abzumelden.
 - **Für alle (Administratoren):** die Verbindung zu Tesla, Orte und Preise, Währung, Akkukapazität und Kartendienste gelten für alle Benutzer und haben eine eigene Gruppe.
 
 <img src="images/de/phone-settings.jpg" width="32%" alt="Die Einstellungen auf dem Handy">
@@ -265,7 +299,7 @@ Du brauchst einen Computer, der eingeschaltet bleibt, mit Docker, und dein Tesla
 
 4. Fahr eine Runde. Wenn du zurück bist, wartet die erste Fahrt schon auf dich.
 
-Optionen, Zugriff aus dem Internet, Sicherung und Aktualisierung stehen in der [README](../README.de.md).
+[Deinen eigenen Nikolane-Server einrichten](server.de.md) erklärt jeden Schritt, auch das Öffnen auf dem Handy und von unterwegs, Sicherungen, Aktualisierungen und Hilfe bei Problemen.
 
 ## Grenzen von 2.0
 

@@ -8,7 +8,7 @@
 
 "Tesla" and related marks are trademarks of Tesla, Inc.
 
-**Status: 2.0, in development, not released.**
+**Current version: 2.0.0** · [Changes](CHANGELOG.md)
 
 ![Cockpit with speed, power, map and consumption](docs/images/en/cockpit.jpg)
 
@@ -36,6 +36,8 @@ Version 2.0 gets its data through an interface to Tesla that was written from sc
 **[See all features with pictures and instructions →](docs/features.md)**
 
 ## Install
+
+New to Docker, or want to open the app on your phone or from outside? **[Set up your own Nikolane server](docs/server.md)** explains everything step by step. In short:
 
 You need Docker with Compose, on macOS, Linux or Windows (WSL), and about 1 GB of free memory. In this folder run:
 
@@ -125,7 +127,8 @@ To start over with nothing, delete `.env` and all data: `docker compose down -v 
 
 ## More
 
-- [Features](docs/features.md): every page with pictures and instructions
+- [Features](docs/features.md): every page with pictures and instructions (in the app at `/help`)
+- [Set up your own server](docs/server.md): from installing Docker to backups and solving problems (in the app at `/help?guide=server`)
 - [How it works](docs/how-it-works.md): accounts, live data, calculations, where to change what
 - For developers: the app describes its interface at `/docs`, with a sandbox to try it and an OpenAPI file at `/api/openapi.json`. Both pages can be read without a login and contain no data of yours
 - [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [Name and logo](TRADEMARKS.md) · [Changes](CHANGELOG.md)
@@ -142,4 +145,4 @@ Copyright (C) 2026 Nikolane. Licensed under the [GNU Affero General Public Licen
 
 The name and the logo are not covered: see [Name and logo](TRADEMARKS.md). Apps for phones are separate projects with their own terms and not part of this repository.
 
-The pages include [Leaflet](https://leafletjs.com) (BSD-2-Clause, see `web/public/licenses.txt`).
+The pages include [Leaflet](https://leafletjs.com) (BSD-2-Clause) and some Material icons (Apache-2.0); see `web/public/licenses.txt`.

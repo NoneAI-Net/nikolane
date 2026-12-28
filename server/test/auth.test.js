@@ -1,3 +1,4 @@
+// Accounts: signing in with its puzzle, blocks after failures, passwords, roles, layouts and settings (auth.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -100,6 +101,7 @@ test('layouts belong to their owner and are rebuilt field by field', async () =>
   assert.throws(() => a.saveCockpit(guest, id, { name: 'x', data: {} }), is('missing_layout', 404));
   assert.throws(() => a.removeCockpit(guest, id), is('missing_layout', 404));
   assert.equal(a.chosenCockpit(boss), null); a.chooseCockpit(boss, id); assert.equal(a.chosenCockpit(boss), id); assert.equal(a.chosenCockpit(guest), null);
+  a.chooseCockpit(guest, -1); assert.equal(a.chosenCockpit(guest), -1); assert.throws(() => a.chooseCockpit(guest, -2), is('bad_request')); // the built-in simple one
   assert.throws(() => a.chooseCockpit(guest, id), is('missing_layout', 404)); assert.throws(() => a.chooseCockpit(boss, '1'), is('bad_request'));
   for (const bad of [{ t: '<b>' }, { x: -1 }, { w: 25 }, { x: 1.5 }]) assert.throws(() => checkLayout({ name: 'x', data: { l: [{ ...w, ...bad }] } }), is('bad_request'));
 });

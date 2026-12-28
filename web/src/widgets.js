@@ -12,23 +12,26 @@ export const speedScale = () => U.miles ? { top: 160, tick: 10, label: 20 } : { 
 export const REGEN = 100, OUT = 300;
 const SWEEP = 240;
 
-/* drawing helpers; angles in degrees from the top, clockwise */
+/* drawing helpers; angles in degrees from the top, clockwise
+   pt: a point on a circle, tx: a text, ts: a value inside a text. `key` is always the name of a value from read() in cockpit.js */
 const pt = (cx, cy, r, a) => [cx + r * Math.sin(a * RAD), cy - r * Math.cos(a * RAD)].map(n => n.toFixed(1)).join(' ');
 const arc = (cx, cy, r, a, b) => `M${pt(cx, cy, r, a)}A${r} ${r} 0 ${Math.abs(b - a) > 180 ? 1 : 0} ${b > a ? 1 : 0} ${pt(cx, cy, r, b)}`;
 const line = (cx, cy, r1, r2, a, cls = '') => { const [x1, y1] = pt(cx, cy, r1, a).split(' '), [x2, y2] = pt(cx, cy, r2, a).split(' '); return `<line class="${cls}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`; };
-const gauge = (cx, cy, r, a, b, key, cls = 'ac') => `<path class="track" d="${arc(cx, cy, r, a, b)}"/><path class="val ${cls}" d="${arc(cx, cy, r, a, b)}" pathLength="100" data-arc="${key}"/>`;
+const gauge = (cx, cy, r, a, b, key, cls = 'ac') => `<path class="track" d="${arc(cx, cy, r, a, b)}"/><path class="val ${cls}" d="${arc(cx, cy, r, a, b)}" pathLength="100" data-arc="${key}"/>` +
+  (key === 'spd' && cls === 'ac' ? `<circle class="speed-tip" cx="${cx}" cy="${cy - r}" r="${r < 100 ? 3 : 4}" visibility="hidden" data-tip="${cx} ${cy} ${a} ${b - a}"/>` : '');
 const svg = (box, html, cls = '') => `<svg class="dash ${cls}" viewBox="${box}" aria-hidden="true">${html}</svg>`;
 const tx = (x, y, html, cls = '', anchor = 'middle') => `<text class="${cls}" x="${x}" y="${y}" text-anchor="${anchor}">${html}</text>`;
 const ts = (key, unit, dx = 3) => `<tspan data-r="${key}">–</tspan>${unit ? `<tspan class="unit" dx="${dx}">${unit}</tspan>` : ''}`;
 const times = (n, fn) => Array.from({ length: n }, (_, i) => fn(i)).join('');
 const pwrX = (kw, px, half) => px + Math.sign(kw) * half * Math.sqrt(Math.min(1, Math.abs(kw) / (kw < 0 ? REGEN : OUT)));
 
-/* building blocks: d is a design drawn for a box of dw × dh em */
+/* building blocks: d is a design drawn for a box of dw × dh em, n a number with its unit, c a cell with a label and a number,
+   bar a bar filled to a share, seg the same in segments */
 const d = (dw, dh, cls, html, max = 30) => `<div class="d ${cls}" style="--dw:${dw};--dh:${dh};--mx:${max}px">${html}</div>`;
 const n = (key, unit = '', cls = '') => `<b class="n ${cls}"><span data-r="${key}">–</span>${unit ? `<small>${unit}</small>` : ''}</b>`;
 const c = (label, key, unit, cls = '') => `<div class="c ${cls}"><span>${label}</span>${n(key, unit)}</div>`;
 const bar = (key, cls = '') => `<div class="bar ${cls}"><i data-w="${key}"></i></div>`;
-const seg = (key, count, cls = '') => `<div class="segs ${cls}" data-seg="${key}">${times(count, () => '<i></i>')}</div>`;
+const seg = (key, count, cls = '') => `<div class="segs ${cls}" data-seg="${key}"${key === 'soc' ? ' data-tone-of="soc"' : ''}>${times(count, () => '<i></i>')}</div>`;
 const title = (key, text) => `<h2 ${key ? `data-r="${key}"` : ''}>${text ?? '–'}</h2>`;
 const chargeCells = T => `${c(T.chargePower, 'cKw', 'kW')}${c(T.added, 'cKwh', 'kWh')}${c(T.supply, 'cSupply')}${c(T.untilFull, 'cLeft')}`;
 const soc = (cls = '') => `<div class="bar cells ${cls}" data-tone-of="soc"><i data-w="soc"></i><u data-l="limit" data-if="limit"></u></div>`;
@@ -40,7 +43,7 @@ const wheels = ['fl', 'fr', 'rl', 'rr'];
 
 /* pictures used by more than one widget */
 const ringSpeed = (big = 92) => { const { top, tick, label } = speedScale(); return svg('86 20 308 244', `${gauge(240, 176, 146, -120, 120, 'spd')}
-  ${times(top / tick + 1, i => { const v = i * tick, a = v / top * SWEEP - 120, major = v % label === 0, [x, y] = pt(240, 176, 110, a).split(' '); return `${line(240, 176, 134, major ? 125 : 129, a)}${major ? `<text x="${x}" y="${y}" dy=".35em" text-anchor="middle">${v}</text>` : ''}`; })}
+  ${times(top / tick + 1, i => { const v = i * tick, a = v / top * SWEEP - 120, major = v % label === 0, [x, y] = pt(240, 176, 110, a).split(' '); return `${line(240, 176, 134, major ? 125 : 129, a, major ? 'strong' : '')}${major ? `<text x="${x}" y="${y}" dy=".35em" text-anchor="middle">${v}</text>` : ''}`; })}
   <text class="big" style="font-size:${big}px" x="240" y="198" text-anchor="middle" data-r="spd">–</text>${tx(240, 224, U.speedU, 'cap')}`); };
 const ringPower = T => svg('86 20 308 244', `<path class="track trackR" d="${arc(240, 176, 146, -4, -120)}"/><path class="track trackU" d="${arc(240, 176, 146, 4, 120)}"/><path class="val regen" d="${arc(240, 176, 146, -4, -120)}" pathLength="100" data-arc="regen"/><path class="val use" d="${arc(240, 176, 146, 4, 120)}" pathLength="100" data-arc="out"/>
   ${tx(240, 190, `<tspan data-r="pwr">–</tspan>`, 'big mid')}${tx(240, 216, 'kW', 'cap')}${tx(142, 262, T.regen, 'cap regen', 'start')}${tx(338, 262, T.drivePower, 'cap use', 'end')}`);
@@ -51,8 +54,8 @@ const splitSvg = (px, half, y, h) => `<rect class="trackR" x="${px - half}" y="$
 function classicDrive(T) {
   const { top, tick, label } = speedScale(), CX = 240, CY = 176, R = 146, half = 190;
   const readout = (x, text, key, unit) => `${tx(x, 382, text, 'cap')}${tx(x, 406, ts(key, unit), 'read')}`;
-  return `<svg class="dash" viewBox="16 18 448 394" role="img" aria-label="${T.instruments}">${gauge(CX, CY, R, -120, 120, 'spd')}
-  ${times(top / tick + 1, i => { const v = i * tick, a = v / top * SWEEP - 120, major = v % label === 0, [x, y] = pt(CX, CY, R - 36, a).split(' '); return `${line(CX, CY, R - 12, major ? R - 21 : R - 17, a)}${major ? `<text x="${x}" y="${y}" dy=".35em" text-anchor="middle">${v}</text>` : ''}`; })}
+  return `<svg class="dash" viewBox="16 18 448 394" role="img" aria-label="${T.instruments}">${gauge(CX, CY, R, -120, 120, 'spd')}<line class="rule" x1="50" y1="362" x2="430" y2="362"/>
+  ${times(top / tick + 1, i => { const v = i * tick, a = v / top * SWEEP - 120, major = v % label === 0, [x, y] = pt(CX, CY, R - 36, a).split(' '); return `${line(CX, CY, R - 12, major ? R - 21 : R - 17, a, major ? 'strong' : '')}${major ? `<text x="${x}" y="${y}" dy=".35em" text-anchor="middle">${v}</text>` : ''}`; })}
   ${tx(CX, CY + 22, '<tspan data-r="spd">–</tspan>', 'big')}${tx(CX, CY + 48, U.speedU, 'cap')}${battery(CX - 74, 254, 8)}
   ${tx(CX - half, 306, T.regen, 'cap regen', 'start')}${tx(CX, 308, ts('pwr', 'kW'), 'pnow')}${tx(CX + half, 306, T.drivePower, 'cap use', 'end')}${splitSvg(CX, half, 318, 12)}
   ${[-100, -50, -10, 10, 50, 100, 300].map(v => tx(pwrX(v, CX, half).toFixed(1), 349, Math.abs(v), 'scale', v === -100 ? 'start' : v === 300 ? 'end' : 'middle')).join('')}
@@ -61,7 +64,8 @@ function classicDrive(T) {
 function compactDrive(T) {
   const { top, tick } = speedScale(), cx = 84, cy = 84, r = 72, px = 264, half = 88, left = px - half, right = px + half;
   const small = (x, y, text, key, unit) => `${tx(x, y, text, 'cap', 'start')}${tx(x, y + 20, ts(key, unit), 'read', 'start')}`;
-  return `<svg class="dash mini" viewBox="0 4 356 160" role="img" aria-label="${T.instruments}">${gauge(cx, cy, r, -120, 120, 'spd')}${times(top / tick + 1, i => line(cx, cy, r - 8, r - 12, i * tick / top * SWEEP - 120))}
+  return `<svg class="dash mini" viewBox="0 4 356 160" role="img" aria-label="${T.instruments}">${gauge(cx, cy, r, -120, 120, 'spd')}${times(top / tick + 1, i => line(cx, cy, r - 8, i % 2 ? r - 12 : r - 15, i * tick / top * SWEEP - 120, i % 2 ? '' : 'strong'))}
+    <line class="rule" x1="166" y1="14" x2="166" y2="155"/><line class="rule" x1="176" y1="66" x2="352" y2="66"/>
   ${tx(cx, cy + 17, '<tspan data-r="spd">–</tspan>', 'big')}${tx(cx, cy + 36, U.speedU, 'cap')}${battery(cx - 65, 143, 6)}
   ${tx(px, 22, ts('pwr', 'kW'), 'pnow')}${splitSvg(px, half, 31, 11)}${tx(left, 57, T.regen, 'cap regen', 'start')}${tx(right, 57, T.drivePower, 'cap use', 'end')}
   ${small(left, 84, T.instant, 'inst', U.useU)}${small(left + 98, 84, T.heading, 'hdg')}${small(left, 132, T.elevation, 'ele', U.heightU)}${small(left + 98, 132, T.gradient, 'grd')}</svg>`;
@@ -196,7 +200,7 @@ export const TYPES = {
     banner: T => d(13, 2.6, 'rowline', `<span class="k">${T.heading}</span>${n('hdg', '', 'x1')}`),
   } },
   trip: { styles: {
-    classic: T => d(17, 8.6, 'head', `${title('tripCap')}<div class="cells2">${c(T.distance, 'km', U.distU)}${c(T.duration, 'time')}${c(T.avgSpeed, 'avg', U.speedU)}${c(T.maxSpeed, 'max', U.speedU)}</div>`, 20),
+    classic: T => d(17, 8.6, 'head trip-summary', `${title('tripCap')}<div class="cells2">${c(T.distance, 'km', U.distU)}${c(T.duration, 'time')}${c(T.avgSpeed, 'avg', U.speedU)}${c(T.maxSpeed, 'max', U.speedU)}</div>`, 20),
     rows: T => d(15, 9.5, 'rows', `${title('tripCap')}<div class="rowsin">${c(T.distance, 'km', U.distU)}${c(T.duration, 'time')}${c(T.avgSpeed, 'avg', U.speedU)}${c(T.maxSpeed, 'max', U.speedU)}${c(T.used, 'kwh', 'kWh')}</div>`, 22),
     tiles: T => d(18, 8.4, 'tiles', `${c(T.distance, 'km', U.distU)}${c(T.duration, 'time')}${c(T.avgSpeed, 'avg', U.speedU)}${c(T.maxSpeed, 'max', U.speedU)}${c(T.used, 'kwh', 'kWh')}${c(T.battery, 'socSpan')}`, 24),
     focus: T => d(13, 7.5, 'mid', `<span class="k" data-r="tripCap">–</span>${n('km', U.distU, 'x4')}<div class="line"><b data-r="time">–</b>${n('avg', U.speedU)}</div>`, 40),
@@ -303,14 +307,22 @@ export const COLORS = ['blue', 'teal', 'violet', 'amber', 'rose', 'white'];
 /* Connects markup with values:
    data-r text · data-arc/-w/-h/-l a share (0…1) as arc, width, height, position · data-seg lit parts · data-rot a turn
    data-if shown or not · data-tone-of the state of a value · data-lamp, data-g, data-pt lamps, gears, compass points */
+/* Connects the markup of a widget with the values. The elements are looked up once, by their data attributes:
+     data-r text · data-w, -h, -l width, height, distance from the left as a share · data-arc how much of an arc is drawn
+     data-seg lit segments · data-rot rotation · data-if shown only when true · data-tone-of colour · data-lamp warning light */
 export function bind(root) {
   const all = s => [...root.querySelectorAll(s)], group = (s, k) => all(s).map(e => [e, e.dataset[k]]);
   const texts = group('[data-r]', 'r'), arcs = group('[data-arc]', 'arc'), ws = group('[data-w]', 'w'), hs = group('[data-h]', 'h'), ls = group('[data-l]', 'l'), segs = group('[data-seg]', 'seg').map(([e, k]) => [[...e.children], k]);
+  const tips = all('[data-tip]').map(e => [e, ...e.dataset.tip.split(' ').map(Number)]);
   const rots = all('[data-rot]').map(e => [e, e.dataset.rot, e.dataset.c]), ifs = group('[data-if]', 'if'), tones = group('[data-tone-of]', 'toneOf'), lampL = group('[data-lamp]', 'lamp'), gearL = group('[data-g]', 'g'), gearBox = all('[data-gears]'), pts = group('[data-pt]', 'pt'), titles = group('[data-title]', 'title'), cellsL = group('[data-cell]', 'cell');
   const powers = all('[data-power]').map(e => [e, ...e.dataset.power.split(',').map(Number)]);
   const set = (e, k, v) => { if (e.getAttribute(k) !== v) e.setAttribute(k, v); }, pc = v => `${(Math.max(0, Math.min(1, v)) * 100).toFixed(2)}%`;
   // v: shares and angles; only the ones in v are touched
   function values(v) {
+    if ('spd' in v) for (const [e, x, y, start, sweep] of tips) {
+      set(e, 'visibility', v.spd > .002 ? 'visible' : 'hidden');
+      set(e, 'transform', `rotate(${start + Math.min(1, v.spd) * sweep} ${x} ${y})`);
+    }
     for (const [e, k] of arcs) if (k in v) { set(e, 'stroke-dasharray', `${(Math.max(0, Math.min(1, v[k])) * 100).toFixed(2)} 200`); set(e, 'visibility', v[k] > .002 ? 'visible' : 'hidden'); }
     for (const [e, k] of ws) if (k in v) e.style.width = pc(v[k]);
     for (const [e, k] of hs) if (k in v) e.style.height = pc(v[k]);
@@ -362,7 +374,7 @@ export function mount(host, w, env) {
 export function simpleBoard(ck, env) {
   const { T } = env, el = document.createElement('section');
   el.className = 'simple-board';
-  const ticks = times(23, i => line(240, 176, 131, 123, i * 10 - 110));
+  const ticks = times(23, i => line(240, 176, 131, i % 2 ? 126 : 121, i * 10 - 110, i % 2 ? '' : 'strong'));
   const speed = svg('86 20 308 216', gauge(240, 176, 146, -110, 110, 'spd') + ticks +
     tx(240, 191, '<tspan data-r="spd">–</tspan>', 'big') + tx(240, 218, U.speedU, 'cap'));
   el.innerHTML = `<div class="simple-instruments wb">

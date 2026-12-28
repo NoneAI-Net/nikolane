@@ -14,7 +14,12 @@ const STALE = 60e3; // while driving, no news for this long means the values are
 const NOTHING = { car: {}, now: null, trip: null, driving: false };
 const TYRES = ['fl', 'fr', 'rl', 'rr'];
 
-/* What the widgets show, from the state of the car. t: texts, s: yes or no, f: shares 0…1 and angles, tone: colours */
+/* What the widgets show, from the state of the car. It only works things out and changes nothing.
+   S     the state (see `S` in cockpit() below): base, the stored values from /cockpit; live, the newest live values; link, whether
+         they are arriving; more, the answer of /extras; news, when something was last heard; track, prof and hist for the pictures
+   The second value has the texts (A: the whole app, T: the Cockpit) and the functions that format.
+   Returns  t: texts, s: yes or no, f: shares 0…1 and angles, tone: colours, lamps: warning lights, want: values that move smoothly.
+   The names in t, s, f and tone are what the widgets refer to with data-r, data-if, data-w and so on: see bind() in widgets.js. */
 function read(S, { A, T, f, dur, clock, eur, date }) {
   const { base, live, link } = S, n = base.now ?? {}, trip = base.trip;
   // The live value if there is one, otherwise the last one this app has written down.
@@ -45,6 +50,7 @@ function read(S, { A, T, f, dur, clock, eur, date }) {
   const openAt = [...parts, ['frunk', lit.frunk], ['trunk', lit.trunk]], day = dayOf(M, wall);
   for (const [k, v] of parts) lampsOn[k] = v === true ? driving && k[0] === 'd' ? 'alarm' : 'warn' : '';
   const calm = !Object.values(lampsOn).some(x => x === 'warn' || x === 'alarm'); lampsOn.port = gate === true ? 'info' : '';
+  // The texts by group: sn Sentry Mode, c charging, pk parking, td today, wk week, sw software, h battery health, lc last charge.
   const t = {
     snNow: yes(guard), snText: guard === true ? X.watching : guard === false ? X.notWatching : '–', snFor: mins(guardFor), snToday: M.sentry?.known >= 1 ? dur(M.sentry.today) : '–', snPark: recorded ? dur(pk.sentry) : '–',
     cState: X.cs[cs] ?? (plug === false ? X.cs.Disconnected : '–'), cPhases: charging && has(phases) ? f(phases) : charging && has(a) ? 'DC' : '–', cLimit: has(limit) ? `${f(limit)} %` : '–', cAmpText: f(charging ? amps : null), cMax: f(ampMax), cPort: gate === true ? X.open : gate === false ? X.shut : '–', cPlug: plug === true ? X.yes : plug === false ? X.no : '–', cSched: sched > wall ? clock(sched) : '–',
@@ -95,8 +101,9 @@ function dayOf(M, wall) {
   const at = hourOfDay(start) / 24;
   return { list, sum, clock: list.map(([k, a, b]) => [k, a + at, b + at]), key: `${Math.floor(wall / 60e3)} ${M.now} ${list.length}` };
 }
-// The eased values as shares and angles.
+// The eased values as shares and angles. Power follows a square root, like the scale it is drawn on (widgets.js).
 const moving = c => { const s = clamp(c.spd / speedScale().top, 0, 1); return { spd: s, spdDeg: s * 240 - 120, hdg: (c.hdg % 360 + 360) % 360, regen: c.pwr < 0 ? Math.sqrt(part(-c.pwr, REGEN)) : 0, out: c.pwr > 0 ? Math.sqrt(part(c.pwr, OUT)) : 0 }; };
+// The heights along the track, for a small picture: both axes as shares 0…1. Null when there is too little to show.
 function elevationProfile(track) {
   const pts = []; let d = 0;
   track.forEach((p, i) => { if (i) d += metres(track[i - 1], p); if (has(p[2])) pts.push([d, p[2]]); });
@@ -157,22 +164,15 @@ export default function cockpit(root, ctx) {
   const env = { A, T, W: A.cw, f, dur, clock, eur, date }, S = { base: null, live: {}, link: false, failed: false, mayDim: false, now: 0, news: { live: -Infinity, stored: -Infinity }, track: { version: 0, points: [] }, prof: null, hist: { version: 0, points: [] } };
   root.innerHTML = `<div class="ck"><header class="ck-top"><div class="ck-state">${gears()}<strong class="mode" data-r="mode" data-tone-of="mode" role="status">–</strong>${lamps(T, ['sleep'])}</div>
     <span class="link" data-r="link" data-tone-of="link"></span>
-    <div class="ck-choice"><select aria-label="${T.displayMode}"><option value="simple">${T.simple}</option><option value="pro" selected>${T.pro}</option></select>
-    <button class="tool" data-act="layouts" aria-haspopup="dialog" aria-label="${A.cw.layouts}" title="${A.cw.layouts}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="9" rx="1.500"/><rect x="13" y="4" width="7" height="5" rx="1.500"/><rect x="4" y="15" width="7" height="5" rx="1.500"/><rect x="13" y="11" width="7" height="9" rx="1.500"/></svg></button></div><button class="tool full" data-full aria-label="${T.fullscreen}" title="${T.fullscreen}"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="enter" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="leave" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></button></header>
+    <button class="tool" data-act="layouts" aria-haspopup="dialog" aria-label="${A.cw.layouts}" title="${A.cw.layouts}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="9" rx="1.500"/><rect x="13" y="4" width="7" height="5" rx="1.500"/><rect x="4" y="15" width="7" height="5" rx="1.500"/><rect x="13" y="11" width="7" height="9" rx="1.500"/></svg></button><button class="tool full" data-full aria-label="${T.fullscreen}" title="${T.fullscreen}"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="enter" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="leave" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></button></header>
     <div class="ck-stage"><div class="ck-grid"></div></div></div>`;
   const ck = root.firstElementChild, head = bind(ck.querySelector('.ck-top')), stage = ck.querySelector('.ck-stage'), board = createBoard(stage.firstElementChild, env);
   const seen = (from, age) => { if (has(age)) S.news[from] = Math.max(S.news[from], performance.now() - age); };
   let gone = false, lock = null, tripId = null, model = null, layout = DEFAULT;
   const frame = document.querySelector('.app'), big = () => !!document.fullscreenElement || frame.classList.contains('immersive'), calm = matchMedia('(prefers-reduced-motion: reduce)');
 
-  // This device preference never changes the chosen layout or its saved draft.
-  const choice = ck.querySelector('.ck-choice select'), key = 'cockpit-mode:' + ctx.user;
-  try { if (localStorage.getItem(key) === 'simple') choice.value = 'simple'; } catch { /* private mode */ }
-  let simple = null;
-  choice.onchange = () => {
-    try { localStorage.setItem(key, choice.value); } catch { /* only this visit */ }
-    arrange(); render();
-  };
+  // The built-in simple layout is not made of widgets: while it is in use, `simple` stands in for the board.
+  let brief = false, simple = null;
 
   function leaveSimple() {
     if (!simple) return;
@@ -182,7 +182,7 @@ export default function cockpit(root, ctx) {
 
   /* the layout */
   function arrange() {
-    const scr = screenNow(), brief = choice.value === 'simple';
+    const scr = screenNow();
     ck.dataset.screen = scr; ck.classList.toggle('plain', !brief && layout.bar === false);
     if (brief) {
       ck.classList.add('simple');
@@ -194,7 +194,7 @@ export default function cockpit(root, ctx) {
     const list = withIds(listOf(layout, scr));
     board.set(list, scr); stage.dataset.none = list.length ? '' : A.cw.nothing;
   }
-  let demo; const editor = createEditor({ ...ctx, W: A.cw, T, env: { ...env, demo: true }, root, ck, stage, board, screenNow, beforeEdit: leaveSimple, demo: () => demo ??= { m: example(env), F: moving({ spd: 84 * (U.miles ? .62 : 1), pwr: 46, hdg: 48 }) }, show(data) { layout = data; arrange(); } });
+  let demo; const editor = createEditor({ ...ctx, W: A.cw, T, env: { ...env, demo: true }, root, ck, stage, board, screenNow, beforeEdit: leaveSimple, demo: () => demo ??= { m: example(env), F: moving({ spd: 84 * (U.miles ? .62 : 1), pwr: 46, hdg: 48 }) }, show(data, whole) { layout = data; brief = whole; arrange(); if (model) render(); } });
   const turned = () => { if (!editor.editing()) arrange(); else editor.fit(); };
   for (const q of [low, narrow, upright]) q.addEventListener('change', turned);
   ck.querySelector('[data-act=layouts]').onclick = () => editor.menu();
@@ -250,6 +250,7 @@ export default function cockpit(root, ctx) {
   // Live values need not wait for the database.
   function received(e) { heard = Date.now(); const m = JSON.parse(e.data); S.link = m.link; Object.assign(S.live, m.v); seen('live', m.age); if (S.link) S.base ??= NOTHING; render(); }
   connect();
+  // Once a second: the power for the curve of the last two minutes, and texts such as "12 s ago".
   const second = () => { if (model) { const p = S.hist.points; p.push(model.driving && has(model.pwr) ? model.pwr : 0); if (p.length > 120) p.shift(); S.hist.version++; } render(); revive(); };
   async function more() { try { const m = await get('extras'); if (!gone) { S.more = m; render(); } } catch { /* the last values stay */ } }
   arrange(); editor.start(); trip(); more(); const poll = setInterval(() => { if (!document.hidden) { trip(); editor.sync(); } }, 15000), slow = setInterval(() => { if (!document.hidden) more(); }, 60e3), tick = setInterval(second, 1000);

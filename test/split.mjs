@@ -16,7 +16,7 @@ function ask(method, path, { to = 'web', body, headers = {}, until, raw } = {}) 
 }
 let cookie;
 test('the pages come from the one, the answers from the other', async () => {
-  for (const p of ['/', '/docs', '/docs/', '/app.webmanifest']) { const { res } = await ask('GET', p); assert.equal(res.statusCode, 200, p); assert.equal(res.headers['cache-control'], 'no-cache'); assert.match(res.headers['content-security-policy'], /^default-src 'self'/); }
+  for (const p of ['/', '/docs', '/docs/', '/help', '/help/', '/app.webmanifest']) { const { res } = await ask('GET', p); assert.equal(res.statusCode, 200, p); assert.equal(res.headers['cache-control'], 'no-cache'); assert.match(res.headers['content-security-policy'], /^default-src 'self'/); }
   const { text } = await ask('GET', '/'), [asset] = /\/assets\/[\w-]+\.js/.exec(text), { res } = await ask('GET', asset); assert.match(res.headers['cache-control'], /immutable/); assert.match(res.headers['content-type'], /^text\/javascript/);
   assert.equal((await ask('GET', '/nothing')).res.statusCode, 404); assert.equal((await ask('GET', '/', { to: 'webapp' })).res.statusCode, 404);
   const s = await ask('GET', '/api/v1/setup'); assert.equal(JSON.parse(s.text).needed, false); assert.equal(s.res.rawHeaders.filter(h => h.toLowerCase() === 'content-security-policy').length, 1);

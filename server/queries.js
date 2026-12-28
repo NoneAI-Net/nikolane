@@ -1,5 +1,9 @@
 // Everything the pages show, from what this app has recorded itself (recorder.js, sentry.js).
 // Times are ms; days are days of the time zone `tz` that comes with a question (zone.js).
+// The columns are explained at the tables in recorder.js. Short names mean the same everywhere in this file:
+//   c  the car            r  its rate (kWh per km of range, see rate())     a, b  beginning and end of a time, b not included
+//   d  a drive            h  a charge                                       l     a list      p  the recorded lines of one entry
+// The functions at the end of the file (`return {...}`) are the questions api.js can ask, one for each address.
 import { covered } from './sentry.js';
 import { energyUsed, measured } from './recorder.js';
 import { metres } from './places.js';
@@ -45,7 +49,7 @@ export default function queries(rec, sentry, places, options, chosen = () => nul
   const use = (d, r) => r.estimated ? { kwh: d.kwh, km: d.kwh === null ? 0 : d.kwh_km } : lost(d) >= .1 && d.km !== null ? { kwh: lost(d) * r.value, km: d.km } : { kwh: null, km: 0 };
   const minutes = x => x.partial || x.b === null ? null : Math.round((x.b - x.a) / MIN);
   const driveOut = (d, r) => ({ id: d.id, start_date: iso(d.a), end_date: iso(d.b), distance: d.km, duration_min: minutes(d), speed_max: d.speed_max, outside_temp_avg: d.outside,
-    from_place: places.name(d.lat_a, d.lon_a, d.place_a), to_place: places.name(d.lat_b, d.lon_b, d.place_b), start_level: d.level_a, end_level: d.level_b, kwh: use(d, r).kwh, partial: !!d.partial });
+    from_place: places.name(d.lat_a, d.lon_a, d.place_a), to_place: places.name(d.lat_b, d.lon_b, d.place_b), from_lat: d.lat_a, from_lon: d.lon_a, to_lat: d.lat_b, to_lon: d.lon_b, start_level: d.level_a, end_level: d.level_b, kwh: use(d, r).kwh, partial: !!d.partial });
   const finished = (c, a, b) => all(`SELECT ${DRIVE} FROM drives WHERE car = ? AND b IS NOT NULL AND a >= ? AND a < ? ORDER BY a, id`, c.id, a, b);
   const points = id => all('SELECT * FROM points WHERE drive = ? ORDER BY at', id);
   function driveSum(l, r) {
@@ -70,7 +74,7 @@ export default function queries(rec, sentry, places, options, chosen = () => nul
     return { n: l.length, kwh: sum(l, x => x.kwh), cost: paid.length ? sum(paid, x => x.cost) : null, min: sum(l, minutes), price: kwh > 0 ? sum(paid, x => x.cost) / kwh : null, peak: most(l, x => x.peak), dc: sum(l.filter(x => x.dc), x => x.kwh), efficiency: used > 0 ? sum(counted, x => x.kwh) / used * 100 : null };
   }
 
-  /* the days a choice of period stands for; both ends are included */
+  /* places: what happened at the same spot, put together */
   // The places of these charges, the one with the most energy first, each with its sums and its newest charges.
   const byPlace = l => spotsOf(l.toReversed(), x => places.name(x.lat, x.lon, x.place)).map(({ spot, items }) => ({ spot, items, sums: { ...chargeSum(items.map(x => x.b === null ? { ...x, ...costOf(x) } : x)), paid: items.filter(x => costOf(x).cost !== null).length } })).sort((a, b) => b.sums.kwh - a.sums.kwh);
   function chargeSpots(l) {
@@ -92,6 +96,9 @@ export default function queries(rec, sentry, places, options, chosen = () => nul
     }
     return found;
   }
+  /* periods and parts of lists */
+  // The days a choice of period stands for. `from` and `to` are days and both included; `a` and `b` are the same as times,
+  // where b is the midnight after the last day. `days` is the length of the current month, for the bars of the statistics.
   function dates(c, { period, from, to, tz }) {
     const { y, m, weekday, day: today } = wall(clock(), tz);
     const start = { day: () => today, '7d': () => plusDays(today, -6), week: () => plusDays(today, -((weekday + 6) % 7)), month: () => `${y}-${pad(m)}-01`, year: () => `${y}-01-01`,
@@ -107,10 +114,20 @@ export default function queries(rec, sentry, places, options, chosen = () => nul
     return { list: l.slice((n - 1) * size, n * size), where: { ...where, page: n, more: n < pages } };
   }
 
+  /* the pages: lists with their sums, and single entries */
   function drives({ before, at, page, size, ...choice }) {
     const c = car(); if (!c) return { car: null };
     const { from, to, today, a, b } = dates(c, choice), r = rate(c), l = finished(c, a, b), { list, where } = part(l.toReversed(), { before, at, page, size });
-    return { from, to, today, sum: before ? null : driveSum(l, r), items: list.map(d => driveOut(d, r)), ...where };
+    // A day can straddle two pages. Only aggregate the dates represented on this page.
+    const daily = new Map(), day = d => dayOf(d.a, choice.tz);
+    for (const d of list) daily.set(day(d), { dayCount: 0, dayKm: 0 });
+    if (list.length) {
+      const first = midnight(day(list.at(-1)), choice.tz), end = midnight(plusDays(day(list[0]), 1), choice.tz);
+      for (let i = startOf(l, d => d.a >= first); i < l.length && l[i].a < end; i++) {
+        const t = daily.get(day(l[i])); t.dayCount++; t.dayKm += l[i].km ?? 0;
+      }
+    }
+    return { from, to, today, sum: before ? null : driveSum(l, r), items: list.map(d => ({ ...driveOut(d, r), ...daily.get(day(d)) })), ...where };
   }
   function drive(id) {
     const c = car(), d = c && one(`SELECT ${DRIVE} FROM drives WHERE car = ? AND id = ?`, c.id, id); if (!d) return null;
@@ -137,12 +154,15 @@ export default function queries(rec, sentry, places, options, chosen = () => nul
     return { from, to, total: every.length, items: l.map((d, i) => ({ ...driveOut(d, r), track: own[i] })) };
   }
   // Like the stays, with the number of their place on the map. The map gets the places of the whole period, the one with the most energy first.
-  function charges({ before, at, page, size, ...choice }) {
+  function charges({ before, at, page, size, place, missing, ...choice }) {
     const c = car(); if (!c) return { car: null };
-    const { from, to, today, a, b } = dates(c, choice), l = chargesIn(c, a, b), { list, where } = part(l.toReversed(), { before, at, page, size });
-    const spots = byPlace(l.filter(x => x.lat !== null && x.lon !== null)), shown = spots.slice(0, MOST.places), no = new Map(shown.flatMap((s, i) => s.items.map(x => [x.id, i + 1]))), items = list.map(x => ({ ...chargeOut(x), no: no.get(x.id) ?? null }));
+    const { from, to, today, a, b } = dates(c, choice), l = chargesIn(c, a, b), done = l.filter(x => x.b !== null);
+    const spots = byPlace(l.filter(x => x.lat !== null && x.lon !== null)), shown = spots.slice(0, MOST.places), no = new Map(shown.flatMap((s, i) => s.items.map(x => [x.id, i + 1])));
+    const filtered = (missing ? done.filter(x => x.cost === null) : l).filter(x => !place || no.get(x.id) === place);
+    const { list, where } = part(filtered.reverse(), { before, at, page, size });
+    const items = list.map(x => ({ ...chargeOut(x), no: no.get(x.id) ?? null }));
     if (before) return { from, to, today, sum: null, items, ...where };
-    return { from, to, today, sum: chargeSum(l), items, ...where, placesTotal: spots.length, places: shown.map(({ spot, items: x, sums }, i) => ({ no: i + 1, at: [spot.lat, spot.lon], place: spot.place, last: x[0].id, ...sums })) };
+    return { from, to, today, sum: chargeSum(l), completed: { ...chargeSum(done), paid: done.filter(x => x.cost !== null).length }, items, ...where, placesTotal: spots.length, places: shown.map(({ spot, items: x, sums }, i) => ({ no: i + 1, at: [spot.lat, spot.lon], place: spot.place, last: x[0].id, ...sums })) };
   }
   function charge(id) {
     const c = car(), x = c && filled(one(`SELECT ${CHARGE} FROM charges WHERE car = ? AND id = ?`, c.id, id)); if (!x) return null;
@@ -154,7 +174,7 @@ export default function queries(rec, sentry, places, options, chosen = () => nul
   const newest = c => one(`SELECT * FROM (SELECT * FROM (SELECT at, level, usable, coalesce(rated, ideal) AS range, km, outside, lat, lon FROM readings WHERE car = ?1 AND level IS NOT NULL ORDER BY at DESC LIMIT 1)
     UNION ALL SELECT * FROM (SELECT at, level, NULL, coalesce(rated, ideal), km, outside, lat, lon FROM points WHERE drive = (SELECT id FROM drives WHERE car = ?1 ORDER BY a DESC, id DESC LIMIT 1) ORDER BY at DESC LIMIT 1)
     UNION ALL SELECT * FROM (SELECT p.at, p.level, p.usable, coalesce(p.rated, p.ideal), c.km, p.outside, c.lat, c.lon FROM charge_points p JOIN charges c ON c.id = p.charge WHERE p.charge = (SELECT id FROM charges WHERE car = ?1 ORDER BY a DESC, id DESC LIMIT 1) ORDER BY p.at DESC LIMIT 1)) ORDER BY at DESC LIMIT 1`, c.id);
-  // Nothing written down yet, as after a new installation while the car sleeps: the values the broker has kept. Their time is not known.
+  // Nothing written down yet, as after a new installation while the car sleeps: the values the source has sent since the start. Their time is not known.
   function current(c) {
     const n = newest(c); if (n) return n;
     const v = rec.values(c.id), or = k => v[k] ?? null;
@@ -251,7 +271,7 @@ export default function queries(rec, sentry, places, options, chosen = () => nul
       const loss = (k, to) => { let t = 0, at = p[k + '_a']; for (const x of here) { if (at === null || x[k + '_a'] === null) return null; t += at - x[k + '_a']; if (x.b === null) return t; at = x[k + '_b']; } return at === null || to === null ? null : t + at - to; };
       const km = loss('range', open ? last?.range ?? null : p.range_b), level = loss('level', open ? last?.level ?? null : p.level_b), lost = v => v === null ? null : Math.max(0, v); // a warmer battery can show a little more
       return { id: p.id, from: s, to: p.b, min: (e - s) / MIN, lat: p.lat, lon: p.lon, place: places.name(p.lat, p.lon, p.fence), levelA: p.level_a, levelB: open ? last?.level ?? null : p.level_b, km: lost(km), level: lost(level), kwh: km !== null && r.value ? lost(km) * r.value : null, estimated: r.estimated,
-        charges: here.map(x => ({ id: x.id, kwh: x.kwh })), chargeMin: covered(loads, s, e) / MIN, asleep: covered(naps, s, e) / MIN, sentry: covered(watch.on, s, e) / MIN, known: covered(watch.known, s, e) / MIN, watch: watch.on.slice(startOf(watch.on, x => x[1] > s), startOf(watch.on, x => x[0] >= e)).slice(0, 50).map(x => [Math.max(x[0], s), Math.min(x[1], e)]) };
+        charges: here.map(x => ({ id: x.id, kwh: x.kwh, from: x.a, to: x.b })), chargeMin: covered(loads, s, e) / MIN, asleep: covered(naps, s, e) / MIN, sentry: covered(watch.on, s, e) / MIN, known: covered(watch.known, s, e) / MIN, watch: watch.on.slice(startOf(watch.on, x => x[1] > s), startOf(watch.on, x => x[0] >= e)).slice(0, 50).map(x => [Math.max(x[0], s), Math.min(x[1], e)]) };
     });
   }
   // Totals count only the part inside the range. For a stay that reaches beyond it, losses are shared out by time.
@@ -287,10 +307,11 @@ export default function queries(rec, sentry, places, options, chosen = () => nul
   }
   // The stays come in parts like the drives, with the number of their place on the map. The map needs all places, so
   // they are worked out here for the whole period, the one with the longest time first; at most MOST.places are sent.
-  function parking({ before, at, page, size, ...choice }) {
+  function parking({ before, at, page, size, place, ...choice }) {
     const c = car(); if (!c) return { car: null };
-    const { from, to, today, a, b } = dates(c, choice), every = parkings(c, a, b), { list, where } = part(every, { before, at, page, size }), short = v => v === null ? null : Math.round(v * 100) / 100;
+    const { from, to, today, a, b } = dates(c, choice), every = parkings(c, a, b), short = v => v === null ? null : Math.round(v * 100) / 100;
     const spots = spotsOf(every.filter(p => p.lat !== null && p.lon !== null), p => p.place, 120).sort((x, y) => sum(y.items, p => p.min) - sum(x.items, p => p.min)), shown = spots.slice(0, MOST.places), no = new Map(shown.flatMap((s, i) => s.items.map(p => [p, i + 1])));
+    const { list, where } = part(place ? every.filter(p => no.get(p) === place) : every, { before, at, page, size });
     const items = list.map(p => ({ ...p, no: no.get(p) ?? null, ...Object.fromEntries(['min', 'km', 'kwh', 'chargeMin', 'asleep', 'sentry', 'known'].map(k => [k, short(p[k])])) }));
     if (before) return { from, to, today, sum: null, items, ...where };
     const watch = watched(c, a, b, every), recorded = sentry.first(c.id);

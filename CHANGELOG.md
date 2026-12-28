@@ -1,6 +1,6 @@
 # Changes
 
-## 2.0.0 (in development)
+## 2.0.0 (2026-12-28)
 
 - One container, set up with `install.sh`; the server needs no npm packages
 - Server (`server/`), pages (`web/`) and the description of the API between them (`contract/`) are separate; they run in one container or, if wanted, in two
@@ -19,9 +19,11 @@
 - A drive can be opened in Google Maps as a route, and its recorded track saved as KML or GPX
 - Recording interval for drives and charging, 1 to 60 seconds (at first 10 for drives and 30 for charging), chosen on the database page
 - Places with names and electricity prices, a default price for charging elsewhere (0 = free), costs by hand, optional address lookup
+- New pages for a single drive, stay and charge: the main figures first, all curves in one card with a moment that stays, the battery as a bar, charges of a stay that open their bill
 - Car status, drives, parking with losses and Sentry Mode, charging, statistics with all routes
 - All curves have a tinted area below the line
 - Drives, parking, charging and statistics choose their period in the same way: 7 days, week, month or own dates; day, year and everything stand beside them on a wide screen and in the calendar on a narrow one
+- Drives, parking, charging and statistics can be saved as an Excel file with everything in the chosen period, in the language, units and time zone of the pages
 - **All charging places of a period on one map** in the statistics, with energy, cost and details of each place
 - The charging page has a map of all charging places, like the parking page; every charge and every stay shows its position on a map of its own
 - Parking and charging have the same pages: the map with all places beside the list, the same rows and the same details. Choosing an entry again, *All places* or an empty spot on the map takes the choice back, and the map shows all places again
@@ -30,6 +32,7 @@
 - Statistics of many years stay fast: the figures count everything, the maps and lists show at most the newest 1000 routes and the 500 largest places, with a note
 - Time zone for each user, from the browser or chosen, with summer time
 - Live Cockpit with widgets that every user can arrange; the layout in use is the same on all devices of the user
+- Two built-in Cockpit layouts, *Simple* and *Detailed*, chosen like one's own; there is no separate display mode any more
 - The consumption widget also shows the energy used on the trip
 - The logo leads to the project's website, https://nikolane.noneai.net/
 - The road to the destination on the Cockpit's map while the car is navigating, from OSRM or a routing server of one's own; off until an administrator allows it. The switch is for the web app only; the apps have their own and find the road themselves (`GET /api/v1/live?road=1`)
@@ -37,5 +40,7 @@
 - Settings in short pages, and user management as a page of its own for administrators
 - Several users, English, German and Chinese, metric and imperial units, choice of currency and maps
 - Feature guide with pictures and instructions in three languages: `docs/features.md`
+- The same guide as a page of the app at `/help`, in the language of the app and readable without signing in; the sign-in page, the menu and the car page on a phone link to it
+- Guide to setting up a server of one's own in three languages, from installing Docker to access from outside, backups and solving problems: `docs/server.md`, in the app at `/help?guide=server`
 - Demo with an invented car, three months of data and live driving: `demo/`
-- API documentation for developers at `/docs`, with an OpenAPI file and a sandbox in which an invented car drives; each address has a reference, a "Try it" tab and example code
+- API documentation for developers at `/docs`, with an OpenAPI file and a sandbox in which an invented car drives; each address has a reference, a "Try it" tab and example code; JSON is coloured, and its levels fold one by one or all at once

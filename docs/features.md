@@ -1,4 +1,4 @@
-# What Nikolane 2.0 can do
+# Nikolane 2.0: features and how to use them
 
 **English** · [Deutsch](features.de.md) · [中文](features.zh.md) · [Back to the README](../README.md)
 
@@ -19,7 +19,19 @@ On the road it is a live dashboard you design yourself. Once parked, it shows wh
 
 > The pictures show invented data. Maps © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors.
 
-**Contents:** [Cockpit](#cockpit-the-live-dashboard) · [Your own Cockpit](#design-your-own-cockpit) · [Car](#car-everything-at-a-glance) · [Drives](#drives-every-trip-on-record) · [Parking](#parking-where-did-the-energy-go) · [Charging](#charging-every-kwh-every-cent) · [Statistics](#statistics-all-routes-on-one-map) · [Dates](#choosing-dates) · [Places and prices](#places-and-prices) · [Settings](#make-it-yours) · [Database](#database-management) · [Phone, tablet, desktop](#phone-tablet-and-desktop) · [Accounts and privacy](#accounts-and-privacy) · [Get started](#get-started) · [Limits of 2.0](#limits-of-20)
+**Contents:** [Signing in and help](#signing-in-and-help) · [Cockpit](#cockpit-the-live-dashboard) · [Your own Cockpit](#design-your-own-cockpit) · [Car](#car-everything-at-a-glance) · [Drives](#drives-every-trip-on-record) · [Parking](#parking-where-did-the-energy-go) · [Charging](#charging-every-kwh-every-cent) · [Statistics](#statistics-all-routes-on-one-map) · [Dates](#choosing-dates) · [Places and prices](#places-and-prices) · [Settings](#make-it-yours) · [Users](#users) · [Database](#database-management) · [Phone, tablet, desktop](#phone-tablet-and-desktop) · [Accounts and privacy](#accounts-and-privacy) · [Get started](#get-started) · [Limits of 2.0](#limits-of-20)
+
+## Signing in and help
+
+![The sign-in page: name, password, language and appearance](images/en/login.jpg)
+
+**How to use it**
+
+1. Open the address of your Nikolane in a browser, enter user name and password and tap **Sign in**. The eye beside the password shows what you typed.
+2. Appearance and language are at the top right and can be changed before signing in.
+3. **Help** opens this guide at any time, even without signing in. After signing in it is at the bottom of the menu on the left; on a phone it is the question mark at the top right of the car page. The guide opens in a new tab, so nothing you are doing is interrupted.
+
+Forgotten your password? An administrator can set a new one under [Users](#users).
 
 ## Cockpit: the live dashboard
 
@@ -44,7 +56,9 @@ On a phone everything fits on one screen, without scrolling.
 
 ## Design your own Cockpit
 
-You don't like the standard look? Replace it. **24 kinds of widgets, 145 styles and 6 colours** make a dashboard that is yours. This is another layout with the same data:
+There are two built-in layouts; the layouts button at the top right switches between them: **Detailed** has all driving data on one screen, **Simple** only speed, power, battery, destination and map.
+
+You like neither? Make your own. **24 kinds of widgets, 145 styles and 6 colours** make a dashboard that is yours. This is another layout with the same data:
 
 ![An own layout: sport instruments, elevation, tyre rings, 24-hour status and battery health](images/en/cockpit-own.jpg)
 
@@ -56,11 +70,11 @@ Besides speed, power and map there are Sentry Mode, charging details, doors and 
 
 **How to use it**
 
-1. In the Cockpit, tap the layouts button at the top right and choose **Change this layout** or **New empty layout**. The standard layout never changes; you edit a copy.
+1. In the Cockpit, tap the layouts button at the top right and choose **Change this layout** or **New empty layout**. The built-in layouts never change; you edit a copy. A copy of Simple is made of the widgets closest to it and looks a little different.
 2. Tap **Add widget** and pick one from the gallery.
 3. Select a widget to change its style and colour. Drag it to move it, drag a blue dot to resize it.
 4. Switch between **Large screen**, **Upright** and **Phone sideways** to arrange each one. Those you leave alone are arranged automatically.
-5. Give it a name and tap **Save**. Every step can be undone, and the standard layout can be restored at any time.
+5. Give it a name and tap **Save**. Every step can be undone, and you can start again from the Detailed layout at any time.
 
 You can save several layouts. **The layout you choose or save appears on all devices signed in with the same account**: design it at your desk, and it is there when you open the app in the car. With an account of their own, everyone in the family has their own Cockpit.
 
@@ -70,7 +84,9 @@ You can save several layouts. **The layout you choose or save appears on all dev
 
 ![The car page: battery, range, position, last drive](images/en/car.jpg)
 
-The first page after opening the app: battery, estimated range, where the car is and for how long, the last drive, temperatures, odometer, software version and tyre pressures. While charging it adds power, energy so far and the estimated cost.
+The first page after opening the app: battery, estimated range, where the car is and for how long, the last drive, temperatures, odometer, software version and tyre pressures. While driving it shows speed, power and the distance of this drive; while charging, power, energy so far and the estimated cost.
+
+The line **Server** shows when the data was last synced; tap it for the time of the latest reading. A sleeping car sends nothing new, and that is normal.
 
 **How to use it:** Tap *Last drive* for its details. Tap **Open in maps** below the map to find your way back to the car with your phone's map app.
 
@@ -78,16 +94,18 @@ The first page after opening the app: battery, estimated range, where the car is
 
 ![The drives page: list, route and figures](images/en/drives.jpg)
 
-Every trip is recorded without pressing a button. The cards at the top sum up the chosen dates: total distance, driving time, energy used, average consumption, average and top speed, longest drive. Open a drive for its route, distance, duration, consumption, energy, battery levels, odometer before and after, and the curves of consumption, speed, elevation and temperature (inside and outside). The dashed line in the consumption curve is **100% efficiency**: one kilometre driven uses exactly one kilometre of the displayed range.
+Every trip is recorded without pressing a button. The top sums up the chosen dates: total distance, number of drives, driving time, average consumption and energy; **All figures** adds average speed, top speed and the longest drive. The list is grouped by day, each with its number of drives and total distance.
+
+Open a drive for distance, consumption, duration, energy, average speed, battery levels and odometer before and after, then the route on a map and the curves of consumption, speed, elevation and temperature (inside and outside). The dashed line in the consumption curve is **100% efficiency**: one kilometre driven uses exactly one kilometre of the displayed range.
 
 **How to use it**
 
 1. Choose **Drives** in the menu and the dates at the top.
 2. Tap a drive in the list. On a large screen the details appear beside it, on a phone as a new page.
 3. **Long lists come in pages.** On a computer, the buttons below the list lead to the first, previous, next and last page, or type a page number and press Enter. On phones, tablets and other touch screens just keep scrolling: the next entries load by themselves. All lists in the app work this way.
-4. Move the mouse or a finger along a curve to read the value and the time of day at that moment. The axis shows both the minutes since the start and the time.
-5. **Open in Google Maps**, below the map, shows the whole drive there. Google accepts only a few points on the way (nine, or three in the browser of a phone or tablet) and works out the route between them itself, so it can differ from the real one. The positions of start, end and these points go to Google when you tap it.
-6. **Export the real track** saves every recorded position as a file. To see it on a Google map, sign in to [Google My Maps](https://www.google.com/mymaps) on a computer, create a map, choose *Import* and pick the KML file. Google Earth opens KML too. GPX also holds times and heights, for other map and sports programs.
+4. Move the mouse or a finger along a curve to read the value and the time of day at that moment; the arrow keys work too. The moment stays when you switch between consumption, speed, elevation and temperature, and the route shows where the car was. The axis shows both the minutes since the start and the time.
+5. **Open in Google Maps**, below the figures, shows the whole drive there. Google accepts only a few points on the way (nine, or three in the browser of a phone or tablet) and works out the route between them itself, so it can differ from the real one. The positions of start, end and these points go to Google when you tap it.
+6. **Export track**, at the top, saves every recorded position as a file; you choose between KML and GPX. To see it on a Google map, sign in to [Google My Maps](https://www.google.com/mymaps) on a computer, create a map, choose *Import* and pick the KML file. Google Earth opens KML too. GPX also holds times and heights, for other map and sports programs.
 
 <img src="images/en/phone-drive.jpg" width="32%" alt="Details of a drive on a phone">
 
@@ -95,25 +113,28 @@ Every trip is recorded without pressing a button. The cards at the top sum up th
 
 ![The parking page: duration, losses and Sentry Mode of each stay](images/en/parking.jpg)
 
-A parked car uses energy too. This page tells you how much, and why. Each stay has its place, duration, **the loss in kWh, range and percent**, the average power drawn, the time asleep, and **whether Sentry Mode was on and for how long**.
+A parked car uses energy too. This page tells you how much, and why. The top sums up the loss, the loss per day, the time parked and how long Sentry Mode was on; **All figures** adds the loss as range and percent, the number of places and stays, the average power drawn and the time asleep.
 
-The map sums up each place: tap a number to see how long you have been parked there altogether and what it cost in energy. That answers questions such as "How much does Sentry Mode use in a day at the office?"
+Each stay shows **the loss in kWh and range**, its duration, the average power, the battery as a bar, the time asleep, and **how long and when Sentry Mode was on**. Sentry Mode counts only where it was recorded; if part of a stay is missing, the page says how much is known.
 
-Parking and charging pages work the same way: choose an entry in the list, and the map moves to its place and shows its details. Choose it again, or tap **All places** or an empty spot on the map, and all places are in sight again. On a phone the details have a page of their own.
+Every place has a number on the map and its name beside it. Tap the number or the name: the map goes there and shows how long you have been parked altogether and what it cost in energy, **and the list keeps only the stays at this place**. That answers questions such as "How much does Sentry Mode use in a day at the office?"
+
+The parking and charging pages work the same way. On a large screen, choose an entry in the list: its details appear on the right, and the map below them moves to its place. Choose it again, or tap **All places** or an empty spot on the map, and all places are back. On a phone the map stands above the list and the details have a page of their own, where **View map** shows the exact position.
 
 **How to use it**
 
 1. Choose **Parking** in the menu and the dates.
-2. Tap a stay for its details, the times when Sentry Mode was on, and the temperatures inside and outside. A sleeping car sends none; such gaps are dotted.
-3. Tap a number on the map for the total of that place.
+2. Tap a stay for its details and the temperatures inside and outside. A sleeping car sends none; there the curve is broken. On a phone, tap **View stays** first to unfold the list.
+3. Tap **Losses exclude charging** to see how much time was counted. If the car was charged during the stay, tap that line to open the charge.
+4. Tap a number on the map or the name of a place for its total and its stays; **All places** takes the choice back. **Load more** shows further places.
 
 ## Charging: every kWh, every cent
 
-![The charging page: cost, price and power curve](images/en/charging.jpg)
+![The charging page: list, cost, price and map](images/en/charging.jpg)
 
-Energy added, cost, price, battery levels, duration, peak power, **the charging curve**, and the curves of battery level and temperature, with AC and DC marked. The cards at the top show the total cost, average price, share of DC charging and charging efficiency.
+Every charge shows its cost, energy added, price, duration, peak power, battery levels, **the charging curve**, and the curves of battery level and temperature, with AC and DC marked. The top sums up the known cost, energy added, average price and charging time; **All figures** adds the number of charges, peak power, share of DC charging and charging efficiency. A charge that is still going on stands first in the list, and its figures keep up.
 
-A map shows every place where the car was charged: tap a number for the total of that place. The details of a charge, like those of a stay on the parking page, show the exact position on a map of their own.
+A map shows every place where the car was charged. Tap a number or a name for the total of that place and the charges there, just as on the [parking](#parking-where-did-the-energy-go) page.
 
 Enter the price at home once, and the cost of every charge is worked out from then on. Earlier charges there without a cost are filled in as well. For charging anywhere else you can set a default price; 0 means free.
 
@@ -121,7 +142,8 @@ Enter the price at home once, and the cost of every charge is worked out from th
 
 1. Enter a price under [Places and prices](#places-and-prices).
 2. Choose **Charging** in the menu and tap a charge.
-3. Where prices vary, for example at a Supercharger, an administrator can tap **Enter cost** and type in the amount of the bill.
+3. Where prices vary, for example at a Supercharger, an administrator can tap **Enter cost** or **Change cost** and type in the amount of the bill.
+4. While some charges have no cost yet, the top of the page says so, for example "3/5 charges priced". Tap it, and the list shows only the unpriced ones, so that you can fill them in one by one.
 
 <img src="images/en/phone-charging.jpg" width="32%" alt="Details of a charge on a phone">
 
@@ -129,7 +151,7 @@ Enter the price at home once, and the cost of every charge is worked out from th
 
 ![The statistics page: distance, energy, cost, chart and battery health](images/en/statistics.jpg)
 
-Distance, time, energy, consumption, charging cost, time parked, energy used while parked (also as range) and Sentry Mode on one page. **Battery health** shows the range of a full battery; enter the capacity when new, and after a few charges it also shows the change compared to new.
+At first sight: distance, driving time, a bar chart, average consumption and energy used for driving, and beside them the energy and cost of charging. The charging card leads to the charging page; if some charges have no cost, they can be unfolded there and opened. **All figures** adds time and number of charges, time parked and number of stays, energy lost while parked and Sentry Mode. **Battery health** shows the range of a full battery; enter the capacity when new, and after a few charges it also shows the change compared to new.
 
 Further down, **all drives of the chosen dates are on one map**, each with its own number:
 
@@ -141,7 +163,7 @@ Below it a second map shows **all charging places** of the same dates. The large
 
 **How to use it**
 
-1. Choose **Statistics** in the menu, then a day, the last 7 days, this week, month or year, everything, or your own range.
+1. Choose **Statistics** in the menu. It begins with this week; other periods are described under [Choosing dates](#choosing-dates).
 2. Point at a route, a number or a line in the list to see that drive's details. On a phone, tap it.
 3. **Open drive** leads to the full page of that drive.
 4. On the map of charging places, point at a place or its line to see the energy, cost, average price, time, highest power and share of DC charging there. A click keeps the details open and lists the newest charges, which you can open.
@@ -153,9 +175,21 @@ Very long periods: the figures and the bars always count everything, but each ma
 
 ![The date picker with a range of days](images/en/dates.jpg)
 
-Drives, parking, charging and statistics all use the same date picker.
+Drives, parking, charging and statistics choose their dates in the same way, and what you choose on one page also applies to the others.
 
-**How to use it:** Tap **Custom**, then the first day, the last day, and **Apply**. Tap the name of a month to jump to another one. With **Day** chosen, the arrows go one day back or forward.
+**How to use it**
+
+1. Tap one of the buttons below or beside the title. A large screen has **Day**, **7 days**, **Week**, **Month**, **Year**, **All** and **Custom**; a phone shows those used most.
+2. Tap the dates beside the title to open the calendar: choose the first day, the last day, and **Apply**. On a phone the calendar also has **Day**, **Year** and **All**.
+3. Tap the name of a month to jump to another one.
+4. With **Day** chosen, **Previous day** and **Next day** turn the pages.
+
+**Export to Excel**
+
+The button **Export to Excel** beside the dates (on a phone only its arrow) saves everything in the chosen dates as an `.xlsx` file, in your language, units and time zone. A place chosen on the map does not narrow it.
+
+- **Drives, parking, charging:** a sheet with the figures of the period and one with every entry. Drives have the coordinates of both ends, stays and charges those of their place.
+- **Statistics:** the figures, the distance per bar, all drives, and the charging and parking places (at most 500 of each, as on the maps).
 
 ## Places and prices
 
@@ -181,7 +215,7 @@ Turn "Unknown place" into "Home" and "Office". A place has a name, a radius, a p
 - **Units:** metric or imperial distances, bar or psi, °C or °F.
 - **Entries per page:** from 5 to 50 for all lists, 20 to begin with. Every user has their own number, on all their devices.
 - **Maps:** OpenStreetMap (default), Google Maps (with your own key) or Esri (if the administrator allows it). Every map has a layer button.
-
+- **Account and password:** tap your name at the top to change your password or sign out.
 - **For everyone (administrators):** the connection to Tesla, places and prices, currency, the battery's capacity and the map services apply to all users and have their own group.
 
 <img src="images/en/phone-settings.jpg" width="32%" alt="The settings on a phone">
@@ -265,7 +299,7 @@ You need a computer that stays on, with Docker, and your Tesla account.
 
 4. Go for a drive. When you are back, the first trip is waiting for you.
 
-Options, access from the internet, backup and updates are in the [README](../README.md).
+[Set up your own Nikolane server](server.md) explains every step, and also how to open the app on your phone and from outside, back up, update and solve problems.
 
 ## Limits of 2.0
 

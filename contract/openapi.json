@@ -1205,6 +1205,24 @@
        "type": "integer"
       },
       "description": "The page with this entry"
+     },
+     {
+      "name": "place",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer"
+      },
+      "description": "Filter records by map number, keeping period totals"
+     },
+     {
+      "name": "missing",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer"
+      },
+      "description": "1 = completed charges without a price"
      }
     ],
     "responses": {
@@ -1394,6 +1412,15 @@
        "type": "integer"
       },
       "description": "The page with this entry"
+     },
+     {
+      "name": "place",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer"
+      },
+      "description": "Filter records by map number, keeping period totals"
      }
     ],
     "responses": {
@@ -5966,6 +5993,14 @@
    "Drive": {
     "type": "object",
     "properties": {
+     "dayCount": {
+      "type": "integer",
+      "description": "Drives on this local day"
+     },
+     "dayKm": {
+      "type": "number",
+      "description": "Total km on this local day"
+     },
      "id": {
       "type": "integer"
      },
@@ -6020,6 +6055,32 @@
        "null"
       ]
      },
+     "from_lat": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Position at the start"
+     },
+     "from_lon": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "to_lat": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Position at the end"
+     },
+     "to_lon": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
      "start_level": {
       "type": [
        "number",
@@ -6056,6 +6117,10 @@
      "outside_temp_avg",
      "from_place",
      "to_place",
+     "from_lat",
+     "from_lon",
+     "to_lat",
+     "to_lon",
      "start_level",
      "end_level",
      "kwh",
@@ -6195,6 +6260,14 @@
    "DriveDetail": {
     "type": "object",
     "properties": {
+     "dayCount": {
+      "type": "integer",
+      "description": "Drives on this local day"
+     },
+     "dayKm": {
+      "type": "number",
+      "description": "Total km on this local day"
+     },
      "id": {
       "type": "integer"
      },
@@ -6246,6 +6319,32 @@
      "to_place": {
       "type": [
        "string",
+       "null"
+      ]
+     },
+     "from_lat": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Position at the start"
+     },
+     "from_lon": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "to_lat": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Position at the end"
+     },
+     "to_lon": {
+      "type": [
+       "number",
        "null"
       ]
      },
@@ -6345,6 +6444,10 @@
      "outside_temp_avg",
      "from_place",
      "to_place",
+     "from_lat",
+     "from_lon",
+     "to_lat",
+     "to_lon",
      "start_level",
      "end_level",
      "kwh",
@@ -6642,6 +6745,9 @@
        }
       ]
      },
+     "completed": {
+      "$ref": "#/components/schemas/CompletedCharges"
+     },
      "items": {
       "type": "array",
       "items": {
@@ -6685,6 +6791,67 @@
      "pages",
      "total",
      "more"
+    ]
+   },
+   "CompletedCharges": {
+    "type": "object",
+    "properties": {
+     "n": {
+      "type": "integer"
+     },
+     "kwh": {
+      "type": "number"
+     },
+     "cost": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "min": {
+      "type": "number",
+      "description": "Minutes"
+     },
+     "price": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Average price per kWh"
+     },
+     "peak": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "kW"
+     },
+     "dc": {
+      "type": "number",
+      "description": "kWh charged with direct current"
+     },
+     "efficiency": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Added energy of what left the plug, in %"
+     },
+     "paid": {
+      "type": "integer",
+      "description": "Priced completed charges including free ones"
+     }
+    },
+    "required": [
+     "n",
+     "kwh",
+     "cost",
+     "min",
+     "price",
+     "peak",
+     "dc",
+     "efficiency",
+     "paid"
     ]
    },
    "ChargeItem": {
@@ -7229,11 +7396,28 @@
        "number",
        "null"
       ]
+     },
+     "from": {
+      "type": "integer",
+      "format": "int64",
+      "example": 1798293600000,
+      "description": "Beginning of the charge"
+     },
+     "to": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "format": "int64",
+      "example": 1798293600000,
+      "description": "End; null while it goes on"
      }
     },
     "required": [
      "id",
-     "kwh"
+     "kwh",
+     "from",
+     "to"
     ]
    },
    "StayItem": {
@@ -8136,6 +8320,14 @@
    "Route": {
     "type": "object",
     "properties": {
+     "dayCount": {
+      "type": "integer",
+      "description": "Drives on this local day"
+     },
+     "dayKm": {
+      "type": "number",
+      "description": "Total km on this local day"
+     },
      "id": {
       "type": "integer"
      },
@@ -8187,6 +8379,32 @@
      "to_place": {
       "type": [
        "string",
+       "null"
+      ]
+     },
+     "from_lat": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Position at the start"
+     },
+     "from_lon": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "to_lat": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Position at the end"
+     },
+     "to_lon": {
+      "type": [
+       "number",
        "null"
       ]
      },
@@ -8243,6 +8461,10 @@
      "outside_temp_avg",
      "from_place",
      "to_place",
+     "from_lat",
+     "from_lon",
+     "to_lat",
+     "to_lon",
      "start_level",
      "end_level",
      "kwh",
@@ -8951,7 +9173,7 @@
        "integer",
        "null"
       ],
-      "description": "0 = the standard one"
+      "description": "0 = Detailed, -1 = Simple (both built in)"
      }
     },
     "required": [

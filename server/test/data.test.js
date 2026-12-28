@@ -1,3 +1,4 @@
+// Sentry Mode, simplified tracks and live values (sentry.js, track.js, live.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import createSentry, { covered, watching } from '../sentry.js';

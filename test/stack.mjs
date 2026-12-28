@@ -43,6 +43,7 @@ test('a Cockpit saved or chosen on one device is in use on the others', async ()
   assert.equal((await get('cockpits')).chosen, null);
   const { id } = (await post('cockpits', { name: 'Car', data: { l: [w] } })).data; let r = await get('cockpits'); assert.deepEqual([r.chosen, r.list.length], [id, 1]);
   assert.equal((await post('usecockpit', { id: 0 })).status, 200); assert.equal((await get('cockpits')).chosen, 0);
+  assert.equal((await post('usecockpit', { id: -1 })).status, 200); assert.equal((await get('cockpits')).chosen, -1);
   assert.equal((await post('usecockpit', { id: id + 5 })).status, 404); await post('usecockpit', { id });
   assert.equal((await ask('DELETE', '/api/v1/cockpits/' + id, { cookie: admin, body: {} })).status, 200); r = await get('cockpits'); assert.deepEqual([r.chosen, r.list.length], [0, 0]);
 });
@@ -146,6 +147,7 @@ test('live values arrive, and only known ones', async () => {
   const { data } = await ask('GET', '/api/v1/live', { cookie: admin, until: /"power":42/ }); assert.match(data, /"power":42/); assert.doesNotMatch(data, /TESTVIN|fast/);
 });
 test('a drive is recorded', async () => {
+  assert.equal((await ask('POST', '/api/v1/db/pace', { cookie: admin, body: { drive: 1 } })).status, 200); // at first only every ten seconds
   const wait = ms => new Promise(r => setTimeout(r, ms)), before = await get('status'), at = (km, east) => ({ odometer: before.odometer + km, location: { lat: before.lat, lon: before.lon + east } });
   await say({ state: 'online', battery_level: before.level, rated_battery_range_km: before.rangeKm, shift_state: 'P', ...at(0, 0) }); await wait(2500);
   await say({ state: 'driving', shift_state: 'D', speed: 50, power: 20 }); await wait(1500);
@@ -156,7 +158,7 @@ test('a drive is recorded', async () => {
   const d = await get('drives/' + after.lastDrive.id); assert.ok(d.points.length >= 4); assert.equal(d.speed_max, 54); assert.equal(d.partial, false);
 });
 test('the documentation is open, the sandbox is apart and closed to strangers', async () => {
-  for (const host of [HOME, OUTSIDE]) for (const p of ['/docs', '/api/v1/openapi.json']) assert.equal((await ask('GET', p, { host, headers: HTTPS })).status, 200);
+  for (const host of [HOME, OUTSIDE]) for (const p of ['/docs', '/help', '/help/', '/api/v1/openapi.json']) assert.equal((await ask('GET', p, { host, headers: HTTPS })).status, 200);
   assert.deepEqual((await ask('GET', '/sandbox/api/v1/status', { host: OUTSIDE, headers: HTTPS })).data, { error: 'no_sandbox' });
   assert.equal((await ask('GET', '/sandbox/api/v1/status', { cookie: admin })).status, 401); // the real login is not one of the sandbox
   const c = (await ask('POST', '/sandbox/api/v1/challenge', { body: { name: 'sandbox' } })).data; let n = 0; while (createHash('sha256').update(`${c.challenge}:${n}`).digest().readUInt32BE(0) >>> (32 - c.bits)) n++;

@@ -8,7 +8,7 @@ export const IDLE = 5 * 60e3; // while parked, small changes are written at most
 const SEC = 1e3, MIN = 60 * SEC;
 const STEP = SEC;            // lines are at least this far apart, and values have this long to arrive together
 const BEAT = 15 * SEC;       // while driving, a line is written at least this often
-const LOST = 15 * MIN;       // out of reach for longer than this ends a drive or charge 
+const LOST = 15 * MIN;       // out of reach for longer than this ends a drive or charge
 const AWAY = new Set(['offline', 'asleep']); // the car says nothing; what it did goes on until it is back
 const CAR = { display_name: 'name', model: 'model', trim_badging: 'badge', exterior_color: 'colour', wheel_type: 'wheels' };
 const num = v => typeof v === 'number' && Number.isFinite(v) ? v : null;
@@ -17,6 +17,21 @@ const num = v => typeof v === 'number' && Number.isFinite(v) ? v : null;
 // drive or a charge; one second means every change.
 export default function createRecorder(path, onCharge, pace = () => ({ drive: 1, charge: 1 })) {
   const db = new DatabaseSync(path);
+  /* The columns, for all tables. Times are ms since 1970 (UTC), lengths km, temperatures °C, energies kWh, powers kW.
+       a, b             when it began and ended; b is empty while it goes on
+       ..._a, ..._b     the value at the beginning and at the end: km_a and km_b are the odometer, lat_a and lon_a the position
+       at               the time of a single line (points, charge_points, readings, versions)
+       level, usable    the battery in per cent; `usable` leaves out what a cold battery cannot give at the moment
+       rated, ideal     the range in km the car shows, worked out by Tesla in two ways; `rated` is used where it is known
+       km               drives: the distance; everywhere else: the odometer
+       kwh, kwh_km      drives: energy from the measured power, and the km it was measured on (gaps are left out)
+       kwh, used        charges: energy that reached the battery, and energy drawn from the plug
+       peak, dc         charges: the highest power, and whether it was a fast charger (1) or alternating current (0)
+       cost, standard   charges: the price paid, and whether it comes from the default price (places.js adds this column)
+       place, place_a   names that came with imported data; the names of places.js are looked up by position when they are shown
+       track            drives: the simplified route as JSON [[lat, lon], ...], for the map of the statistics
+       fl, fr, rl, rr   tyre pressures in bar: front left, front right, rear left, rear right
+     The API gives most of them other names: driveOut() and chargeOut() in queries.js. */
   // `source` and `ref` tell where a line comes from, so that older data can be added later without doubles.
   // `partial`: this app was not listening. Only what changed in the meantime is known, not when exactly.
   db.exec(`PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 3000;
@@ -202,7 +217,8 @@ export default function createRecorder(path, onCharge, pace = () => ({ drive: 1,
   }
   // To be called about twice a second.
   const tick = (t = Date.now()) => { for (const c of cars.values()) look(c, t); };
-  // After a broken connection old values are sent again and changes may be missing: look at everything afresh.
+  // Forgets the values in memory, because the tables have other content after a restore or an import. The caller then
+  // sends all values again (fresh() in database.js), and the first state is looked at as after a start: see resume().
   function restart() { cars.clear(); }
 
   // The newest values since the start of this app.

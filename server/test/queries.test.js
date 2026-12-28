@@ -32,6 +32,16 @@ test('statistics count free charges but flag missing costs across the entire per
   assert.equal(q.stats({ from: '2000-01-01', to: '2000-01-01' }).paid, 0);
 });
 
+test('day totals survive a page boundary and place filters keep the period totals', () => {
+  const { q } = setUp(), period = { period: 'all', tz: 'Europe/Berlin' };
+  const full = q.drives({ ...period, size: 50 }), first = q.drives({ ...period, size: 1 }).items[0];
+  const stamp = d => new Date(d.start_date).toLocaleDateString('de-DE', { timeZone: period.tz });
+  const same = full.items.filter(d => stamp(d) === stamp(first));
+  assert.equal(first.dayCount, same.length); near(first.dayKm, same.reduce((n, d) => n + d.distance, 0));
+  const all = q.parking(period), one = q.parking({ ...period, place: 1 });
+  assert.ok(one.items.length && one.items.every(x => x.no === 1)); assert.deepEqual(one.sum, all.sum);
+});
+
 test('without a car every page says so', () => {
   const { q } = setUp({ fill: false }), all = { period: 'all' };
   for (const r of [q.status(), q.cockpit(), q.drives(all), q.charges(all), q.stats(all), q.parking(all), q.setup()]) assert.equal(r.car, null);
@@ -45,6 +55,7 @@ test('drives: every one is listed once, and the totals fit', () => {
   near(km, 2880, 1); near(kwh, km * 1.1 * .15, 1); near(s.km, km); near(s.whkm, 165, 1); assert.equal(s.drives, 120); near(sum(s.bars, b => b), km); assert.equal(s.measured, false);
   assert.ok(items.every(d => d.duration_min === 30 && !d.partial));
   const d = q.drive(items[0].id); assert.ok(d.points.length > 150); assert.equal(d.to_place, 'Home'); assert.equal(d.from_place, null);
+  near(d.from_lat, d.points[0].lat, .001); near(d.from_lon, d.points[0].lon, .001); near(d.to_lat, d.points.at(-1).lat, .001); near(d.to_lon, d.points.at(-1).lon, .001);
   const r = q.routes({ period: '7d' }); assert.equal(r.items.length, 14 - 2); assert.ok(r.items.every(x => x.track.length > 2));
 });
 test('lists: pages, the page of an entry, and what follows an entry', () => {
@@ -66,6 +77,7 @@ test('parking: 2 km of range are lost each time, charging is not counted as loss
   do { r = q.parking({ ...all, size: 50, before: items.at(-1)?.id }); items.push(...r.items); } while (r.more);
   const done = items.filter(x => x.to !== null && x.id !== 0);
   assert.equal(done.length, 119); assert.equal(new Set(items.map(x => x.id)).size, items.length); assert.ok(done.some(x => x.charges.length));
+  for (const x of done) for (const c of x.charges) { const { start_date, end_date, kwh } = q.charge(c.id); assert.deepEqual([c.from, c.to, c.kwh], [Date.parse(start_date), Date.parse(end_date), kwh]); assert.ok(c.from >= x.from && c.to <= x.to); }
   for (const x of done) { near(x.km, 2, .15); near(x.kwh, .3, .03); near(x.sentry, 5, 1.1); }
 });
 test('parking comes in pages, with all places of the period', () => {
@@ -169,6 +181,13 @@ test('statistics: charges by place, with sums that fit the total', () => {
   // The same places on the charging page, with the number of its place at every charge.
   const l = w.q.charges({ period: 'all' }); assert.equal(l.placesTotal, 2); assert.deepEqual(l.places.map(p => [p.no, p.place, p.n, p.kwh, p.paid]), [[1, null, 1, 30, 0], [2, 'Home', 2, 10, 2]]);
   assert.deepEqual(l.items.map(x => [x.no, x.lat]), [[1, 49.5], [2, 48.8503], [2, 48.85]]); assert.deepEqual(l.places[1].at, [48.8503, 2.3]); assert.deepEqual(l.places.map(p => p.last), [l.items[0].id, l.items[1].id]);
+  assert.deepEqual(w.q.charges({ period: 'all', missing: true }).items.map(x => x.no), [1]);
+  assert.deepEqual(w.q.charges({ period: 'all', place: 2 }).items.map(x => x.no), [2, 2]);
+  assert.equal(l.completed.paid, 2);
+  say({ state: 'charging', charger_power: 11, charge_energy_added: 0 });
+  t += 60000; say({ charge_energy_added: 1 });
+  const live = w.q.charges({ period: 'all' });
+  assert.equal(live.sum.n, 4); assert.deepEqual(live.completed, l.completed);
   assert.equal(w.q.charge(l.items[0].id).lon, 2.3); const rest = w.q.charges({ period: 'all', before: l.items[0].id }); assert.equal(rest.places, undefined); assert.deepEqual(rest.items.map(x => x.no), [2, 2]);
   assert.deepEqual(w.q.stats({ from: '2020-01-01', to: '2020-01-02' }).spots, []);
 });
