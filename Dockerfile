@@ -4,7 +4,7 @@
 # Intel and ARM alike and nothing has to be emulated.
 
 # 1. Build the pages with Vite
-FROM --platform=$BUILDPLATFORM node:24-alpine AS pages
+FROM --platform=$BUILDPLATFORM node:26-alpine AS pages
 WORKDIR /web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci --ignore-scripts --no-audit --no-fund
@@ -14,7 +14,7 @@ COPY docs /docs
 RUN npm run build
 
 # 2. An empty folder for the data. The server itself needs no packages.
-FROM --platform=$BUILDPLATFORM node:24-alpine AS folder
+FROM --platform=$BUILDPLATFORM node:26-alpine AS folder
 RUN mkdir -p /new/data && chown node:node /new/data && chmod 700 /new/data
 
 FROM nginx:stable-alpine AS web
@@ -25,7 +25,7 @@ EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s CMD wget -qO /dev/null http://127.0.0.1:8080/ || exit 1
 ENTRYPOINT ["nginx", "-g", "daemon off;"]
 
-FROM node:24-alpine AS server
+FROM node:26-alpine AS server
 WORKDIR /app/server
 # Copied with the folder around it, because only then its owner is kept
 COPY --from=folder /new/ /
