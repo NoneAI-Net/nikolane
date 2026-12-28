@@ -56,7 +56,7 @@ export default function queries(rec, sentry, places, options, chosen = () => nul
 
   /* charges */
   const costOf = c => c.b === null ? places.estimate(c) : { cost: c.cost, standard: !!c.standard }; // during a charge an estimate
-  const chargeOut = c => ({ id: c.id, start_date: iso(c.a), end_date: iso(c.b), kwh: c.kwh, ...costOf(c), start_level: c.level_a, end_level: c.level_b, duration_min: minutes(c), place: places.name(c.lat, c.lon, c.place), peak_kw: c.peak, dc: !!c.dc, partial: !!c.partial });
+  const chargeOut = c => ({ id: c.id, start_date: iso(c.a), end_date: iso(c.b), kwh: c.kwh, ...costOf(c), start_level: c.level_a, end_level: c.level_b, duration_min: minutes(c), lat: c.lat, lon: c.lon, place: places.name(c.lat, c.lon, c.place), peak_kw: c.peak, dc: !!c.dc, partial: !!c.partial });
   const lastOf = id => one('SELECT * FROM charge_points WHERE charge = ? ORDER BY at DESC LIMIT 1', id);
   // A charge that is still going on gets its values from the lines written so far.
   function filled(c) {
@@ -72,9 +72,10 @@ export default function queries(rec, sentry, places, options, chosen = () => nul
 
   /* the days a choice of period stands for; both ends are included */
   // The places of these charges, the one with the most energy first, each with its sums and its newest charges.
+  const byPlace = l => spotsOf(l.toReversed(), x => places.name(x.lat, x.lon, x.place)).map(({ spot, items }) => ({ spot, items, sums: { ...chargeSum(items.map(x => x.b === null ? { ...x, ...costOf(x) } : x)), paid: items.filter(x => costOf(x).cost !== null).length } })).sort((a, b) => b.sums.kwh - a.sums.kwh);
   function chargeSpots(l) {
-    return spotsOf(l.toReversed(), x => places.name(x.lat, x.lon, x.place)).map(({ spot, items }) => ({ ...spot, ...chargeSum(items.map(x => x.b === null ? { ...x, ...costOf(x) } : x)), paid: items.filter(x => costOf(x).cost !== null).length,
-      last: items.slice(0, 5).map(chargeOut).map(({ id, start_date, kwh, cost, dc }) => ({ id, start_date, kwh, cost, dc })) })).sort((a, b) => b.kwh - a.kwh);
+    return byPlace(l).map(({ spot, items, sums }) => ({ ...spot, ...sums,
+      last: items.slice(0, 5).map(chargeOut).map(({ id, start_date, kwh, cost, dc }) => ({ id, start_date, kwh, cost, dc })) }));
   }
   // Puts together what happened at the same place. The newest entry comes first and gives the position.
   // Places are looked for only in the strips of latitude (445 m) around the entry; comparing with all of them is slow for long records.
@@ -135,10 +136,13 @@ export default function queries(rec, sentry, places, options, chosen = () => nul
     for (let m = 20; m <= 640 && own.reduce((n, t) => n + t.length, 0) > 20000; m *= 2) own = own.map(t => simplify(t, m));
     return { from, to, total: every.length, items: l.map((d, i) => ({ ...driveOut(d, r), track: own[i] })) };
   }
+  // Like the stays, with the number of their place on the map. The map gets the places of the whole period, the one with the most energy first.
   function charges({ before, at, page, size, ...choice }) {
     const c = car(); if (!c) return { car: null };
     const { from, to, today, a, b } = dates(c, choice), l = chargesIn(c, a, b), { list, where } = part(l.toReversed(), { before, at, page, size });
-    return { from, to, today, sum: before ? null : chargeSum(l), items: list.map(chargeOut), ...where };
+    const spots = byPlace(l.filter(x => x.lat !== null && x.lon !== null)), shown = spots.slice(0, MOST.places), no = new Map(shown.flatMap((s, i) => s.items.map(x => [x.id, i + 1]))), items = list.map(x => ({ ...chargeOut(x), no: no.get(x.id) ?? null }));
+    if (before) return { from, to, today, sum: null, items, ...where };
+    return { from, to, today, sum: chargeSum(l), items, ...where, placesTotal: spots.length, places: shown.map(({ spot, items: x, sums }, i) => ({ no: i + 1, at: [spot.lat, spot.lon], place: spot.place, last: x[0].id, ...sums })) };
   }
   function charge(id) {
     const c = car(), x = c && filled(one(`SELECT ${CHARGE} FROM charges WHERE car = ? AND id = ?`, c.id, id)); if (!x) return null;
@@ -215,7 +219,11 @@ export default function queries(rec, sentry, places, options, chosen = () => nul
     }[unit === 'fixed' ? period : { hour: 'hour', day: 'day', week: 'weeks', month: 'months', year: 'years' }[unit]];
     const l = finished(c, a, b), r = rate(c), t = driveSum(l, r), charged = chargesIn(c, a, b), g = chargeSum(charged), stays = parkings(c, a, b), watch = watched(c, a, b, stays), parked = sumUp(stays, a, b, c, watch), bars = Array(size).fill(0), spots = chargeSpots(charged), places = staySpots(stays, a, b, c, watch);
     for (const d of l) bars[bar(wall(d.a, tz))] += d.km ?? 0;
-    return { from, to, today, unit, km: t.km, drives: t.n, min: t.min, used: t.used, whkm: t.whkm, measured: t.measured, kwh: g.kwh, cost: g.cost, charges: g.n, chargeMin: g.min, spots: spots.slice(0, MOST.places), spotsTotal: spots.length, bars, days, battery: battery(c, r), parked, stays: places.slice(0, MOST.places), staysTotal: places.length };
+    return { from, to, today, unit, km: t.km, drives: t.n, min: t.min, used: t.used, whkm: t.whkm, measured: t.measured, kwh: g.kwh, cost: g.cost, charges: g.n, chargeMin: g.min,
+      // Count all sessions, including free ones. The map only includes the most frequent places.
+      paid: charged.filter(x => x.cost !== null).length,
+      unpriced: charged.filter(x => x.cost === null).slice(-5).reverse().map(x => ({ id: x.id, start_date: iso(x.a), kwh: x.kwh, cost: null, dc: !!x.dc })),
+      spots: spots.slice(0, MOST.places), spotsTotal: spots.length, bars, days, battery: battery(c, r), parked, stays: places.slice(0, MOST.places), staysTotal: places.length };
   }
   function battery(c, r) {
     const l = one(`SELECT * FROM (SELECT * FROM (SELECT at, usable, coalesce(rated, ideal) AS km FROM readings WHERE car = ?1 AND usable > 0 AND coalesce(rated, ideal) IS NOT NULL ORDER BY at DESC LIMIT 1)

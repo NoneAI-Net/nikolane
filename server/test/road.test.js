@@ -47,7 +47,16 @@ test('a road driven there and back is not cut short', () => {
 });
 test('the road is shown, but neither recorded nor a sign of life', async () => {
   const fed = [], live = createLive({ local: true, onValue: (id, name) => fed.push(name) }), sent = []; let closed;
-  live.stream({ writeHead() {}, on: (_, f) => { closed = f; }, write: s => sent.push(s), end: () => closed() }, 1, 1, () => true, {});
+  live.stream({ writeHead() {}, on: (_, f) => { closed = f; }, write: s => sent.push(s), end: () => closed() }, 1, 1, () => true, {}, true);
   live.attach(1, 'road', [A, B]); await new Promise(r => setTimeout(r, 300)); live.replay(); live.close();
   assert.deepEqual(fed, []); const m = JSON.parse(sent.at(-1).slice(6)); assert.deepEqual([m.age, m.v.road], [null, [A, B]]);
+});
+test('the road goes only to those who asked for it, and nobody else has it looked up', async () => {
+  const live = createLive(), page = more => { const p = { sent: [] }; live.stream({ writeHead() {}, on: (_, f) => { p.closed = f; }, write: s => p.sent.push(JSON.parse(s.slice(s.indexOf('data: ') + 6)).v), end: () => p.closed() }, 1, 1, () => true, {}, more); return p; }, rest = () => new Promise(r => setTimeout(r, 300));
+  const app = page(false); assert.equal(live.wanted(), false); assert.equal(live.open(), 1);
+  const web = page(true); assert.equal(live.wanted(), true);
+  live.attach(1, 'road', [A, B]); await rest(); assert.deepEqual(web.sent.at(-1), { road: [A, B] }); assert.equal(app.sent.length, 1);
+  live.take(1, 'speed', 50); live.attach(1, 'road', [B, C]); await rest(); assert.deepEqual(web.sent.at(-1), { speed: 50, road: [B, C] }); assert.deepEqual(app.sent.at(-1), { speed: 50 });
+  assert.deepEqual(page(false).sent, [{ speed: 50 }]); assert.deepEqual(page(true).sent, [{ speed: 50, road: [B, C] }]);
+  web.closed(); live.close();
 });

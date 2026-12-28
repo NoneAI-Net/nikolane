@@ -4,7 +4,7 @@ import './cockpit.css';
 import U from './units.js';
 import { metres, gradient } from './geo.js';
 import { hourOfDay } from './zone.js';
-import { TYPES, bind, mount, gears, lamps, speedScale, REGEN, OUT } from './widgets.js';
+import { TYPES, bind, mount, simpleBoard, gears, lamps, speedScale, REGEN, OUT } from './widgets.js';
 import { DEFAULT, GRID, listOf, rowsOf } from './layouts.js';
 import createEditor from './editor.js';
 
@@ -156,20 +156,45 @@ export default function cockpit(root, ctx) {
   const { app: A, f, dur, clock, eur, date, get } = ctx, T = { ...A.ck, W: A.cw, speed: A.speed, distance: A.distance, duration: A.duration, avgSpeed: A.avgSpeed, battery: A.battery, used: A.used, inside: A.inside, outside: A.outside, odo: A.odo, added: A.added, range: A.range, power: A.power, minShort: A.min };
   const env = { A, T, W: A.cw, f, dur, clock, eur, date }, S = { base: null, live: {}, link: false, failed: false, mayDim: false, now: 0, news: { live: -Infinity, stored: -Infinity }, track: { version: 0, points: [] }, prof: null, hist: { version: 0, points: [] } };
   root.innerHTML = `<div class="ck"><header class="ck-top"><div class="ck-state">${gears()}<strong class="mode" data-r="mode" data-tone-of="mode" role="status">–</strong>${lamps(T, ['sleep'])}</div>
-    <span class="link" data-r="link" data-tone-of="link"></span><button class="tool" data-act="layouts" aria-haspopup="dialog" aria-label="${A.cw.layouts}" title="${A.cw.layouts}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="9" rx="1.500"/><rect x="13" y="4" width="7" height="5" rx="1.500"/><rect x="4" y="15" width="7" height="5" rx="1.500"/><rect x="13" y="11" width="7" height="9" rx="1.500"/></svg></button><button class="tool full" data-full aria-label="${T.fullscreen}" title="${T.fullscreen}"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="enter" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="leave" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></button></header>
+    <span class="link" data-r="link" data-tone-of="link"></span>
+    <div class="ck-choice"><select aria-label="${T.displayMode}"><option value="simple">${T.simple}</option><option value="pro" selected>${T.pro}</option></select>
+    <button class="tool" data-act="layouts" aria-haspopup="dialog" aria-label="${A.cw.layouts}" title="${A.cw.layouts}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="9" rx="1.500"/><rect x="13" y="4" width="7" height="5" rx="1.500"/><rect x="4" y="15" width="7" height="5" rx="1.500"/><rect x="13" y="11" width="7" height="9" rx="1.500"/></svg></button></div><button class="tool full" data-full aria-label="${T.fullscreen}" title="${T.fullscreen}"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="enter" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="leave" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></button></header>
     <div class="ck-stage"><div class="ck-grid"></div></div></div>`;
   const ck = root.firstElementChild, head = bind(ck.querySelector('.ck-top')), stage = ck.querySelector('.ck-stage'), board = createBoard(stage.firstElementChild, env);
   const seen = (from, age) => { if (has(age)) S.news[from] = Math.max(S.news[from], performance.now() - age); };
   let gone = false, lock = null, tripId = null, model = null, layout = DEFAULT;
   const frame = document.querySelector('.app'), big = () => !!document.fullscreenElement || frame.classList.contains('immersive'), calm = matchMedia('(prefers-reduced-motion: reduce)');
 
+  // This device preference never changes the chosen layout or its saved draft.
+  const choice = ck.querySelector('.ck-choice select'), key = 'cockpit-mode:' + ctx.user;
+  try { if (localStorage.getItem(key) === 'simple') choice.value = 'simple'; } catch { /* private mode */ }
+  let simple = null;
+  choice.onchange = () => {
+    try { localStorage.setItem(key, choice.value); } catch { /* only this visit */ }
+    arrange(); render();
+  };
+
+  function leaveSimple() {
+    if (!simple) return;
+    simple.close(); simple = null; ck.classList.remove('simple');
+    if (model) { board.update(model); board.frame(moving(cur)); }
+  }
+
   /* the layout */
   function arrange() {
-    const scr = screenNow(), list = withIds(listOf(layout, scr));
-    ck.dataset.screen = scr; ck.classList.toggle('plain', layout.bar === false);
+    const scr = screenNow(), brief = choice.value === 'simple';
+    ck.dataset.screen = scr; ck.classList.toggle('plain', !brief && layout.bar === false);
+    if (brief) {
+      ck.classList.add('simple');
+      board.set([], scr);
+      simple ??= simpleBoard(ck, env);
+      return;
+    }
+    leaveSimple();
+    const list = withIds(listOf(layout, scr));
     board.set(list, scr); stage.dataset.none = list.length ? '' : A.cw.nothing;
   }
-  let demo; const editor = createEditor({ ...ctx, W: A.cw, T, env: { ...env, demo: true }, root, ck, stage, board, screenNow, demo: () => demo ??= { m: example(env), F: moving({ spd: 84 * (U.miles ? .62 : 1), pwr: 46, hdg: 48 }) }, show(data) { layout = data; arrange(); } });
+  let demo; const editor = createEditor({ ...ctx, W: A.cw, T, env: { ...env, demo: true }, root, ck, stage, board, screenNow, beforeEdit: leaveSimple, demo: () => demo ??= { m: example(env), F: moving({ spd: 84 * (U.miles ? .62 : 1), pwr: 46, hdg: 48 }) }, show(data) { layout = data; arrange(); } });
   const turned = () => { if (!editor.editing()) arrange(); else editor.fit(); };
   for (const q of [low, narrow, upright]) q.addEventListener('change', turned);
   ck.querySelector('[data-act=layouts]').onclick = () => editor.menu();
@@ -179,7 +204,7 @@ export default function cockpit(root, ctx) {
   function step(t) {
     const k = calm.matches || first ? 1 : 1 - Math.exp(-Math.min(100, t - last) / 260); last = t; first = false; let busy = false;
     for (const n in want) { const d = n === 'hdg' ? ((want.hdg - cur.hdg) % 360 + 540) % 360 - 180 : want[n] - cur[n]; if (Math.abs(d) > .05) { cur[n] += d * k; busy = true; } else cur[n] += d; }
-    board.frame(moving(cur)); raf = busy && !gone ? requestAnimationFrame(step) : 0;
+    (simple ?? board).frame(moving(cur)); raf = busy && !gone ? requestAnimationFrame(step) : 0;
   }
   const move = () => { if (!raf && !gone) { last = performance.now(); raf = requestAnimationFrame(step); } };
 
@@ -190,7 +215,7 @@ export default function cockpit(root, ctx) {
     let m = read(S, env);
     if (m.at && m.driving && S.base.trip?.live && (!S.track.points.length || metres(S.track.points.at(-1), m.at) > 4)) { setTrack([...S.track.points, [...m.at, m.ele]]); m = read(S, env); }
     model = m; Object.assign(want, m.want); ck.classList.toggle('stale', m.stale);
-    head.update(m); board.update(m); move(); awake(m.driving || big());
+    head.update(m); (simple ?? board).update(m); move(); awake(m.driving || big());
   }
 
   /* keep the screen on during a drive and in full screen; browsers drop this whenever the page is hidden, so it is asked for again */
@@ -216,7 +241,7 @@ export default function cockpit(root, ctx) {
   let source = null, again = null, heard = 0;
   const hang = () => { clearTimeout(again); source?.close(); source = null; };
   function connect() {
-    hang(); if (gone) return; heard = Date.now(); const s = source = new EventSource('/api/v1/live');
+    hang(); if (gone) return; heard = Date.now(); const s = source = new EventSource('/api/v1/live?road=1');
     s.onmessage = received; s.onerror = () => { S.link = false; render(); if (s === source && s.readyState === EventSource.CLOSED) again = setTimeout(connect, 10000); };
   }
   const revive = () => { if (source && !document.hidden && Date.now() - heard > 40000) connect(); };
@@ -242,7 +267,7 @@ export default function cockpit(root, ctx) {
   document.addEventListener('fullscreenchange', showFull); showFull();
 
   function close() {
-    if (gone) return; gone = true; hang(); removeEventListener('pagehide', hang); removeEventListener('pageshow', restored); clearInterval(poll); clearInterval(slow); clearInterval(tick); cancelAnimationFrame(raf); editor.close(); board.close();
+    if (gone) return; gone = true; hang(); removeEventListener('pagehide', hang); removeEventListener('pageshow', restored); clearInterval(poll); clearInterval(slow); clearInterval(tick); cancelAnimationFrame(raf); editor.close(); simple?.close(); board.close();
     for (const q of [low, narrow, upright]) q.removeEventListener('change', turned);
     document.removeEventListener('visibilitychange', shown); document.removeEventListener('fullscreenchange', showFull); if (lock?.release) lock.release();
   }

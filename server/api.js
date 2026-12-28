@@ -165,7 +165,7 @@ export default function createApi({ name: sid, accounts, places, q, live, source
       const id = q.carId();
       if (id === null) return send(404, '{"error":"not found"}');
       const t = token(req, local);
-      return live.stream(res, id, me.id, () => accounts.session(t), headers) ? undefined : send(503, '{"error":"busy"}');
+      return live.stream(res, id, me.id, () => accounts.session(t), headers, u.searchParams.get('road') === '1') ? undefined : send(503, '{"error":"busy"}');
     }
     const way = /^\/api\/drives\/(\d{1,9})\/track\.(kml|gpx)$/.exec(u.pathname);
     if (way) {

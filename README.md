@@ -90,7 +90,7 @@ Tesla sends no addresses and no prices. Under *Settings → Places and prices* a
 
 Map pictures are loaded by your browser directly from the provider, which therefore sees the area you look at. The providers are OpenStreetMap (default), OpenTopoMap, Google (needs your own key) and Esri, which is off until the administrator allows it. You are responsible for following their terms.
 
-The car tells its destination but not its route. If an administrator switches on *Settings → Maps → Navigation route*, the Cockpit draws the road there: while a Cockpit is open and the car is navigating, the server sends position and destination to the public routing service of [OSRM](https://project-osrm.org). To keep them at home, run an OSRM server of your own and set `ROUTER_URL` in `.env`.
+The car tells its destination but not its route. If an administrator switches on *Settings → Maps → Navigation route*, the Cockpit draws the road there: while a Cockpit of the web app is open and the car is navigating, the server sends position and destination to the public routing service of [OSRM](https://project-osrm.org). To keep them at home, run an OSRM server of your own and set `ROUTER_URL` in `.env`. The apps for iOS and Android have a switch of their own, which changes nothing here.
 
 ## Backup and restore
 

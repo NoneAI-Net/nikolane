@@ -18,6 +18,20 @@ function setUp({ fill = true, capacity = 78, allowed = false, ask, wait, price =
 }
 const w = setUp(), { q } = w;
 
+test('statistics count free charges but flag missing costs across the entire period', () => {
+  const { q, places } = setUp(), period = { period: 'all' };
+  const ids = q.charges(period).items.slice(0, 7).map(c => c.id);
+  for (const id of ids) places.setCost(id, null);
+  const before = q.stats(period);
+  assert.deepEqual(before.unpriced.map(c => c.id), ids.slice(0, 5));
+  places.setCost(ids[0], 0);
+  const after = q.stats(period);
+  assert.equal(after.paid, before.paid + 1);
+  assert.equal(after.cost, before.cost);
+  assert.deepEqual(after.unpriced.map(c => c.id), ids.slice(1, 6));
+  assert.equal(q.stats({ from: '2000-01-01', to: '2000-01-01' }).paid, 0);
+});
+
 test('without a car every page says so', () => {
   const { q } = setUp({ fill: false }), all = { period: 'all' };
   for (const r of [q.status(), q.cockpit(), q.drives(all), q.charges(all), q.stats(all), q.parking(all), q.setup()]) assert.equal(r.car, null);
@@ -152,6 +166,10 @@ test('statistics: charges by place, with sums that fit the total', () => {
   const s = w.q.stats({ period: 'all' }), [far, home] = s.spots; assert.equal(s.spots.length, 2); near(s.spots.reduce((a, x) => a + x.kwh, 0), s.kwh);
   assert.deepEqual([far.n, far.kwh, far.cost, far.paid, far.place], [1, 30, null, 0, null]); assert.equal(far.dc, 30);
   assert.deepEqual([home.n, home.kwh, home.paid, home.place, home.dc, home.last.length], [2, 10, 2, 'Home', 0, 2]); near(home.cost, s.cost); assert.ok(home.last[0].start_date > home.last[1].start_date);
+  // The same places on the charging page, with the number of its place at every charge.
+  const l = w.q.charges({ period: 'all' }); assert.equal(l.placesTotal, 2); assert.deepEqual(l.places.map(p => [p.no, p.place, p.n, p.kwh, p.paid]), [[1, null, 1, 30, 0], [2, 'Home', 2, 10, 2]]);
+  assert.deepEqual(l.items.map(x => [x.no, x.lat]), [[1, 49.5], [2, 48.8503], [2, 48.85]]); assert.deepEqual(l.places[1].at, [48.8503, 2.3]); assert.deepEqual(l.places.map(p => p.last), [l.items[0].id, l.items[1].id]);
+  assert.equal(w.q.charge(l.items[0].id).lon, 2.3); const rest = w.q.charges({ period: 'all', before: l.items[0].id }); assert.equal(rest.places, undefined); assert.deepEqual(rest.items.map(x => x.no), [2, 2]);
   assert.deepEqual(w.q.stats({ from: '2020-01-01', to: '2020-01-02' }).spots, []);
 });
 test('a place without a price does not use the default price', () => {

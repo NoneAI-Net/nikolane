@@ -27,7 +27,7 @@ The car moves and the picture moves with it: speed, output and regeneration, cur
 
 - **Two colours for power:** green is regeneration, orange is output.
 - **The consumption curve of this trip** next to your overall average shows at once whether you are driving economically.
-- **The map follows the car** and draws the road already driven. If an administrator allows it under *Settings → Maps → Navigation route*, it also shows the road to the destination; it can differ from the route in the car.
+- **The map follows the car** and draws the road already driven. If an administrator allows it under *Settings → Maps → Navigation route*, it also shows the road to the destination; it can differ from the route in the car. This switch is for the web app only; the apps have their own.
 - When parked it shows the last trip; while charging, the charging power and the time left.
 
 <img src="images/en/phone-cockpit.jpg" width="32%" alt="Cockpit on a phone, everything on one screen">
@@ -99,6 +99,8 @@ A parked car uses energy too. This page tells you how much, and why. Each stay h
 
 The map sums up each place: tap a number to see how long you have been parked there altogether and what it cost in energy. That answers questions such as "How much does Sentry Mode use in a day at the office?"
 
+Parking and charging pages work the same way: choose an entry in the list, and the map moves to its place and shows its details. Choose it again, or tap **All places** or an empty spot on the map, and all places are in sight again. On a phone the details have a page of their own.
+
 **How to use it**
 
 1. Choose **Parking** in the menu and the dates.
@@ -110,6 +112,8 @@ The map sums up each place: tap a number to see how long you have been parked th
 ![The charging page: cost, price and power curve](images/en/charging.jpg)
 
 Energy added, cost, price, battery levels, duration, peak power, **the charging curve**, and the curves of battery level and temperature, with AC and DC marked. The cards at the top show the total cost, average price, share of DC charging and charging efficiency.
+
+A map shows every place where the car was charged: tap a number for the total of that place. The details of a charge, like those of a stay on the parking page, show the exact position on a map of their own.
 
 Enter the price at home once, and the cost of every charge is worked out from then on. Earlier charges there without a cost are filled in as well. For charging anywhere else you can set a default price; 0 means free.
 
@@ -164,7 +168,7 @@ Turn "Unknown place" into "Home" and "Office". A place has a name, a radius, a p
 1. Open **Settings → Places and prices** and tap **Add place**.
 2. Pick the position on the map, enter name, radius and price, and save. Earlier drives and stays show the new name at once.
 3. **Default price** counts for charges outside all your places. 0 means free, empty means no cost is worked out. Changing it later leaves costs already worked out as they are.
-4. If you don't want to name every place, switch on **Look up addresses**. It is off at first, because it sends the coordinates of drives and stays to OpenStreetMap's address service.
+4. If you don't want to name every place, switch on **Look up addresses**, here or at the first setup; *Settings → Maps* has a link to it. It is off at first, because it sends the coordinates of drives and stays to OpenStreetMap's address service.
 
 ## Make it yours
 
@@ -172,7 +176,7 @@ Turn "Unknown place" into "Home" and "Office". A place has a name, a radius, a p
 
 - **Car picture:** Model 3, Y, S, X and Cybertruck in their different years, in Tesla's colours or your own. The car seen from above in the Cockpit changes with it.
 - **Language:** English, German, Chinese.
-- **Appearance:** light, dark, or like your system.
+- **Appearance:** light, dark, or like your system. Language and appearance can also be chosen on the sign-in page; both begin with *Auto* and are kept in this browser.
 - **Time zone:** the one of your browser, or one you choose. All dates and times follow it, also the hour at which a day begins; summer time is taken care of. It is kept in your account, for all your devices.
 - **Units:** metric or imperial distances, bar or psi, °C or °F.
 - **Entries per page:** from 5 to 50 for all lists, 20 to begin with. Every user has their own number, on all their devices.
@@ -219,7 +223,7 @@ Look into the app's own database and keep it safe. The page **Database** is visi
 
 ![Recording interval: how often drives and charges are written](images/en/pace.jpg)
 
-At first Nikolane records every change while driving and charging, about one record per second. That gives the finest routes and curves and takes roughly 75 to 140 MB a year at one hour of driving a day. If you want a smaller file, choose a longer interval under **Database → Recording**: up to 60 seconds for drives and for charging. The page shows what each choice means in records and space.
+At first Nikolane writes a record every 10 seconds while driving and every 30 seconds while charging. That takes roughly 8 to 14 MB a year at one hour of driving a day. If you want finer routes and curves or a smaller file, choose another interval under **Database → Recording**: 1 to 60 seconds for drives and for charging. With 1 second every change is recorded, and the drives take roughly 75 to 140 MB a year. The page shows what each choice means in records and space.
 
 - It applies at once and only to new data. Records that exist are never thinned out.
 - Distance, top speed, energy added and peak power stay exact. The energy used on a drive is worked out from the average power of each interval.

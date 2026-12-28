@@ -27,7 +27,7 @@ Das Auto fährt, und die Anzeige fährt mit: Tempo, Abgabe und Rekuperation, mom
 
 - **Zwei Farben für die Leistung:** Grün ist Rekuperation, Orange ist Abgabe.
 - **Die Verbrauchskurve dieser Fahrt** neben deinem Gesamtdurchschnitt zeigt sofort, ob du sparsam unterwegs bist.
-- **Die Karte folgt dem Auto** und zeichnet die gefahrene Strecke. Erlaubt es ein Administrator unter *Einstellungen → Karten → Navigationsroute*, zeigt sie auch den Weg zum Ziel; er kann von der Route im Auto abweichen.
+- **Die Karte folgt dem Auto** und zeichnet die gefahrene Strecke. Erlaubt es ein Administrator unter *Einstellungen → Karten → Navigationsroute*, zeigt sie auch den Weg zum Ziel; er kann von der Route im Auto abweichen. Der Schalter gilt nur für die Web-App; die Apps haben einen eigenen.
 - Beim Parken zeigt es die letzte Fahrt, beim Laden Ladeleistung und Restzeit.
 
 <img src="images/de/phone-cockpit.jpg" width="32%" alt="Cockpit auf dem Handy, alles auf einem Bildschirm">
@@ -99,6 +99,8 @@ Auch ein geparktes Auto braucht Energie. Hier siehst du, wie viel und warum. Zu 
 
 Die Karte fasst jeden Ort zusammen: Tippe auf eine Nummer und sieh, wie lange du dort insgesamt geparkt und wie viel Energie das gekostet hat. Das beantwortet Fragen wie: „Wie viel braucht der Wächter-Modus an einem Tag im Büro?“
 
+Parken und Laden sind gleich aufgebaut: Wähle einen Eintrag in der Liste, und die Karte geht zu seinem Ort und zeigt die Details. Wählst du ihn noch einmal oder tippst auf **Alle Orte** oder eine leere Stelle der Karte, sind wieder alle Orte zu sehen. Auf dem Handy haben die Details eine eigene Seite.
+
 **So geht's**
 
 1. Wähle **Parken** im Menü und den Zeitraum.
@@ -110,6 +112,8 @@ Die Karte fasst jeden Ort zusammen: Tippe auf eine Nummer und sieh, wie lange du
 ![Die Seite Laden: Kosten, Preis und Leistungskurve](images/de/charging.jpg)
 
 Geladene Energie, Kosten, Preis, Ladestand, Dauer, maximale Leistung, **die Ladekurve** und die Kurven von Ladestand und Temperatur, mit Kennzeichnung von AC und DC. Die Karten oben zeigen Gesamtkosten, Durchschnittspreis, DC-Anteil und Ladeeffizienz.
+
+Eine Karte zeigt alle Orte, an denen geladen wurde: Tippe auf eine Nummer für die Summe dieses Ortes. Die Details eines Ladevorgangs zeigen, wie die eines Parkvorgangs, die genaue Position auf einer eigenen Karte.
 
 Trage den Preis zu Hause einmal ein, und die Kosten jedes Ladevorgangs werden von da an berechnet. Frühere Ladevorgänge dort ohne Kosten werden ergänzt. Für das Laden an allen anderen Stellen kannst du einen Standardpreis festlegen; 0 bedeutet kostenlos.
 
@@ -164,7 +168,7 @@ Aus „Unbekannter Ort“ werden „Zuhause“ und „Büro“. Ein Ort hat Name
 1. Öffne **Einstellungen → Orte und Preise** und tippe auf **Ort hinzufügen**.
 2. Wähle die Stelle auf der Karte, trage Name, Umkreis und Preis ein und speichere. Auch frühere Fahrten und Parkvorgänge zeigen sofort den neuen Namen.
 3. Der **Standardpreis** gilt für Ladevorgänge außerhalb aller deiner Orte. 0 bedeutet kostenlos, leer bedeutet, dass keine Kosten berechnet werden. Änderst du ihn später, bleiben schon berechnete Kosten unverändert.
-4. Willst du nicht jeden Ort benennen, schalte **Adressen nachschlagen** ein. Es ist zunächst aus, weil dabei die Koordinaten von Fahrten und Parkvorgängen an den Adressdienst von OpenStreetMap gesendet werden.
+4. Willst du nicht jeden Ort benennen, schalte **Adressen nachschlagen** ein, hier oder bei der Ersteinrichtung; auch *Einstellungen → Karten* führt dorthin. Es ist zunächst aus, weil dabei die Koordinaten von Fahrten und Parkvorgängen an den Adressdienst von OpenStreetMap gesendet werden.
 
 ## So, wie du es magst
 
@@ -172,7 +176,7 @@ Aus „Unbekannter Ort“ werden „Zuhause“ und „Büro“. Ein Ort hat Name
 
 - **Fahrzeugbild:** Model 3, Y, S, X und Cybertruck in ihren verschiedenen Baujahren, in den Farben von Tesla oder deiner eigenen. Das Auto von oben im Cockpit ändert sich mit.
 - **Sprache:** Deutsch, Englisch, Chinesisch.
-- **Darstellung:** hell, dunkel oder wie dein System.
+- **Darstellung:** hell, dunkel oder wie dein System. Sprache und Darstellung lassen sich auch auf der Anmeldeseite wählen; beide stehen anfangs auf *Auto* und werden in diesem Browser gespeichert.
 - **Zeitzone:** die deines Browsers oder eine, die du wählst. Alle Daten und Uhrzeiten richten sich danach, auch der Beginn eines Tages; die Sommerzeit wird berücksichtigt. Sie wird in deinem Konto gespeichert und gilt auf allen deinen Geräten.
 - **Einheiten:** metrisch oder imperial, bar oder psi, °C oder °F.
 - **Einträge pro Seite:** 5 bis 50 für alle Listen, anfangs 20. Jeder Benutzer hat seinen eigenen Wert, auf allen seinen Geräten.
@@ -219,7 +223,7 @@ Sieh in die eigene Datenbank der App und sichere sie. Die Seite **Datenbank** se
 
 ![Aufzeichnungsintervall: wie oft Fahrten und Laden geschrieben werden](images/de/pace.jpg)
 
-Anfangs zeichnet Nikolane beim Fahren und Laden jede Änderung auf, etwa einen Datensatz pro Sekunde. Das ergibt die feinsten Routen und Kurven und braucht bei einer Stunde Fahrt am Tag ungefähr 75 bis 140 MB im Jahr. Soll die Datei kleiner bleiben, wähle unter **Datenbank → Aufzeichnung** ein längeres Intervall: bis zu 60 Sekunden für Fahrten und für das Laden. Die Seite zeigt, was jede Wahl an Datensätzen und Platz bedeutet.
+Anfangs schreibt Nikolane beim Fahren alle 10 Sekunden und beim Laden alle 30 Sekunden einen Datensatz. Das braucht bei einer Stunde Fahrt am Tag ungefähr 8 bis 14 MB im Jahr. Für feinere Routen und Kurven oder eine kleinere Datei wähle unter **Datenbank → Aufzeichnung** ein anderes Intervall: 1 bis 60 Sekunden für Fahrten und für das Laden. Bei 1 Sekunde wird jede Änderung aufgezeichnet, und die Fahrten brauchen ungefähr 75 bis 140 MB im Jahr. Die Seite zeigt, was jede Wahl an Datensätzen und Platz bedeutet.
 
 - Die Änderung gilt sofort und nur für neue Daten. Vorhandene Datensätze werden nie ausgedünnt.
 - Strecke, Höchsttempo, geladene Energie und Spitzenleistung bleiben exakt. Die Energie einer Fahrt wird aus der mittleren Leistung je Intervall berechnet.

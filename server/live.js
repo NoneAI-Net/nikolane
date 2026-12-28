@@ -9,7 +9,13 @@ export default function live({ linked = false, onState, onValue } = {}) {
   const tellAll = () => { for (const id of cars.keys()) tell(id); };
   const car = id => { if (!cars.has(id)) cars.set(id, { values: {}, changed: {}, own: new Set(), at: null, timer: null }); return cars.get(id); };
   const packet = (c, values) => `data: ${JSON.stringify({ link: linked, age: c.at === null ? null : Date.now() - c.at, v: values })}\n\n`;
-  const flush = id => { const c = car(id), s = packet(c, c.changed); c.timer = null; c.changed = {}; for (const x of clients) if (x.id === id) x.write(s); tell(id); };
+  // What attach() has added goes only to pages that asked for it.
+  const plain = (c, values) => c.own.size ? Object.fromEntries(Object.entries(values).filter(([name]) => !c.own.has(name))) : values;
+  const flush = id => {
+    const c = car(id), all = c.changed, own = plain(c, all), s = packet(c, all), less = own === all ? s : Object.keys(own).length ? packet(c, own) : null; c.timer = null; c.changed = {};
+    for (const x of clients) if (x.id === id) { if (x.more) x.write(s); else if (less) x.write(less); }
+    tell(id);
+  };
   const link = v => { if (v === linked) return; linked = v; tellAll(); for (const x of clients) x.write(packet(car(x.id), {})); };
 
   function take(id, name, v, old = false) {
@@ -25,15 +31,15 @@ export default function live({ linked = false, onState, onValue } = {}) {
 
   const minute = setInterval(tellAll, 60e3); minute.unref();
 
-  // One open page. `valid` is asked again regularly, so signing out also ends the stream.
-  function stream(res, id, user, valid, headers) {
+  // One open page. `more`: also with what attach() adds. `valid` is asked again regularly, so signing out also ends the stream.
+  function stream(res, id, user, valid, headers, more = false) {
     // Connections that broke without a word stay here for a while, so the oldest one of the same user makes room.
     const own = [...clients].filter(x => x.user === user); if (own.length >= 20) own[0].end();
     if (clients.size >= 100) return false;
     res.writeHead(200, { ...headers, 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store, no-transform', 'X-Accel-Buffering': 'no' });
-    const x = { id, user, write: s => { if (res.writableLength > 262144) res.destroy(); else res.write(s); }, end: () => { clients.delete(x); res.end(); } };
+    const x = { id, user, more, write: s => { if (res.writableLength > 262144) res.destroy(); else res.write(s); }, end: () => { clients.delete(x); res.end(); } };
     clients.add(x);
-    x.write('retry: 4000\n' + packet(car(id), car(id).values));
+    x.write('retry: 4000\n' + packet(car(id), more ? car(id).values : plain(car(id), car(id).values)));
     const beat = setInterval(() => { let ok = false; try { ok = !!valid(); } catch {} if (ok) x.write(packet(car(id), {})); else res.end(); }, 15000);
     res.on('close', () => { clearInterval(beat); clients.delete(x); });
     return true;
@@ -41,5 +47,5 @@ export default function live({ linked = false, onState, onValue } = {}) {
   // Says every known value again, for a record that starts afresh. Without a connection they may be out of date, and
   // the source sends them again once it is back.
   const replay = () => { if (linked) for (const [id, c] of cars) for (const [name, v] of Object.entries(c.values)) if (!c.own.has(name)) onValue?.(id, name, v); };
-  return { stream, replay, take, attach, link, open: () => clients.size, close: () => { clearInterval(minute); for (const c of cars.values()) clearTimeout(c.timer); for (const x of clients) x.end(); } };
+  return { stream, replay, take, attach, link, open: () => clients.size, wanted: () => [...clients].some(x => x.more), close: () => { clearInterval(minute); for (const c of cars.values()) clearTimeout(c.timer); for (const x of clients) x.end(); } };
 }

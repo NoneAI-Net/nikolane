@@ -35,7 +35,7 @@ async function verify(password, stored) {
 }
 
 // A longer step for drives also needs a longer gap in measured() in recorder.js.
-export const PACES = { drive: [1, 2, 5, 10, 30, 60], charge: [1, 5, 10, 30, 60] };
+export const PACES = { drive: [1, 2, 5, 10, 30, 60], charge: [1, 5, 10, 30, 60] }, USUAL_PACE = { drive: 10, charge: 30 };
 // Failures within a time window, kept in memory and bounded in size.
 class Failures {
   constructor(window) { this.window = window; this.map = new Map(); }
@@ -310,7 +310,7 @@ export default async function auth(file, { fixed = [], shown = null } = {}) {
   // Short notes about the whole installation, such as the last synchronisation.
   const memo = k => { try { return JSON.parse(setting('memo_' + k)); } catch { return null; } }, setMemo = (k, v) => put('memo_' + k, v === null ? null : JSON.stringify(v));
   // How many seconds lie between two recorded lines of a drive or a charge.
-  const pace = () => { const m = memo('pace'); return Object.fromEntries(Object.entries(PACES).map(([k, l]) => [k, l.includes(m?.[k]) ? m[k] : 1])); };
+  const pace = () => { const m = memo('pace'); return Object.fromEntries(Object.entries(PACES).map(([k, l]) => [k, l.includes(m?.[k]) ? m[k] : USUAL_PACE[k]])); };
   function setPace(b) {
     const next = { ...pace() };
     for (const [k, l] of Object.entries(PACES)) if (b[k] !== undefined) { if (!l.includes(b[k])) throw new AuthError('bad_request'); next[k] = b[k]; }

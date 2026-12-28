@@ -15,7 +15,7 @@ export const closeDates = () => open?.();
 
 /* anchor: finds the button (the page may be redrawn meanwhile); range: two days or one; from, to: shown at first;
    max: the last day allowed; T: texts; spanText: writes a range; done(from, to): called with the choice */
-export function pickDates({ anchor, range, from, to, max, T, spanText, done }) {
+export function pickDates({ anchor, range, from, to, max, T, spanText, done, preset }) {
   closeDates();
   const box = document.createElement('dialog'), text = (d, o) => utc(d).toLocaleDateString(T.locale, { timeZone: 'UTC', ...o });
   const last = monthOf(max), first = monthOf(MIN), count = () => range && twoMonths.matches ? 2 : 1;
@@ -39,6 +39,8 @@ export function pickDates({ anchor, range, from, to, max, T, spanText, done }) {
       box.innerHTML = `<div class="cal-body">${arrow(-1, T.prevYear, y * 12 <= first)}${arrow(1, T.nextYear, (y + 1) * 12 > last)}<section><button class="cal-title" data-title="back">${y}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 14l5-5 5 5"/></svg></button><div class="cal-months">${Array.from({ length: 12 }, (_, i) => { const m = y * 12 + i; return `<button data-month="${m}" ${m > last ? 'disabled' : ''} aria-pressed="${m === view - n + 1 + months.pane}">${text(dayOf(m, 1), { month: 'short' })}</button>`; }).join('')}</div></section></div>`;
     } else {
       box.innerHTML = `<div class="cal-body">${arrow(-1, T.prevMonth, view - n + 1 <= first)}${arrow(1, T.nextMonth, view >= last)}${Array.from({ length: n }, (_, i) => month(view - n + 1 + i, i)).join('')}</div><footer><span aria-live="polite"></span>${range ? `<button class="btn cal-apply" data-apply>${T.apply}</button>` : `<button class="btn" data-now>${T.today}</button>`}</footer>`;
+      if (preset) box.querySelector('footer').insertAdjacentHTML('beforebegin',
+        `<div class="cal-presets">${['day', 'year', 'all'].map(k => `<button data-preset="${k}">${T[k]}</button>`).join('')}</div>`);
       paint();
     }
     box.classList.toggle('two', n === 2);
@@ -81,7 +83,8 @@ export function pickDates({ anchor, range, from, to, max, T, spanText, done }) {
     e.stopPropagation();
     if (e.target === box) { const r = box.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) { shut(); anchor()?.focus({ preventScroll: true }); } return; }
     const t = e.target.closest('button'); if (!t) return; const d = t.dataset;
-    if (d.day) pick(d.day);
+    if (d.preset) { shut(); preset(d.preset, b); anchor()?.focus({ preventScroll: true }); }
+    else if (d.day) pick(d.day);
     else if (d.move) move(+d.move);
     else if (d.title === 'back') { const { pane } = months; months = null; render(`[data-title="${pane}"]`); }
     else if (d.title) { months = { year: Math.floor((view - count() + 1 + +d.title) / 12), pane: +d.title }; render('.cal-title'); }

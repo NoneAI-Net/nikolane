@@ -27,7 +27,7 @@ const chosen = () => source?.carId() ?? null, q = queries(record, sentry, places
 // Lists and statistics over a period are worked out in a thread of their own, so that recording and live values go on.
 const reports = createReports({ history: HISTORY, options: accounts.options, chosen, seek: places.seek });
 // ROUTER_URL: an OSRM service of one's own instead of the public one.
-const road = createRoad({ url: (/^https?:\/\/[^\s"'<>?#]+$/.test(env.ROUTER_URL ?? '') ? env.ROUTER_URL : 'https://router.project-osrm.org').replace(/\/+$/, ''), version, allowed: () => accounts.options().roads, watched: () => live.open() > 0, say: (car, line) => live.attach(car, 'road', line) });
+const road = createRoad({ url: (/^https?:\/\/[^\s"'<>?#]+$/.test(env.ROUTER_URL ?? '') ? env.ROUTER_URL : 'https://router.project-osrm.org').replace(/\/+$/, ''), version, allowed: () => accounts.options().roads, watched: () => live.wanted(), say: (car, line) => live.attach(car, 'road', line) });
 let source = null; // it needs the parts below
 const live = createLive({
   onState: (car, values, reliable) => { sentry.note(car, watching(values, reliable)); road.update(car, values).catch(e => console.error('road:', e.message)); }, onValue: (car, name, v) => record.feed(car, name, v),
