@@ -8,7 +8,7 @@
 
 “Tesla”及相关标识是 Tesla, Inc. 的商标。
 
-**状态：2.0，开发中，尚未发布。**
+**当前版本：2.0.0** · [更新记录](CHANGELOG.md)（英文）
 
 ![Cockpit：车速、功率、地图和能耗](docs/images/zh/cockpit.jpg)
 
@@ -36,6 +36,8 @@
 **[查看全部功能、截图和使用说明 →](docs/features.zh.md)**
 
 ## 安装
+
+没用过 Docker，或者想在手机上、外网打开？**[架设自己的 Nikolane 服务器](docs/server.zh.md)**会一步一步说明。简单来说：
 
 需要 Docker 和 Compose，可用于 macOS、Linux 或 Windows（WSL），并留出约 1 GB 可用内存。在本文件夹里运行：
 
@@ -125,7 +127,8 @@
 
 ## 更多
 
-- [功能介绍](docs/features.zh.md)：每个页面的截图和使用说明
+- [功能介绍](docs/features.zh.md)：每个页面的截图和使用说明（应用里的网址是 `/help`）
+- [架设自己的服务器](docs/server.zh.md)：从安装 Docker 到备份和排错（应用里的网址是 `/help?guide=server`）
 - [工作原理](docs/how-it-works.md)（英文）
 - 面向开发者：应用在 `/docs` 提供 API 文档和可以试用的沙盒，OpenAPI 文件在 `/api/openapi.json`。两者无需登录即可查看，不包含你的任何数据
 - [安全](SECURITY.md) · [参与开发](CONTRIBUTING.md) · [名称与 logo](TRADEMARKS.md) · [更新记录](CHANGELOG.md)（英文）
@@ -142,4 +145,4 @@ Copyright (C) 2026 Nikolane。采用 [GNU Affero 通用公共许可证第 3 版�
 
 名称和 logo 不在许可范围内，见[名称与 logo](TRADEMARKS.md)（英文）。手机 App 是独立的项目，有各自的条款，不属于本仓库。
 
-页面包含 [Leaflet](https://leafletjs.com)（BSD-2-Clause，见 `web/public/licenses.txt`）。
+页面包含 [Leaflet](https://leafletjs.com)（BSD-2-Clause）和部分 Material 图标（Apache-2.0），见 `web/public/licenses.txt`。

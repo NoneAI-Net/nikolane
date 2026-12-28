@@ -9,6 +9,8 @@ WORKDIR /web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci --ignore-scripts --no-audit --no-fund
 COPY web ./
+# The guides become the page /help
+COPY docs /docs
 RUN npm run build
 
 # 2. An empty folder for the data. The server itself needs no packages.

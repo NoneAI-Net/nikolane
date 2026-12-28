@@ -38,7 +38,7 @@ export default function parkingMap({ box, card, all, places, controls, info, pic
   function show(no) { const p = places.find(x => x.no === no); open = p ? no : null; card.hidden = !p; if (p) card.innerHTML = info(p); draw(); }
   function move() { map.invalidateSize({ pan: false }); const at = spot(lit), animate = !calm.matches; if (at) map.setView(at, Math.max(15, map.getZoom()), { animate }); else whole(animate); }
   // First the card is closed, then the record.
-  function clear() { if (open) { show(null); move(); } else if (lit) left(); }
+  function clear() { if (open) { show(null); move(); picked(null); } else if (lit) left(); }
   // The record that is open now, or null.
   function choose(r) {
     if (r?.id === lit?.id && String(spot(r)) === String(spot(lit))) { lit = r; return; }
@@ -50,5 +50,10 @@ export default function parkingMap({ box, card, all, places, controls, info, pic
   // New figures for the same places: the part of the map in view stays.
   function update(l) { places = l; const p = l.find(x => x.no === open); if (p) card.innerHTML = info(p); draw(); }
   const view = () => ({ centre: map.getCenter(), zoom: map.getZoom(), open, lit });
-  return { box, update, choose, view, resize() { map.invalidateSize({ pan: false }); }, close() { map.remove(); } };
+  return { box, update, choose, view, select(no) {
+    if (no === open) return;
+    show(no);
+    if (open) map.setView(spot({ no }), Math.max(15, map.getZoom()), { animate: false });
+    else whole(false);
+  }, resize() { map.invalidateSize({ pan: false }); }, close() { map.remove(); } };
 }

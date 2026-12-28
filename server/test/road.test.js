@@ -1,3 +1,4 @@
+// The road ahead: choosing the route that fits the car's navigation, and when it is asked for (road.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import createRoad, { choose } from '../road.js';

@@ -4,7 +4,10 @@
 import fs from 'node:fs';
 import { drive, rng } from './drive.mjs';
 import { cabin, outside } from './warmth.mjs';
+// P: positions of the places, R: the routes between them, named 'home>office'.
 const { P, R } = JSON.parse(fs.readFileSync(new URL('routes.json', import.meta.url)));
+// CAP: the battery's capacity in kWh. The past (past.mjs) has left the rest in car.json: at: where the car is, odo: odometer,
+// E: energy in the battery in kWh, FULL: range of the full battery in km, sent: the values told last.
 const CAP = 75, rand = rng(Date.now()), was = {}, wait = ms => new Promise(r => setTimeout(r, ms));
 let say = () => {};
 const NAMES = { home: 'Home', office: 'Office', market: 'Marktstraße', climb: 'Kletterhalle', lake: 'Seepromenade', super: 'Supercharger Irschenberg', salzburg: 'Salzburg', friends: 'Augsburg', innsbruck: 'Innsbruck', bolzano: 'Bolzano', garda: 'Riva del Garda', memmingen: 'Memmingen', zurich: 'Zürich', regensburg: 'Regensburg', plzen: 'Plzeň', prague: 'Praha', linz: 'Linz', vienna: 'Wien', villach: 'Villach', ljubljana: 'Ljubljana' };
@@ -17,8 +20,6 @@ const energy = () => { const r = E / CAP * FULL, l = Math.round(E / CAP * 100); 
 const inside = cabin(sent.inside_temp, Date.now()); let high = sent.elevation, ahead = 0;
 const warmth = heated => { const o = outside(Date.now(), Date.now(), high); return { outside_temp: o, inside_temp: inside(Date.now() + ahead, o, heated) }; };
 const all = v => Object.fromEntries(['driver_front', 'driver_rear', 'passenger_front', 'passenger_rear'].flatMap(k => [[k + '_door_open', v], [k + '_window_open', v]]));
-
-
 
 async function go(to) {
   const pts = drive(R[`${at}>${to}`], 1, rand, warmth(false).outside_temp), end = pts.at(-1), e0 = E, o0 = odo;

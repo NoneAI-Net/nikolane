@@ -1,8 +1,11 @@
-# Only what the image needs; secrets, backups and pictures never get near it.
+# Only what the image needs; secrets and backups never get near it.
 *
 !server
 !web
 !contract
+!docs/features*.md
+!docs/server*.md
+!docs/images
 **/node_modules
 **/dist
 **/test

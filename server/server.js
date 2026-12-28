@@ -1,3 +1,5 @@
+// The server: reads the settings (environment), puts the parts together and answers over HTTP. Recording runs in here too.
+// The questions of the pages are answered by api.js; this file has what surrounds them: cookies, headers, files and the sandbox.
 import http from 'node:http';
 import { isIP } from 'node:net';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
@@ -50,14 +52,14 @@ const HOSTS = new Set([...PLAIN, ...names(env.PUBLIC_HOST)]);
 // Which header names the visitor behind the public address. Believed only because the owner said what stands in front.
 const PROXY = { cloudflare: 'cf-connecting-ip', proxy: 'x-forwarded-for' }[env.PROXY || 'cloudflare'];
 
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.txt': 'text/plain; charset=utf-8', '.webmanifest': 'application/manifest+json' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.txt': 'text/plain; charset=utf-8', '.webmanifest': 'application/manifest+json' };
 // The built pages. Where they are not there, this server answers only the API, and another one gives out the pages (docs/how-it-works.md).
 const PAGES = join(import.meta.dirname, '../web/dist'), files = new Map(), pages = existsSync(PAGES);
 // Files in assets/ have a fingerprint of their content in the name, so browsers may keep them for good.
 if (pages) for (const n of readdirSync(PAGES, { recursive: true })) {
   if (TYPES[extname(n)]) files.set('/' + n, { body: readFileSync(join(PAGES, n)), type: TYPES[extname(n)], cache: n.startsWith('assets/') ? 'public, max-age=31536000, immutable' : 'no-cache' });
 }
-if (pages) { files.set('/', files.get('/index.html')); files.set('/docs', files.get('/docs/index.html')); files.set('/docs/', files.get('/docs/index.html')); }
+if (pages) { files.set('/', files.get('/index.html')); for (const p of ['/docs', '/help']) for (const end of ['', '/']) files.set(p + end, files.get(p + '/index.html')); }
 
 const HEADERS = {
   'Content-Security-Policy': "default-src 'self'; img-src 'self' data: https://tile.openstreetmap.org https://server.arcgisonline.com https://tile.opentopomap.org https://tile.googleapis.com; connect-src 'self' https://tile.googleapis.com; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",

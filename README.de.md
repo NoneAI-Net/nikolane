@@ -8,7 +8,7 @@
 
 „Tesla“ und verwandte Zeichen sind Marken von Tesla, Inc.
 
-**Stand: 2.0, in Entwicklung, noch nicht veröffentlicht.**
+**Aktuelle Version: 2.0.0** · [Änderungen](CHANGELOG.md) (englisch)
 
 ![Cockpit mit Geschwindigkeit, Leistung, Karte und Verbrauch](docs/images/de/cockpit.jpg)
 
@@ -36,6 +36,8 @@ Version 2.0 holt ihre Daten über eine Schnittstelle zu Tesla, die von Grund auf
 **[Alle Funktionen mit Bildern und Anleitung →](docs/features.de.md)**
 
 ## Installation
+
+Neu bei Docker, oder du möchtest die App auf dem Handy oder von unterwegs öffnen? **[Deinen eigenen Nikolane-Server einrichten](docs/server.de.md)** erklärt alles Schritt für Schritt. Kurz gefasst:
 
 Du brauchst Docker mit Compose auf macOS, Linux oder Windows (WSL) und etwa 1 GB freien Arbeitsspeicher. In diesem Ordner:
 
@@ -125,7 +127,8 @@ Um ganz neu anzufangen, lösche `.env` und alle Daten: `docker compose down -v &
 
 ## Mehr
 
-- [Funktionen](docs/features.de.md): jede Seite mit Bildern und Anleitung
+- [Funktionen](docs/features.de.md): jede Seite mit Bildern und Anleitung (in der App unter `/help`)
+- [Eigenen Server einrichten](docs/server.de.md): von der Installation von Docker bis zu Sicherungen und Hilfe bei Problemen (in der App unter `/help?guide=server`)
 - [Wie es funktioniert](docs/how-it-works.md) (englisch)
 - Für Entwickler: Unter `/docs` beschreibt die App ihre Schnittstelle, mit einem Sandkasten zum Ausprobieren und einer OpenAPI-Datei unter `/api/openapi.json`. Beides ist ohne Anmeldung lesbar und enthält keine deiner Daten
 - [Sicherheit](SECURITY.md) · [Mitmachen](CONTRIBUTING.md) · [Name und Logo](TRADEMARKS.md) · [Änderungen](CHANGELOG.md) (englisch)
@@ -142,4 +145,4 @@ Copyright (C) 2026 Nikolane. Lizenziert unter der [GNU Affero General Public Lic
 
 Name und Logo sind davon nicht erfasst: siehe [Name und Logo](TRADEMARKS.md) (englisch). Apps für Handys sind eigene Projekte mit eigenen Bedingungen und nicht Teil dieses Repositorys.
 
-Die Seiten enthalten [Leaflet](https://leafletjs.com) (BSD-2-Clause, siehe `web/public/licenses.txt`).
+Die Seiten enthalten [Leaflet](https://leafletjs.com) (BSD-2-Clause) und einige Material-Icons (Apache-2.0), siehe `web/public/licenses.txt`.

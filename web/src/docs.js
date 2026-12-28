@@ -3,13 +3,14 @@
 import './docs.css';
 import L10N from './i18n.js';
 import { SITE } from './site.js';
+import { folds, inside, pathOf, tree } from './json.js';
 import LOCKUP from './brand/lockup-light.svg?raw';
 
 const $ = (s, at = document) => at.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const kept = k => { try { return localStorage.getItem(k); } catch { return null; } }, keep = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } };
 const wide = matchMedia('(min-width:900px)'); wide.addEventListener('change', () => { const i = $('.index'); if (i) i.open = wide.matches; });
 const known = k => Object.hasOwn(L10N, k ?? ''), wish = [kept('docsLang'), kept('lang'), ...navigator.languages.map(l => l.slice(0, 2).toLowerCase()), 'en'];
-const lang = wish.find(known), L = L10N[lang], T = L.api, MOST = 30000;
+const lang = wish.find(known), L = L10N[lang], T = L.api, MOST = 30000, ROOM = 2000; // characters of a text, lines of a tree made at once
 document.documentElement.lang = L.locale; document.title = `Nikolane · ${T.title}`;
 
 let spec, shown = null, ops = [], target = 'sandbox', who = { sandbox: undefined, server: undefined }, stream = null; // who: undefined = not asked yet, null = signed out; shown: the login a demo shows to everyone
@@ -44,6 +45,13 @@ function within(names) { const all = new Set(names); for (const n of all) for (c
 
 /* one address */
 const codeBox = (text, cls = '') => `<div class="code ${cls}"><button class="copy" data-copy>${T.copy}</button><pre tabindex="0">${text}</pre></div>`;
+// JSON to look at: trees that fold, with buttons for all their levels. `text`: what is copied, if it is not the whole answer.
+const jsonBox = (trees, foldable, text) => `<div class="code result json" ${text === undefined ? '' : `data-text="${esc(text)}"`}><div class="tools">${foldable ? `<button data-fold="open">${T.unfold}</button><button data-fold="close">${T.fold}</button>` : ''}<button data-copy>${T.copy}</button></div><div class="trees" tabindex="0">${trees}</div></div>`;
+const example = v => jsonBox(`<div class="tree">${tree(v, T.entries)}</div>`, folds(v), JSON.stringify(v, null, 2));
+function grow(value) { const t = document.createElement('div'); t.className = 'tree'; t.value = value; t.innerHTML = tree(value, T.entries, ROOM); return t; }
+function fill(d) { if (!('later' in d.dataset)) return; delete d.dataset.later; $('.in', d).innerHTML = inside(pathOf(d).reduce((v, k) => v[k], d.closest('.tree').value), T.entries, ROOM); }
+function foldAll(box, open) { for (const t of box.querySelectorAll('.tree')) { if (open && $('[data-later]', t)) t.innerHTML = tree(t.value, T.entries); for (const d of t.querySelectorAll('details')) d.open = open; } }
+document.addEventListener('toggle', e => { if (e.target.open && e.target.closest('.tree')) fill(e.target); }, true);
 const field = (p, id) => {
   const list = p.in === 'path' ? `list="ids-${id}"` : '', v = p.example !== undefined && p.name !== 'tz' ? p.example : '', at = `name="${esc(p.name)}"`, hint = p.name === 'tz' ? p.example : p.schema.format === 'date' ? 'YYYY-MM-DD' : typeName(p.schema);
   return `<label class="param"><span><b>${esc(p.name)}</b>${p.required ? ` <i>${T.required}</i>` : ''}</span>${p.schema.enum ? `<select ${at}><option value=""></option>${p.schema.enum.map(x => `<option ${x === v ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>` : `<input ${at} value="${esc(v)}" placeholder="${esc(hint)}" ${list} ${p.schema.type === 'integer' ? 'inputmode="numeric"' : ''} autocomplete="off" autocapitalize="off" spellcheck="false">`}</label>`;
@@ -60,7 +68,7 @@ function reference({ o, id }) {
   const bad = Object.entries(o.responses).filter(([k]) => k !== '200').flatMap(([k, r]) => [...r.description.matchAll(/`([^`]+)`/g)].map(([, c]) => [`<b class="status bad">${k}</b>`, `<code>${esc(c)}</code>`, rich(spec['x-errors'].find(e => e.code === c)?.description ?? '')]));
   return (o.description ? `<p>${rich(o.description)}</p>` : '')
     + part(T.params, o.parameters ? table('given', [T.name, T.place, T.type, T.required, T.about], o.parameters.map(p => [`<code>${esc(p.name)}</code>`, p.in === 'path' ? T.inPath : T.inQuery, `<span class="type">${esc(typeName(p.schema))}</span>`, need(p.required), rich(p.description ?? '')])) : `<p class="none">${T.noParams}</p>`)
-    + (ask ? part(T.body, `${content(ask.schema, id, true)}${ask.example === undefined ? '' : `<h4>${T.example}</h4>${codeBox(paint(JSON.stringify(ask.example, null, 2)), 'result')}`}`, askKind) : '')
+    + (ask ? part(T.body, `${content(ask.schema, id, true)}${ask.example === undefined ? '' : `<h4>${T.example}</h4>${example(ask.example)}`}`, askKind) : '')
     + part(`${T.answer} <b class="status good">200</b>`, content(answer.schema, id), kind)
     + (bad.length ? part(T.errors, table('bads', [T.status, T.errorCode, T.about], bad)) : '')
     + (rest.length ? part(T.models, `<div class="models">${rest.map(n => `<details class="model" id="${id}-${n}" open><summary>${n}</summary>${fields(n, id)}</details>`).join('')}</div>`, String(rest.length)) : '');
@@ -157,10 +165,10 @@ function colour(name, text) {
 
 /* trying it out */
 const paint = s => esc(s).replace(/(&#34;(?:\\.|(?!&#34;).)*&#34;)(\s*:)?|\b(true|false|null)\b|(?<![\w#;&])-?\d+(?:\.\d+)?(?:e[+-]?\d+)?/gi, (m, str, colon, word) => str ? colon ? `<span class="n">${str}</span>${colon}` : `<span class="s">${str}</span>` : word ? `<span class="w">${m}</span>` : `<span class="d">${m}</span>`);
-function show(el, status, text, about = '') {
-  const long = text.length > MOST, out = $('.out', el), body = long ? text.slice(0, MOST) : text;
-  out.innerHTML = `<h4>${T.response} ${status ? `<b class="status ${status < 400 ? 'good' : 'bad'}">${status}</b>` : ''}<small>${esc(about)}</small></h4>${codeBox(paint(body) || T.empty, 'result')}${long ? `<p class="note">${T.cut(MOST.toLocaleString(L.locale))}</p>` : ''}`;
-  out.full = text;
+function show(el, status, text, about = '', value) { // value: the same as JSON, if it is
+  const json = value !== undefined, long = !json && text.length > MOST, out = $('.out', el);
+  out.innerHTML = `<h4>${T.response} ${status ? `<b class="status ${status < 400 ? 'good' : 'bad'}">${status}</b>` : ''}<small>${esc(about)}</small></h4>${json ? jsonBox('', folds(value)) : codeBox(paint(long ? text.slice(0, MOST) : text) || T.empty, 'result')}${long ? `<p class="note">${T.cut(MOST.toLocaleString(L.locale))}</p>` : ''}`;
+  if (json) $('.trees', out).append(grow(value)); out.full = text;
 }
 const say = (el, text) => { $('.out', el).innerHTML = `<p class="note bad">${esc(text)}</p>`; };
 const halt = () => { if (!stream) return; const { op, source } = stream; stream = null; source.close(); refresh(op); };
@@ -177,15 +185,20 @@ async function run(op) {
     const ask = () => fetch(prefix() + path, { method: op.method.toUpperCase(), headers: op.method === 'get' ? {} : { 'Content-Type': 'application/json' }, body: op.method === 'get' ? undefined : body ?? '{}', signal: AbortSignal.timeout(20000) });
     let began = performance.now(), r = await ask();
     if (r.status === 401 && canEnter() && who[target] && op.o['x-role'] !== 'all') { await enter(); began = performance.now(); r = await ask(); } // the sandbox has begun anew meanwhile
-    const text = await r.text(), ms = Math.round(performance.now() - began); let nice = text; if (/json/.test(r.headers.get('content-type'))) try { nice = JSON.stringify(JSON.parse(text), null, 2); } catch { /* as it came */ }
-    show(el, r.status, nice, `${ms} ms · ${(text.length / 1024).toLocaleString(L.locale, { maximumFractionDigits: 1 })} KB`);
+    const text = await r.text(), ms = Math.round(performance.now() - began); let nice = text, value; if (/json/.test(r.headers.get('content-type'))) try { value = JSON.parse(text); nice = JSON.stringify(value, null, 2); } catch { /* as it came */ }
+    show(el, r.status, nice, `${ms} ms · ${(text.length / 1024).toLocaleString(L.locale, { maximumFractionDigits: 1 })} KB`, value);
     if (r.status === 401 || op.path === '/api/v1/login' || op.path === '/api/v1/logout') { if (op.id === 'postLogin' && $('textarea', el)) $('textarea', el).value = JSON.stringify({ ...JSON.parse($('textarea', el).value), challenge: '', nonce: '' }, null, 2); await lookWho(); } // each puzzle works once
   } catch { say(el, T.failed); } finally { refresh(op); }
 }
 function listen(op) {
   const source = new EventSource(prefix() + op.path), lines = []; stream = { op, source };
   $('.go', op.el).innerHTML = `<button class="btn" data-stop>${T.stop}</button>`;
-  source.onmessage = e => { lines.unshift(`${new Date().toLocaleTimeString(L.locale)}\n${JSON.stringify(JSON.parse(e.data), null, 2)}`); lines.length = Math.min(lines.length, 20); show(op.el, 200, lines.join('\n\n')); };
+  source.onmessage = e => { // the newest on top, folded like the one before it
+    const value = JSON.parse(e.data), time = new Date().toLocaleTimeString(L.locale), old = lines.length && $('.trees', op.el); lines.unshift(`${time}\n${JSON.stringify(value, null, 2)}`); lines.length = Math.min(lines.length, 20);
+    if (!old) show(op.el, 200, lines[0], '', value);
+    else { const was = new Map([...$('.tree', old).querySelectorAll('details')].map(d => [pathOf(d).join('\n'), d.open])), t = grow(value); for (const d of t.querySelectorAll('details')) d.open = was.get(pathOf(d).join('\n')) ?? d.open; old.prepend(t); while (old.children.length > 20) old.lastChild.remove(); }
+    $('.out .tree', op.el).insertAdjacentHTML('afterbegin', `<div class="c">${time}</div>`); $('.out', op.el).full = lines.join('\n\n');
+  };
   source.onerror = () => { if (source.readyState === EventSource.CLOSED) { halt(); say(op.el, T.failed); lookWho().catch(() => {}); } };
 }
 
@@ -235,7 +248,8 @@ document.addEventListener('click', e => {
   else if (d.model) { const m = document.getElementById(d.model); if (m.matches('details')) m.open = true; m.scrollIntoView({ block: 'start' }); $('summary', m)?.focus({ preventScroll: true }); }
   else if (d.code) { press(b, 'code'); refresh(opOf(b)); }
   else if (d.login) { press(b, 'login'); $('.login pre').innerHTML = colour(d.login, LOGIN[d.login]()); }
-  else if ('copy' in d) { const text = b.closest('.out')?.full ?? $('pre', b.parentElement).textContent; navigator.clipboard?.writeText(text).then(() => { b.textContent = T.copied; setTimeout(() => { b.textContent = T.copy; }, 1500); }, () => {}); }
+  else if (d.fold) foldAll(b.closest('.code'), d.fold === 'open');
+  else if ('copy' in d) { const text = b.closest('.out')?.full ?? b.closest('.code').dataset.text ?? $('pre', b.parentElement).textContent; navigator.clipboard?.writeText(text).then(() => { b.textContent = T.copied; setTimeout(() => { b.textContent = T.copy; }, 1500); }, () => {}); }
 });
 document.addEventListener('submit', e => { e.preventDefault(); const op = opOf(e.target); if ($('[data-run]', op.el)) run(op); });
 document.addEventListener('input', e => {

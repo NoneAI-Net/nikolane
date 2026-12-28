@@ -1,6 +1,6 @@
 // Side views of the Tesla models, drawn for this app. The proportions follow the dimensions in the owner's manuals.
 // Points are "x,y"; "|" starts a new edge, points within an edge are joined by a smooth curve.
-// w: centres of the wheels, r: tyre, a: radius of the wheel arch, s: lower edge of the sill, g: ground, k: scale to the common size.
+// w: centres of the wheels, cy: their height, r: tyre, a: radius of the wheel arch, s: lower edge of the sill, g: ground, k: scale to the common size.
 const CARS = {
   y: { name: 'Model Y', years: '2025+', w: [82, 383], cy: 156, r: 34, a: 48, ring: 1, s: 175, k: .96, len: 478,
     base: '0,161|2,165 20,168 42,174|60,175|60,150|400,150|400,170|428,169 450,166 471,161|473,150|477,131|440,122|400,150|128,160|40,163|0,161',
@@ -75,6 +75,7 @@ export const carLabel = m => [CARS[m].name, CARS[m].years];
 export const PAINTS = { pearl: '#f1f2f3', silver: '#c3c7ca', quick: '#9b9fa3', stealth: '#55595d', midnight: '#3b4046', black: '#17191c', blue: '#1d4487', glacier: '#8fa9bd', red: '#a81f2a', ultra: '#8e0f1c', cherry: '#4d0d16', steel: '#b3b6b8' };
 
 const n = v => +v.toFixed(1);
+// One edge as [its first point, SVG path data]: a Catmull-Rom curve through all points, written as Bézier curves.
 function edge(text) {
   const p = text.trim().split(' ').map(q => q.split(',').map(Number));
   let d = '';
@@ -84,10 +85,12 @@ function edge(text) {
   }
   return [p[0], d];
 }
+// A whole outline: "M" separates lines, "|" edges that meet in a corner.
 const path = text => text.split('M').map(s => s.split('|').map((e, i) => { const [[x, y], d] = edge(e); return `${i ? 'L' : 'M'}${x} ${y}${d}`; }).join('')).join('');
 const drawn = new Map();
 let count = 0;
 
+// A wheel with its spokes: ten, or seven for the Cybertruck. `at` is the point at an angle and a distance from the centre.
 function wheel(cx, cy, r, c) {
   let s = '';
   const at = (a, q) => `${n(cx + Math.cos(a) * q)} ${n(cy + Math.sin(a) * q)}`, turn = Math.PI * 2;
@@ -106,6 +109,7 @@ function roof(c) {
   const [a, b] = [top[0][0], top.at(-1)[0]], low = top.map(([x, y]) => [x, n(y + 5.500 * Math.sin(Math.PI * Math.min(1, Math.max(0, (x - a) / (b - a)))) ** .6)]).reverse();
   return path([top, low].map(l => l.map(q => q.join(',')).join(' ')).join('|') + '|' + top[0].join(','));
 }
+// The whole side view, from the shadow on the ground up to the windows. `id` keeps the colour gradients of several pictures apart.
 function shape(m) {
   const c = CARS[m], g = c.g ?? c.cy + c.r, body = path(c.body);
   const arch = (cx, r) => `M${cx - r} ${c.s}V${c.cy}A${r} ${r} 0 0 1 ${cx + r} ${c.cy}V${c.s}Z`;

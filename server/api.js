@@ -135,7 +135,15 @@ export default function createApi({ name: sid, accounts, places, q, live, source
     if (!['drives', 'charges', 'parking', 'stats', 'routes'].includes(name) || id) return null;
     const choice = days(u);
     if (!choice || !['drives', 'charges', 'parking'].includes(name)) return choice && q[name]({ ...choice, tz });
-    const part = partOf(u); return part && q[name]({ ...choice, ...part, tz });
+    const part = partOf(u);
+    if (!part) return null;
+    if (name !== 'drives' && u.searchParams.has('place')) {
+      const no = u.searchParams.get('place');
+      if (!/^[1-9]\d{0,8}$/.test(no)) return null;
+      part.place = Number(no);
+    }
+    if (name === 'charges') part.missing = u.searchParams.get('missing') === '1';
+    return q[name]({ ...choice, ...part, tz });
   }
 
   // u: the address, its path as plain() gives it. send(status, body, type, cache, headers) writes an answer.

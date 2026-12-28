@@ -31,7 +31,6 @@ The interface to Tesla is Nikolane's own code, written from scratch.
 - To try the sign-in without Tesla: `test/tesla.mjs` is an invented one.
 - **Fleet API** (`fleet.js`): only its place is prepared. It is shown as not available and cannot be chosen.
 - A new source: a file in `source/`, an entry in `KINDS` and its texts under `src.kinds` in `i18n.js`. For tests and the demo, `SOURCE_MODULE` names a file outside of the app to use instead.
-
 - Name, logo and icons follow the [brand guidelines](brand/nikolane/README.md). The app has copies of the files it needs in `web/public` and `web/src/brand`; a test compares them.
 - The app's own database is SQLite, built into Node. `server/recorder.js` writes drives, charges, states and readings from the values, `server/queries.js` reads them for the pages, and `server/places.js` looks after names and prices. With a longer recording interval, the recorder still follows every value: it writes the average power since the line before (marked with `mean` in `points`), so the energy of a drive stays right.
 - The database page is `server/database.js`. Slow work (queries, exports, backups, checking uploads) runs in `server/dbtool.js`, a process of its own, so that recording goes on. Restoring and importing copy lines into the live files (`server/copy.js`); a restore pauses the app for a few seconds when there is a lot of data. When importing, entries at the same time as recorded ones are skipped, and an incomplete entry (`partial`) gives way to a complete one.
@@ -71,6 +70,7 @@ The interface to Tesla is Nikolane's own code, written from scratch.
 - `server/api.js` answers everything under `/api/v1`. `contract/openapi.js` describes it in three languages; the server gives it out as `/api/v1/openapi.json?lang=en`, and the page `/docs` (`web/src/docs.js`) shows it. Both can be read without a login and contain nothing about the car.
 - The sandbox under `/sandbox/api/v1` is the same `api.js` with other data (`server/sandbox.js`): three weeks of an invented car that goes on driving, in memory only, with its own accounts and its own cookie (login `sandbox`, password `sandbox`). It is made at the first question, forgotten after half an hour without one, and begins anew after six hours at the latest. Everyone shares it. Passwords, accounts and the database page cannot be used there.
 - `API_SANDBOX` in `.env`: `on` opens it in the home network and, under the public name, to everyone signed in; `public` opens it to all; `off` closes it. A change needs `docker compose up -d webapp`.
+- `/help` is the feature guide and `/help?guide=server` the guide to setting up a server. `web/markdown.js` turns `docs/features*.md`, `docs/server*.md` and their pictures into them while the pages are built, so the text is changed in one place only. `lang=de` in the address opens them in a certain language.
 - `/docs` is a page of our own, not Swagger UI; the OpenAPI file is standard 3.1 and can be loaded into Swagger UI, Postman and the like. Each address has three tabs: reference, "Try it" and example code (curl, JavaScript, Python). With the sandbox chosen, "Try it" on a reading address shows its answer at once, and an `{id}` is filled with the newest entry. The live stream and all changes wait for the button. The choice of light or dark is the same as in the app.
 - On `/docs`, "This server" uses the login of the browser and runs only reading requests. Where the sign-in page shows a login to everyone (`SHOWN_LOGIN`, the demo), `/docs` signs in with it by itself, and the sign-in and main pages show a link to `/docs`.
 - `server/test/openapi.test.js` compares every answer of the sandbox with its description and fails when an address or an error code is not described.
@@ -83,6 +83,29 @@ The interface to Tesla is Nikolane's own code, written from scratch.
 - To change only the pages: `docker compose -f docker-compose.yml -f docker-compose.split.yml up -d --build --no-deps web`. Recording goes on.
 - Any other web server can give out `web/dist` as well. Pages and API must have the same address, because the login cookie is only for one site (`SameSite=Strict`); the server allows no requests from pages elsewhere.
 - Without `web/dist` next to it, the server answers only the API.
+
+## Reading the code
+
+The code is compact: lines are long, and names that are used all the time are short. Every file begins with what it is for, and comments say why something is done. The same short names mean the same nearly everywhere:
+
+| Name | Meaning |
+|---|---|
+| `a`, `b` | beginning and end of a time, in ms (UTC); in database columns also `level_a`, `level_b`: the value at the beginning and at the end |
+| `at` | one moment, or a position `[latitude, longitude]` |
+| `c`, `d`, `h`, `p` | on the server: car, drive, charge, recorded lines |
+| `r` | the car's rate: kWh per km of range |
+| `v`, `t` | values of the car; a time |
+| `l`, `k`, `n` | a list, a key, a number |
+| `T`, `U`, `f` | in the pages: texts of the language in use, units, formatted number |
+| `has(v)` | is there a value; a missing one is `null` and is shown as a dash, never guessed |
+
+Inside the app, everything is in km, km/h, kW, kWh, °C and bar; the pages change units only when they show a value. Good places to begin:
+
+1. `contract/openapi.js`, or the page `/docs`: what the server can be asked.
+2. The tables at the top of `server/recorder.js`: what is stored, with every column explained.
+3. `server/server.js`: how the parts are put together. Then `recorder.js` for writing and `queries.js` for reading.
+4. The top of `web/src/main.js`: how a page is loaded and drawn. `read()` in `web/src/cockpit.js` does the same for the Cockpit.
+5. The tests in `server/test/`: their names say in one sentence each what is expected.
 
 ## Changing things
 

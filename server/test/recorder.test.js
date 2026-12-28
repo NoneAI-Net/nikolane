@@ -1,3 +1,4 @@
+// Recording: what drives, charges and gaps become when an invented car sends its values (recorder.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import createRecorder, { energyAdded, energyUsed } from '../recorder.js';
@@ -10,7 +11,7 @@ function setUp(pace) {
   w.send = o => { for (const [k, x] of Object.entries(o)) if (JSON.stringify(v[k]) !== JSON.stringify(x)) { v[k] = x; r.feed(1, k, x, w.t); } };
   w.wait = (ms, listening = true) => { for (const end = w.t + ms; w.t < end;) { w.t += 500; if (listening) r.tick(w.t); } };
   w.battery = () => ({ rated_battery_range_km: w.range, ideal_battery_range_km: w.range, battery_level: Math.round(w.range / 5) });
-  w.again = () => { r.restart(); for (const [k, x] of Object.entries(v)) r.feed(1, k, x, w.t); }; // the broker sends everything it has kept
+  w.again = () => { r.restart(); for (const [k, x] of Object.entries(v)) r.feed(1, k, x, w.t); }; // all values are sent again
   w.drive = (min, send = true) => { for (let i = 0; i < min * 60; i++) { w.km += 1 / 60; w.range -= 1.1 / 60; if (send) w.send({ odometer: w.km, speed: 60, power: 9, location: { lat: 48 + w.km / 1000, lon: 2 }, ...(i % 15 === 0 && w.battery()) }); w.wait(SEC, send); } };
   w.stop = (state = 'online') => { w.send({ state, speed: null, power: 0, odometer: w.km, ...w.battery() }); w.wait(3 * SEC); };
   w.send({ state: 'online', odometer: w.km, location: { lat: 49, lon: 2 }, ...w.battery() }); w.wait(5 * SEC);
