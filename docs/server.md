@@ -14,7 +14,7 @@
 | Docker with Compose version 2 | Free to install, see [step 1](#step-1-install-docker) |
 | A network that reaches Tesla | An internet connection is enough. Unless you open the app from outside, nothing changes on your router |
 | Your Tesla account | You sign in once when connecting |
-| The files of Nikolane | Download the ZIP from the project page and unpack it, or get them with git |
+| The files of Nikolane | From the [latest release on GitHub](https://github.com/NoneAI-Net/nikolane/releases/latest), see [step 2](#step-2-install-nikolane) |
 
 > Of drives made while Nikolane is stopped, only the distance and the change of the battery are known afterwards. So choose a computer that is rarely switched off; a laptop is not a good choice.
 
@@ -59,6 +59,10 @@ If neither of these commands shows an error, go on:
     docker compose version
 
 ## Step 2: install Nikolane
+
+Open the [latest release on GitHub](https://github.com/NoneAI-Net/nikolane/releases/latest), download **Source code (zip)** under *Assets* and unpack it. Or get the files with git, which makes later updates easier:
+
+    git clone https://github.com/NoneAI-Net/nikolane.git
 
 In the terminal, go to the folder of Nikolane, the one with `install.sh`, and run:
 
@@ -223,7 +227,7 @@ First make a backup and keep the version that is running:
     scripts/backup.sh
     docker tag "$(docker compose images -q webapp)" nikolane:previous
 
-Then get the new files: with git, run `git pull`; with a ZIP, unpack it into the same folder and keep `.env` and `backups/`. Finally start the new version, which interrupts the app for about 10 seconds:
+Then get the new files: with git, run `git pull`; with a ZIP, download the [latest release](https://github.com/NoneAI-Net/nikolane/releases/latest), unpack it into the same folder and keep `.env` and `backups/`. Finally start the new version, which interrupts the app for about 10 seconds:
 
     docker compose up -d --build --wait webapp
 

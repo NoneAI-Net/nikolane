@@ -42,5 +42,5 @@
 - Feature guide with pictures and instructions in three languages: `docs/features.md`
 - The same guide as a page of the app at `/help`, in the language of the app and readable without signing in; the sign-in page, the menu and the car page on a phone link to it
 - Guide to setting up a server of one's own in three languages, from installing Docker to access from outside, backups and solving problems: `docs/server.md`, in the app at `/help?guide=server`
-- Demo with an invented car, three months of data and live driving: `demo/`
+- Demo with an invented car, three months of data and live driving, with a link to the source code on GitHub: `demo/`
 - API documentation for developers at `/docs`, with an OpenAPI file and a sandbox in which an invented car drives; each address has a reference, a "Try it" tab and example code; JSON is coloured, and its levels fold one by one or all at once

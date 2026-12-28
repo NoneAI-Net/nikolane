@@ -14,7 +14,7 @@
 | Docker 和 Compose 第 2 版 | 免费安装，见[第一步](#第一步安装-docker) |
 | 能访问特斯拉的网络 | 只需要能上网。不从外网打开时，路由器上什么都不用改 |
 | 特斯拉账号 | 连接时登录一次 |
-| Nikolane 的文件 | 从项目页面下载 ZIP 并解压，或者用 git 获取 |
+| Nikolane 的文件 | 从 [GitHub 上的最新版本](https://github.com/NoneAI-Net/nikolane/releases/latest)获取，见[第二步](#第二步安装-nikolane) |
 
 > Nikolane 停止期间的行程，事后只能知道里程和电量变化。所以请选一台不会经常关机的电脑，笔记本电脑不太合适。
 
@@ -59,6 +59,10 @@
     docker compose version
 
 ## 第二步：安装 Nikolane
+
+打开 [GitHub 上的最新版本](https://github.com/NoneAI-Net/nikolane/releases/latest)，在 *Assets* 下面下载 **Source code (zip)** 并解压。也可以用 git 获取，以后更新更方便：
+
+    git clone https://github.com/NoneAI-Net/nikolane.git
 
 在终端里进入 Nikolane 的文件夹，也就是有 `install.sh` 的那个，然后运行：
 
@@ -223,7 +227,7 @@ Nikolane 会随 Docker 自动启动，你只要保证电脑和 Docker 都开着�
     scripts/backup.sh
     docker tag "$(docker compose images -q webapp)" nikolane:previous
 
-然后获取新文件：用 git 的话运行 `git pull`；用 ZIP 的话，把新文件解压到同一个文件夹，保留 `.env` 和 `backups/`。最后启动新版本，中断约 10 秒：
+然后获取新文件：用 git 的话运行 `git pull`；用 ZIP 的话，下载[最新版本](https://github.com/NoneAI-Net/nikolane/releases/latest)，把新文件解压到同一个文件夹，保留 `.env` 和 `backups/`。最后启动新版本，中断约 10 秒：
 
     docker compose up -d --build --wait webapp
 

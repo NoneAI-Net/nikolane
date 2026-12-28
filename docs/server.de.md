@@ -14,7 +14,7 @@
 | Docker mit Compose Version 2 | Kostenlos zu installieren, siehe [Schritt 1](#schritt-1-docker-installieren) |
 | Ein Netzwerk, das Tesla erreicht | Ein Internetanschluss genügt. Solange du die App nicht von unterwegs öffnest, änderst du am Router nichts |
 | Dein Tesla-Konto | Beim Verbinden meldest du dich einmal an |
-| Die Dateien von Nikolane | Lade die ZIP-Datei von der Projektseite und entpacke sie, oder hole sie mit git |
+| Die Dateien von Nikolane | Aus der [neuesten Version auf GitHub](https://github.com/NoneAI-Net/nikolane/releases/latest), siehe [Schritt 2](#schritt-2-nikolane-installieren) |
 
 > Von Fahrten, während Nikolane angehalten ist, sind später nur die Strecke und die Änderung des Ladestands bekannt. Nimm also einen Computer, der selten ausgeschaltet wird; ein Laptop ist keine gute Wahl.
 
@@ -59,6 +59,10 @@ Wenn keiner dieser Befehle einen Fehler zeigt, geht es weiter:
     docker compose version
 
 ## Schritt 2: Nikolane installieren
+
+Öffne die [neueste Version auf GitHub](https://github.com/NoneAI-Net/nikolane/releases/latest), lade unter *Assets* die Datei **Source code (zip)** herunter und entpacke sie. Oder hole die Dateien mit git, das macht spätere Aktualisierungen einfacher:
+
+    git clone https://github.com/NoneAI-Net/nikolane.git
 
 Gehe im Terminal in den Ordner von Nikolane, in dem `install.sh` liegt, und führe aus:
 
@@ -223,7 +227,7 @@ Lege zuerst eine Sicherung an und behalte die laufende Version:
     scripts/backup.sh
     docker tag "$(docker compose images -q webapp)" nikolane:previous
 
-Hole dann die neuen Dateien: mit git durch `git pull`; mit einer ZIP-Datei, indem du sie in denselben Ordner entpackst und `.env` und `backups/` behältst. Starte zuletzt die neue Version, die App ist dabei etwa 10 Sekunden nicht erreichbar:
+Hole dann die neuen Dateien: mit git durch `git pull`; mit einer ZIP-Datei, indem du die [neueste Version](https://github.com/NoneAI-Net/nikolane/releases/latest) herunterlädst, sie in denselben Ordner entpackst und `.env` und `backups/` behältst. Starte zuletzt die neue Version, die App ist dabei etwa 10 Sekunden nicht erreichbar:
 
     docker compose up -d --build --wait webapp
 

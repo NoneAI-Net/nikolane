@@ -32,7 +32,7 @@ import xlsx from './xlsx.js';
 import { fileName, listBook, statBook, whole } from './export.js';
 import timeChart, { holes } from './chart.js';
 import { zone, savedZone, browserZone, setZone, moved, dayKey, offsetText, summer, zones } from './zone.js';
-import { SITE } from './site.js';
+import { REPO, SITE } from './site.js';
 // The logo of the brand guide, docs/brand/nikolane; style.css gives it the colours for light and dark.
 import LOCKUP from './brand/lockup-light.svg?raw';
 import MARK from './brand/mark-light.svg?raw';
@@ -129,6 +129,8 @@ const sign = k => icon(SIGN[k]);
 const helpLink = (cls = '') => `<a class="docslink ${cls}" href="/help" target="_blank" rel="noopener" title="${T.help.title}"><span class="pill">${icon('<circle cx="12" cy="12" r="8.500"/><path d="M9.500 9.600a2.600 2.600 0 1 1 3.700 2.300c-.8.400-1.200.9-1.200 1.800M12 16.700v.1"/>')}</span><span class="name">${T.help.title}</span></a>`;
 // Only the demo has a login for everyone; there the documentation for developers is shown everywhere.
 const docsLink = (cls = '') => setup.login ? `<a class="docslink ${cls}" href="/docs" title="${T.api.tab}"><span class="pill">${icon('<path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.500 5l-3 14"/>')}</span><span class="name">${T.api.tab}</span></a>` : '';
+// Also only in the demo: the source code.
+const repoLink = (cls = '') => setup.login ? `<a class="docslink ${cls}" href="${REPO}" target="_blank" rel="noopener noreferrer" title="GitHub"><span class="pill">${icon('<circle cx="7" cy="5.500" r="2"/><circle cx="7" cy="18.500" r="2"/><circle cx="17" cy="8" r="2"/><path d="M7 7.500v9M17 10c0 3.500-3 4-6 4.300-2.500.200-4 .900-4 2.200"/>')}</span><span class="name">GitHub</span></a>` : '';
 // Visitors of the demo have no server yet: the way to one of their own.
 const serverLink = () => setup.login ? `<a class="docslink btn ownserver" href="/help?guide=server" target="_blank" rel="noopener"><span class="pill">${icon('<rect x="4" y="4" width="16" height="7" rx="2"/><rect x="4" y="13" width="16" height="7" rx="2"/><path d="M8 7.500v.1M8 16.500v.1"/>')}</span><span class="name">${T.help.own}</span></a>` : '';
 
@@ -181,7 +183,7 @@ function home() {
   else if (s.drive) live = `<div class="now"><h2>${T.thisDrive}${elapsed}</h2><div class="grid road-values">${kv(T.cw.type.speed, f(U.speed(s.drive.speed)), U.speedU)}${kv(T.power, f(s.drive.kw), 'kW')}${kv(T.distance, f(U.dist(s.drive.km), 1), U.distU)}</div></div>`;
   else if (s.lastDrive) { const d = s.lastDrive; live = `<div class="last"><h2>${T.lastDrive}</h2><button data-go="drives/${d.id}">${route(d)}<span class="r"><span class="t">${f(U.dist(d.distance), 1)} ${U.distU}</span><span class="sub">${day(d.start_date)} ${time(d.start_date)}</span><span class="sub">${dur(mins(d))}</span></span></button></div>`; }
   const [fl, fr, rl, rr] = s.tyres ?? [], tile = (...x) => `<div class="tile">${kv(...x)}</div>`, low = s.level <= 10 ? 'flat' : s.level <= 20 ? 'low' : '';
-  return `<div class="home"><div class="pane" data-scroll="home">${sourceNote()}<section class="hero ${has(s.level) ? low : ''} ${s.state}"><header><div><h1>${esc(s.car.name || 'Model ' + (s.car.model ?? ''))}</h1><div class="state"><i></i><b>${line}</b>${s.updated ? `<span>${T.updated} ${when(s.updated)}</span>` : ''}</div></div><span class="links">${helpLink('btn')}${docsLink('btn')}</span><button class="gear" data-go="settings" aria-label="${T.settings}">${icon(ICON.settings)}</button></header>
+  return `<div class="home"><div class="pane" data-scroll="home">${sourceNote()}<section class="hero ${has(s.level) ? low : ''} ${s.state}"><header><div><h1>${esc(s.car.name || 'Model ' + (s.car.model ?? ''))}</h1><div class="state"><i></i><b>${line}</b>${s.updated ? `<span>${T.updated} ${when(s.updated)}</span>` : ''}</div></div><span class="links">${helpLink('btn')}${docsLink('btn')}${repoLink('btn')}</span><button class="gear" data-go="settings" aria-label="${T.settings}">${icon(ICON.settings)}</button></header>
   ${carPicture(look().model, look().colour)}
   <div class="level"><div class="soc">${f(s.level)}<small>%</small></div><div class="range"><span class="k">${T.range}</span><b>${f(U.dist(s.rangeKm))}<small>${U.distU}</small></b></div></div>
   <div class="batt" role="img" aria-label="${T.battery} ${pct(s.level)}"><i style="width:${has(s.level) ? Math.min(100, Math.max(0, s.level)) : 0}%"></i></div>
@@ -706,7 +708,7 @@ const login = () => `<div class="login-road" aria-hidden="true"></div><header cl
     <button type="button" data-reveal aria-label="${T.showPassword}" aria-pressed="false" aria-controls="password">${icon('<path d="M2 12c5-9 15-9 20 0-5 9-15 9-20 0Z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M3 3l18 18"/>')}</button>
   </div></div>
   <div class="trap" aria-hidden="true"><input name="hp_extra" tabindex="-1" autocomplete="off"></div>${message}
-  <button class="btn main">${T.signIn}</button><div class="login-links">${serverLink()}${helpLink('btn')}${docsLink('btn')}</div></form>${legal()}`;
+  <button class="btn main">${T.signIn}</button><div class="login-links">${serverLink()}${helpLink('btn')}${docsLink('btn')}${repoLink('btn')}</div></form>${legal()}`;
 // Language and appearance can be chosen before signing in. They are the same settings as later, kept in this browser.
 const LOOK_ICON = { auto: '<circle cx="12" cy="12" r="8"/><path fill="currentColor" d="M12 4a8 8 0 0 1 0 16z"/>', light: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600 7 7M17 17l1.400 1.400M5.600 18.400 7 17M17 7l1.400-1.400"/>', dark: '<path d="M20 14.500A8 8 0 0 1 9.500 4a8 8 0 1 0 10.500 10.500z"/>' };
 const TRANSLATE = '<path d="M3.500 6h10M8.500 4v2M11.500 6c-.8 3.600-3.700 6.500-7 8M5.800 9c1 2.200 3 4 5.200 5M12 20l4.200-10 4.300 10M13.500 17h5.500"/>';
@@ -1129,7 +1131,7 @@ function draw() {
   const onCost = !!document.activeElement?.matches?.('[data-cost]');
   nav.setAttribute('aria-label', T.mainNav);
   view.dataset.tab = tab;
-  nav.innerHTML = `<a class="brand" href="${SITE}" target="_blank" rel="noopener noreferrer" aria-label="Nikolane">${LOCKUP}${MARK}</a>` + tabs().map(k => `<button data-go="${k}" ${k === (!rail.matches && (tab === 'settings' || ADMIN_TABS.includes(tab)) ? 'home' : tab) ? 'aria-current="page"' : ''}><span class="pill">${icon(ICON[k])}</span><span class="name">${T[k]}</span></button>`).join('') + helpLink() + docsLink();
+  nav.innerHTML = `<a class="brand" href="${SITE}" target="_blank" rel="noopener noreferrer" aria-label="Nikolane">${LOCKUP}${MARK}</a>` + tabs().map(k => `<button data-go="${k}" ${k === (!rail.matches && (tab === 'settings' || ADMIN_TABS.includes(tab)) ? 'home' : tab) ? 'aria-current="page"' : ''}><span class="pill">${icon(ICON[k])}</span><span class="name">${T[k]}</span></button>`).join('') + helpLink() + docsLink() + repoLink();
   if (routeMap) { routeMap.remove(); routeMap = null; } closeTrips(); closeSpots(); closeStays(); closeBig(); closePlace(); if (!isMap(tab)) closePoint();
   if (tab === 'cockpit') {
     view.innerHTML = '<div class="pane ck-pane" data-scroll="cockpit"></div>';
