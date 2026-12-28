@@ -13,13 +13,18 @@
 - How often Tesla is asked can be chosen: *Saving*, which is the usual one, or *Standard*
 - Fleet API: shown, not available yet
 - License: AGPL-3.0-or-later for the code; name and logo are reserved (`TRADEMARKS.md`)
-- Setup page: first account, preferences, connection to Tesla, battery and price
+- Setup page: first account, preferences, address lookup (off at first), connection to Tesla, battery and price
+- The list of drives tells administrators why places are unknown while the address lookup is off
 - Database page for administrators: tables and sizes, read-only SQL, integrity check, backup and restore, import and export
 - A drive can be opened in Google Maps as a route, and its recorded track saved as KML or GPX
-- Recording interval for drives and charging, 1 to 60 seconds, chosen on the database page
+- Recording interval for drives and charging, 1 to 60 seconds (at first 10 for drives and 30 for charging), chosen on the database page
 - Places with names and electricity prices, a default price for charging elsewhere (0 = free), costs by hand, optional address lookup
 - Car status, drives, parking with losses and Sentry Mode, charging, statistics with all routes
+- All curves have a tinted area below the line
+- Drives, parking, charging and statistics choose their period in the same way: 7 days, week, month or own dates; day, year and everything stand beside them on a wide screen and in the calendar on a narrow one
 - **All charging places of a period on one map** in the statistics, with energy, cost and details of each place
+- The charging page has a map of all charging places, like the parking page; every charge and every stay shows its position on a map of its own
+- Parking and charging have the same pages: the map with all places beside the list, the same rows and the same details. Choosing an entry again, *All places* or an empty spot on the map takes the choice back, and the map shows all places again
 - Curves of consumption (with the line of 100 % efficiency), elevation and temperature for drives, of battery level and temperature for charges, and of temperature for stays; the axis shows minutes and time of day
 - Statistics with time parked, energy used while parked and a map of all parking places
 - Statistics of many years stay fast: the figures count everything, the maps and lists show at most the newest 1000 routes and the 500 largest places, with a note
@@ -27,7 +32,7 @@
 - Live Cockpit with widgets that every user can arrange; the layout in use is the same on all devices of the user
 - The consumption widget also shows the energy used on the trip
 - The logo leads to the project's website, https://nikolane.noneai.net/
-- The road to the destination on the Cockpit's map while the car is navigating, from OSRM or a routing server of one's own; off until an administrator allows it
+- The road to the destination on the Cockpit's map while the car is navigating, from OSRM or a routing server of one's own; off until an administrator allows it. The switch is for the web app only; the apps have their own and find the road themselves (`GET /api/v1/live?road=1`)
 - Long lists (drives, parking, charging) in pages on computers, loading by themselves on touch screens; every user chooses 5 to 50 entries per page
 - Settings in short pages, and user management as a page of its own for administrators
 - Several users, English, German and Chinese, metric and imperial units, choice of currency and maps

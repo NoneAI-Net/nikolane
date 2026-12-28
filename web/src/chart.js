@@ -24,17 +24,18 @@ export default function timeChart(el, { from, to, series, unit, digits = 0, zero
   const lines = series.map(s => ({ ...s, points: s.points.filter(p => has(p[1])) })), all = lines.flatMap(s => s.points.map(p => p[1])); if (ref) all.push(ref.value); if (zero) all.push(0);
   const { step, marks } = range ? { step: 25, marks: scale(...range).marks } : scale(Math.min(...all), Math.max(...all), least), lo = marks[0], hi = marks.at(-1);
   const X = t => L + (W - L - R) * clamp((t - from) / MIN / end, 0, 1), Y = v => 14 + (H - 14) * (hi - v) / (hi - lo), at = p => `${X(p[0]).toFixed(1)} ${Y(p[1]).toFixed(1)}`, show = (v, d = digits) => f(v, d).replace('-', '−');
-  const drawn = lines.map(({ points: p, colour }) => {
+  let areas = ''; const drawn = lines.map(({ points: p, colour }) => {
     let solid = '', dotted = '', alone = ''; const near = i => i > 0 && i < p.length && p[i][0] - p[i - 1][0] <= gap;
     p.forEach((q, i) => { solid += (near(i) ? 'L' : 'M') + at(q); if (i && !near(i)) dotted += `M${at(p[i - 1])}L${at(q)}`; if (!near(i) && !near(i + 1)) alone += `<circle cx="${X(q[0]).toFixed(1)}" cy="${Y(q[1]).toFixed(1)}" r="2.500" fill="${colour}"/>`; });
-    const area = lines.length === 1 && zero ? `<path d="M${X(p[0][0]).toFixed(1)} ${Y(0).toFixed(1)}L${p.map(at).join('L')}L${X(p.at(-1)[0]).toFixed(1)} ${Y(0).toFixed(1)}Z" fill="${colour}" opacity=".12"/>` : '';
-    return `${area}<path d="${dotted}" fill="none" stroke="${colour}" stroke-width="1.500" stroke-dasharray="1 5" stroke-linecap="round"/><path d="${solid}" fill="none" stroke="${colour}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>${alone}`;
+    const floor = Y(zero ? 0 : lo).toFixed(1); // the room below a line is tinted: down to zero where that counts, otherwise to the bottom
+    if (p.length > 1) areas += `<path d="M${X(p[0][0]).toFixed(1)} ${floor}L${p.map(at).join('L')}L${X(p.at(-1)[0]).toFixed(1)} ${floor}Z" fill="${colour}" opacity=".14"/>`;
+    return `<path d="${dotted}" fill="none" stroke="${colour}" stroke-width="1.500" stroke-dasharray="1 5" stroke-linecap="round"/><path d="${solid}" fill="none" stroke="${colour}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>${alone}`;
   });
   const time = timeMarks(end, (W - L - R) / (long ? 82 : 58)), since = m => m === 0 ? '0' : time.step >= 1440 ? `${m / 1440} ${T.d}` : time.step >= 60 ? `${m / 60} ${T.h}` : `${m} ${T.min}`, wall = long ? dayClock : clock;
   const below = time.marks.map(m => { const t = from + m * MIN, x = X(t), side = x > W - (long ? 40 : 26) ? 'end' : 'middle', px = side === 'end' ? W : x; return `<line x1="${x}" x2="${x}" y1="${H}" y2="${H + 4}" stroke="var(--base)"/><text x="${px}" y="${H + 17}" text-anchor="${side}">${since(m)}</text><text class="oclock" x="${px}" y="${H + 32}" text-anchor="${side}">${wall(t)}</text>`; }).join('');
   el.innerHTML = `<svg width="${W}" height="${H + 36}" viewBox="0 0 ${W} ${H + 36}" tabindex="0" role="img" aria-label="${T.curve}">
     ${marks.map(v => `<line x1="${L}" x2="${W}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(${v === lo || v === 0 ? '--base' : '--line'})"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end">${show(v, step % 1 ? 1 : 0)}</text>`).join('')}
-    ${below}${ref ? `<line class="refline" x1="${L}" x2="${W}" y1="${Y(ref.value)}" y2="${Y(ref.value)}"/>` : ''}${drawn.join('')}
+    ${below}${areas}${ref ? `<line class="refline" x1="${L}" x2="${W}" y1="${Y(ref.value)}" y2="${Y(ref.value)}"/>` : ''}${drawn.join('')}
     <g visibility="hidden"><line y1="14" y2="${H}" stroke="var(--ink2)"/>${lines.map(s => `<circle r="5" fill="${s.colour}" stroke="var(--card)" stroke-width="2"/>`).join('')}</g></svg><div class="tip read"></div>`;
   const svg = el.firstElementChild, g = svg.querySelector('g'), [cross, ...dots] = g.children, tip = el.lastElementChild, times = [...new Set(lines.flatMap(s => s.points.map(p => p[0])))].sort((a, b) => a - b);
   let k = 0;

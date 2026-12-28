@@ -357,3 +357,50 @@ export function mount(host, w, env) {
     close() { sized.disconnect(); more.close?.(); },
   };
 }
+
+// The fixed driving view shares the same bindings, motion, map and trip widgets as the editor.
+export function simpleBoard(ck, env) {
+  const { T } = env, el = document.createElement('section');
+  el.className = 'simple-board';
+  const ticks = times(23, i => line(240, 176, 131, 123, i * 10 - 110));
+  const speed = svg('86 20 308 216', gauge(240, 176, 146, -110, 110, 'spd') + ticks +
+    tx(240, 191, '<tspan data-r="spd">–</tspan>', 'big') + tx(240, 218, U.speedU, 'cap'));
+  el.innerHTML = `<div class="simple-instruments wb">
+    <div class="simple-speed">${speed}<span class="simple-spoken">${T.speed} <span data-r="spd">–</span> ${U.speedU}</span></div>
+    <div class="simple-power"><div><span>${T.regen}</span><strong><span data-r="pwr">–</span> <small>kW</small></strong><span>${T.drivePower}</span></div>${split(false)}</div>
+    <div class="simple-battery">
+      <div>${T.currentBattery}<b data-r="socP" data-tone-of="soc">–</b></div>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17M13 5l7 7-7 7"/></svg>
+      <div hidden data-if="route">${T.arrivalBattery}<b data-r="atArrival">–</b></div>
+      <div data-if="!route">${T.range}<b data-r="rangeU">–</b></div>
+    </div>
+  </div>
+  <div class="simple-journey">
+    <div class="simple-destination"><div>${dest}<strong hidden data-if="route"><span data-r="eta">–</span> <small>${T.arrival}</small></strong></div>
+      <div hidden data-if="route">${T.toGo} <span data-r="toGo">–</span> ${U.distU} · <span data-r="timeLeft">–</span></div>
+    </div>
+    <div data-host="map"></div>
+    <div class="simple-details" hidden>${T.elevation} <span data-r="ele">–</span> ${U.heightU}
+      <section data-host="figures"></section><section data-host="use"></section>
+    </div>
+    <button class="simple-toggle" aria-expanded="false">${T.tripDetails} <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg></button>
+  </div>`;
+  ck.append(el);
+  const b = bind(el), map = el.querySelector('[data-host=map]'), details = el.querySelector('.simple-details'), toggle = el.querySelector('.simple-toggle');
+  const digits = el.querySelector('.simple-speed .big');
+  const views = [mount(map, { t: 'map', s: 'clean' }, env)];
+  let last;
+  toggle.onclick = () => {
+    map.hidden = !map.hidden; details.hidden = !map.hidden;
+    toggle.setAttribute('aria-expanded', String(map.hidden));
+    if (map.hidden && views.length === 1) for (const t of ['figures', 'use']) {
+      const w = mount(details.querySelector(`[data-host="${t}"]`), { t, s: 'classic' }, env);
+      views.push(w); if (last) w.update(last);
+    }
+  };
+  return {
+    update(m) { last = m; digits.classList.toggle('three', m.t.spd.length >= 3); b.update(m); for (const view of views) view.update(m); },
+    frame(F) { b.values(F); for (const view of views) view.frame(F); },
+    close() { for (const view of views) view.close(); el.remove(); },
+  };
+}

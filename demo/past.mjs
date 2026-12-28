@@ -54,7 +54,7 @@ for(let n=DAYS-1;n>=0;n--){const w=new Date(day(n,12)).getDay(),k=Math.floor(n/7
 if(now-last>4*MIN)park(last+1000,now-MIN);tell(now-30*SEC,{state:'online',...warmth(now-30*SEC),...en()});
 const accounts=await createAuth('/data/auth.db'),night=JSON.parse(fs.readFileSync(new URL('cockpit.json',import.meta.url)));
 await accounts.addUser({name:'demo',password:process.env.DEMO_PASS,role:'user'});await accounts.addUser({name:'admin',password:process.env.ADMIN_PASS,role:'admin'});
-accounts.setOptions({price:.45,capacity:CAP});for(const u of accounts.users()){accounts.saveCockpit(u,null,night);accounts.chooseCockpit(u,0)}
+accounts.setOptions({price:.45,capacity:CAP});accounts.setPace({drive:1,charge:1});for(const u of accounts.users()){accounts.saveCockpit(u,null,night);accounts.chooseCockpit(u,0)}
 const sum=k=>rec.all(`select count(*) n,round(sum(${k})) s from ${k==='km'?'drives':'charges'}`)[0];
 console.log('past:',JSON.stringify({drives:sum('km').n,km:sum('km').s,charges:sum('kwh').n,kwh:sum('kwh').s,points:rec.all('select count(*) n from points')[0].n,at,level:Math.round(E/CAP*100)}));
 fs.writeFileSync('/data/car.json',JSON.stringify({at,odo,E,FULL,sent}));process.exit(0);

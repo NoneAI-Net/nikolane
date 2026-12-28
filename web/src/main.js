@@ -1,6 +1,7 @@
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import './style.css';
+import reportIcons from './report-icons.js';
 import L10N from './i18n.js';
 import U, { unitKeys, getUnit, setUnit } from './units.js';
 import cockpit from './cockpit.js';
@@ -33,6 +34,7 @@ const store = { get() { try { return localStorage.getItem('lang'); } catch { ret
 const detect = () => { for (const l of navigator.languages ?? [navigator.language]) { const k = l.slice(0, 2).toLowerCase(); if (Object.hasOwn(L10N, k)) return k; } return 'en'; };
 let pref = store.get() ?? 'auto', T;
 const setLang = () => { if (!Object.hasOwn(L10N, pref)) pref = 'auto'; T = L10N[pref === 'auto' ? detect() : pref]; document.documentElement.lang = T.locale; };
+const chooseLang = k => { pref = k; store.set(pref); setLang(); };
 
 /* formatting: missing values are shown as a dash, never guessed */
 const wide = matchMedia('(min-width: 1000px) and (min-height: 500px)');
@@ -85,7 +87,7 @@ async function copyText(b) {
   if (ok) { b.textContent = T.src.si.copied; setTimeout(() => { b.textContent = T.src.si.copy; }, 1500); }
 }
 function signedOut() {
-  epoch++; me = null; forgetDatabase(); setup.open = false; setupStep = 1; checks = source = null; resetSource(); setGoogleKey(null); setLook(null, null); setZone(null); users = null; places = null; query = ''; status = null; lists = {}; routes = {}; details = new Map(); stat = {}; choice = null; openPark = null; seekPark = null; pageNo = {}; forgetPages(); setPageSize(null); Object.assign(chosen, { day: null, from: null, to: null, today: null }); offline = false; noCar = false; scroll.clear();
+  epoch++; me = null; forgetDatabase(); setup.open = false; setupStep = 1; checks = source = null; resetSource(); setGoogleKey(null); setLook(null, null); setZone(null); users = null; places = null; query = ''; status = null; lists = {}; routes = {}; details = new Map(); stat = {}; choice = null; kept = null; seekItem = null; bigView = null; pageNo = {}; forgetPages(); setPageSize(null); Object.assign(chosen, { day: null, from: null, to: null, today: null }); offline = false; noCar = false; scroll.clear();
   if (homeMap) { homeMap.map.remove(); homeMap = null; }
   draw();
 }
@@ -107,9 +109,10 @@ const icon = (d, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-h
 const SIGN = { bolt: ICON.charges, pin: '<path d="M12 21s7-6.200 7-11.500a7 7 0 0 0-14 0C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/>', open: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>' };
 const sign = k => icon(SIGN[k]);
 // Only the demo has a login for everyone; there the documentation for developers is shown everywhere.
-const docsLink = (cls = '') => setup.login ? `<a class="docslink ${cls}" href="/docs"><span class="pill">${icon('<path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.500 5l-3 14"/>')}</span><span class="name">${T.api.tab}</span></a>` : '';
+const docsLink = (cls = '') => setup.login ? `<a class="docslink ${cls}" href="/docs" title="${T.api.tab}"><span class="pill">${icon('<path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.500 5l-3 14"/>')}</span><span class="name">${T.api.tab}</span></a>` : '';
 
 /* data */
+let homeSync = null; // Last successful status request, separate from the timestamp of the reading.
 let status = null, lists = {}, details = new Map(), stat = {}, routes = {}, offline = false, noCar = false; // noCar: no data about a car has arrived yet, as after a new installation
 class Missing extends Error {}
 async function get(path) {
@@ -125,7 +128,21 @@ async function get(path) {
 /* pages */
 // Start and end of a drive below each other.
 const route = d => `<span class="od"><span class="t">${placeName(d.from_place)}</span><span class="t">${placeName(d.to_place)}</span></span>`;
-const sinceText = s => ({ charging: T.chargingFor, parked: T.parkedFor, driving: T.drivingFor })[s.state](dur(sinceMin(s.since)));
+const sinceText = s => {
+  const minutes = sinceMin(s.since);
+  if (s.state === 'driving' && minutes < 1) return T.vh.justLeft;
+  return ({ charging: T.chargingFor, parked: T.parkedFor, driving: T.drivingFor })[s.state](dur(minutes));
+};
+const syncTime = () => homeSync ? when(homeSync) : DASH;
+function homeConnection(s) {
+  const server = icon('<rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.2M7 16.5h.2"/>');
+  // A refresh replaces the page, so carry the disclosure state into the new markup.
+  return `<details class="vehicle-source" ${$('.vehicle-source')?.open ? 'open' : ''}>
+    <summary>${server}${T.vh.server}<span>${T.vh.synced} <time id="homeSync">${syncTime()}</time></span>${icon('<path d="m9 6 6 6-6 6"/>')}</summary>
+    <div><span>${T.vh.last}</span><b>${s.updated ? when(s.updated) : DASH}</b></div>
+    ${me.role === 'admin' ? `<button data-go="settings/source">${T.src.open}</button>` : ''}
+  </details>`;
+}
 const noCarYet = () => empty(T.noCar + (setup.open ? `<br><button class="btn main" data-setup="resume">${T.su.resume}</button>` : me?.role === 'admin' ? `<br><button class="btn main" data-go="settings/source">${T.src.open}</button>` : ''));
 // When the connection to Tesla has a problem, everyone sees that the values are old; administrators can do something about it.
 const sourceNote = () => troubled(status?.source) ? `<div class="banner" role="status"><span><b>${T.src.state[status.source]}</b> ${T.src.hint[status.source]}</span>${me.role === 'admin' ? `<button class="btn" data-go="settings/source">${T.src.open}</button>` : ''}</div>` : '';
@@ -133,18 +150,24 @@ function home() {
   const s = status;
   if (!s.car) return noCarYet();
   const line = { charging: T.charging, parked: s.connection === 'asleep' ? `${T.parked} · ${T.asleep}` : s.connection === 'offline' ? `${T.parked} · ${T.offline}` : T.parked, driving: T.driving }[s.state];
-  const sub = s.since && sinceText(s);
+  const elapsed = s.since ? `<span class="sub" id="since">${sinceText(s)}</span>` : '';
+  const position = has(s.lat) && has(s.lon);
+  const place = s.place ? `<b>${esc(s.place)}</b>` : '';
   let live = '';
-  if (s.charge) live = `<div class="card now"><h2>${T.thisCharge}</h2><div class="grid">${kv(T.power, f(s.charge.kw), 'kW')}${kv(T.added, f(s.charge.kwh, 1), 'kWh')}${has(s.charge.cost) ? kv(T.estCost, costText(s.charge.cost)) : ''}</div></div>`;
-  else if (s.drive) live = `<div class="card now"><h2>${T.thisDrive}</h2><div class="grid">${kv(T.speed, f(U.speed(s.drive.speed)), U.speedU)}${kv(T.power, f(s.drive.kw), 'kW')}${kv(T.distance, f(U.dist(s.drive.km), 1), U.distU)}</div></div>`;
-  else if (s.lastDrive) { const d = s.lastDrive; live = `<div class="card last"><h2>${T.lastDrive}</h2><button data-go="drives/${d.id}">${route(d)}<span class="r"><span class="t">${f(U.dist(d.distance), 1)} ${U.distU}</span><span class="sub">${day(d.start_date)} ${time(d.start_date)}</span><span class="sub">${dur(mins(d))}</span></span></button></div>`; }
+  if (s.charge) live = `<div class="now"><h2>${T.thisCharge}${elapsed}</h2><div class="grid">${kv(T.power, f(s.charge.kw), 'kW')}${kv(T.added, f(s.charge.kwh, 1), 'kWh')}${has(s.charge.cost) ? kv(T.estCost, costText(s.charge.cost)) : ''}</div></div>`;
+  else if (s.drive) live = `<div class="now"><h2>${T.thisDrive}${elapsed}</h2><div class="grid road-values">${kv(T.cw.type.speed, f(U.speed(s.drive.speed)), U.speedU)}${kv(T.power, f(s.drive.kw), 'kW')}${kv(T.distance, f(U.dist(s.drive.km), 1), U.distU)}</div></div>`;
+  else if (s.lastDrive) { const d = s.lastDrive; live = `<div class="last"><h2>${T.lastDrive}</h2><button data-go="drives/${d.id}">${route(d)}<span class="r"><span class="t">${f(U.dist(d.distance), 1)} ${U.distU}</span><span class="sub">${day(d.start_date)} ${time(d.start_date)}</span><span class="sub">${dur(mins(d))}</span></span></button></div>`; }
   const [fl, fr, rl, rr] = s.tyres ?? [], tile = (...x) => `<div class="tile">${kv(...x)}</div>`, low = s.level <= 10 ? 'flat' : s.level <= 20 ? 'low' : '';
   return `<div class="home"><div class="pane" data-scroll="home">${sourceNote()}<section class="hero ${has(s.level) ? low : ''} ${s.state}"><header><div><h1>${esc(s.car.name || 'Model ' + (s.car.model ?? ''))}</h1><div class="state"><i></i><b>${line}</b>${s.updated ? `<span>${T.updated} ${when(s.updated)}</span>` : ''}</div></div>${docsLink('btn')}<button class="gear" data-go="settings" aria-label="${T.settings}">${icon(ICON.settings)}</button></header>
   ${carPicture(look().model, look().colour)}
   <div class="level"><div class="soc">${f(s.level)}<small>%</small></div><div class="range"><span class="k">${T.range}</span><b>${f(U.dist(s.rangeKm))}<small>${U.distU}</small></b></div></div>
-  <div class="batt" role="img" aria-label="${T.battery} ${pct(s.level)}"><i style="width:${has(s.level) ? s.level : 0}%"></i></div>
-  <div class="where">${sign('pin')}<span>${s.place ? `<b>${esc(s.place)}</b>` : ''}${sub ? `<span class="sub" id="since">${sub}</span>` : ''}</span></div></section>${live}
-  ${has(s.lat) ? `<div class="card place"><div id="mapSlot"></div><a class="open" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/search/?api=1&query=${s.lat},${s.lon}"><span><b>${s.place ? esc(s.place) : T.here}</b><span class="sub">${T.openMap}</span></span>${sign('open')}</a></div>` : ''}
+  <div class="batt" role="img" aria-label="${T.battery} ${pct(s.level)}"><i style="width:${has(s.level) ? Math.min(100, Math.max(0, s.level)) : 0}%"></i></div>
+  </section>
+  ${homeConnection(s)}
+  ${!s.drive && (place || (s.state === 'parked' && elapsed)) ? `<div class="where">${sign('pin')}${place}${s.state === 'parked' ? elapsed : ''}</div>` : ''}
+  ${live || position ? `<section class="journey ${position ? 'located' : ''}">${live}
+    ${position ? `<div id="mapSlot"></div><a class="open" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/search/?api=1&query=${s.lat},${s.lon}"><span><b>${s.place ? esc(s.place) : T.here}</b><span class="sub">${T.openMap}</span></span>${sign('open')}</a>` : ''}
+  </section>` : ''}
   <div class="facts"><h2>${T.vehicle}</h2><div class="tilegrid">${tile(T.inside, f(U.temp(s.inside), U.tempD), U.tempU)}${tile(T.outside, f(U.temp(s.outside), U.tempD), U.tempU)}${tile(T.odo, f(U.dist(s.odometer)), U.distU)}${tile(T.software, s.version ? esc(s.version) : DASH)}${tile(T.tyreF, `${tyre(fl)} / ${tyre(fr)}`, U.pressU)}${tile(T.tyreR, `${tyre(rl)} / ${tyre(rr)}`, U.pressU)}</div></div></div></div>`;
 }
 
@@ -154,20 +177,25 @@ function grouped(items, row) {
   return out + '</div>';
 }
 let openItem = null;
-const levels = (a, b) => has(a) && has(b) ? `<span class="lv" aria-hidden="true"><i style="left:${Math.min(a, b)}%;width:${Math.abs(b - a)}%"></i></span>` : '';
-const item = (to, dc, a, b, c, d, more) => `<button class="item" data-go="${to}" ${to === openItem ? 'aria-current="true"' : ''}><span class="lead"><span class="stamp ${dc ? 'dc' : ''}">${sign('bolt')}</span><span><span class="t">${a}</span><span class="sub">${b}</span></span></span><span class="r"><span class="t">${c}</span><span class="sub">${d}</span>${more}</span></button>`;
+// One charge or stay in its list: the number of its place on the map, three lines at the left and three at the right.
+const spotRow = (to, no, a, b, c, x, y, z) => `<button class="item" data-go="${to}" ${to === openItem ? 'aria-current="true"' : ''}><span class="pin">${no ? tripNo(no) : '<b class="no" aria-hidden="true">•</b>'}<span><span class="t">${a}</span><span class="sub">${b}</span><span class="sub">${c}</span></span></span><span class="r"><span class="t">${x}</span><span class="sub">${y}</span>${z ? `<span class="sub">${z}</span>` : ''}</span></button>`;
 const pgBox = '<div class="pgrows"></div><div class="pgfoot"></div>';
 const ROWS = {
   drives: l => grouped(l, d => { const u = useOf(d), to = 'drives/' + d.id; return `<button class="item trip" data-go="${to}" ${to === openItem ? 'aria-current="true"' : ''}><span>${route(d)}<span class="sub">${clock(d)} · ${dur(mins(d))}</span></span><span class="r"><span class="t">${f(U.dist(d.distance), 1)} ${U.distU}</span><span class="sub">${has(u) ? `${f(U.use(u))} ${U.useU}` : ''}</span></span></button>`; }),
-  charges: l => grouped(l, c => item('charges/' + c.id, c.dc, placeName(c.place), `${clock(c)} · <span class="nb">${c.dc ? T.dc : T.ac}</span>`, `${f(c.kwh, 1)} kWh`, span(c.start_level, c.end_level) + (has(c.cost) ? ' · ' + costText(c.cost) : ''), levels(c.start_level, c.end_level))),
+  charges: l => grouped(l, c => spotRow('charges/' + c.id, c.no, placeName(c.place), clock(c), `${c.dc ? T.dc : T.ac} · ${dur(mins(c))}`, `${f(c.kwh, 1)} kWh`, span(c.start_level, c.end_level), has(c.cost) ? costText(c.cost) : T.report.missing)),
+  parking: l => grouped(l.map(p => ({ ...p, start_date: p.from })), p => { const [loss, unit, also] = lossOf(p); return spotRow('parking/' + p.id, p.no, placeName(p.place), parkSpan(p), `<span class="${p.sentry >= 1 ? 'guard' : ''}">${sentryText(p)}</span>${p.charges.length ? ` · ${T.pk.charged} ${f(p.charges.reduce((s, x) => s + (x.kwh ?? 0), 0), 1)} kWh` : ''}`, dur(p.min), loss === DASH ? DASH : `${loss} ${unit}`, has(p.kwh) ? also : ''); }),
 };
-const records = (tab, none, noneHere) => { const l = lists[listKey(tab)]; return l.items.length ? `<div class="pgrows">${ROWS[tab](l.items)}</div><div class="pgfoot"></div>` : empty(period() === 'all' ? none : noneHere); };
-const drives = () => records('drives', T.noDrives, T.noneHere), charges = () => records('charges', T.noCharges, T.noneCharges);
+// What there is to say below a list. On touch screens a list can begin further back; a button leads to the newest again.
+const under = (tab, l) => tab === 'charges' ? capped('spots', l.places?.length ?? 0, l.placesTotal ?? 0) : tab === 'parking' ? `${capped('stays', l.places.length, l.placesTotal)}${note(recordText(l.sum.recorded))}${has(l.sum.km) && !has(l.sum.kwh) ? note(T.pk.lossWait) : ''}${period() === 'all' ? '' : note(T.pk.shared)}` : '';
+// Drives without names while addresses are not looked up: administrators read why, and where to change it.
+const unnamed = (tab, l) => tab === 'drives' && me.role === 'admin' && !options.addresses && l.items.some(d => !d.from_place || !d.to_place) ? `<p class="note unnamed">${T.pl.unnamed} <button class="link" data-go="settings/places" data-to="addresses">${T.pl.unnamedGo}</button></p>` : '';
+const records = (tab, none, noneHere) => { const l = lists[listKey(tab)]; return l.items.length ? `${unnamed(tab, l)}${!paged() && pageNo[listKey(tab)] > 1 ? `<button class="btn more" data-newest>${T.pg.first}</button>` : ''}<div class="pgrows">${ROWS[tab](l.items)}</div><div class="pgfoot"></div>${under(tab, l)}` : empty(period() === 'all' ? none : noneHere); };
+const drives = () => records('drives', T.noDrives, T.noneHere), charges = () => records('charges', T.noCharges, T.noneCharges), parking = () => records('parking', T.pk.none, T.pk.none);
 // The server sends drives, charges and stays in parts; the lists of the statistics are here as a whole.
 let pageNo = {}, turned = null; // the page of each list on a large screen, and the button that was just used
-const listed = part => $(`#statBody > ${part}, #statBody .parklist > ${part}`);
+const listed = part => $(`#statBody > ${part}`);
 function drawFoot(failed = false) {
-  const { tab } = page(), k = listKey(tab), l = (isList(tab) || tab === 'parking') && lists[k], el = listed('.pgfoot'); if (!l || !el) return;
+  const { tab } = page(), k = listKey(tab), l = isList(tab) && lists[k], el = listed('.pgfoot'); if (!l || !el) return;
   foot(el, { ...l, count: l.more || failed ? l.items.length : l.total, failed }, T, {
     async turn(n, by) { const was = pageNo[k]; pageNo[k] = n; turned = by; $('#statBody').classList.add('busy'); await load(true); if (turned) { turned = null; $('#statBody')?.classList.remove('busy'); } if (offline) pageNo[k] = was; },
     async more() {
@@ -175,7 +203,7 @@ function drawFoot(failed = false) {
       try { n = await get(`${tab}?from=${l.from}&to=${l.to}&size=${pageSize()}&before=${l.items.at(-1).id}`); } catch { if (at === epoch && seen()) drawFoot(true); return; }
       if (lists[k] !== l) return;
       lists[k] = { ...l, items: [...l.items, ...n.items], more: n.more };
-      const rows = listed('.pgrows'); if (page().tab === tab && k === listKey(tab) && rows) { join(rows, ROWS[tab](n.items)); drawFoot(); showStay(); }
+      const rows = listed('.pgrows'); if (page().tab === tab && k === listKey(tab) && rows) { join(rows, ROWS[tab](n.items)); drawFoot(); }
     },
   });
 }
@@ -201,12 +229,12 @@ function curveTable(c) {
   const times = [...new Set(c.series.flatMap(s => s.points.map(p => p[0])))].sort((a, b) => a - b), step = Math.max(1, Math.ceil(times.length / 12)), maps = c.series.map(s => new Map(s.points)), long = c.to - c.from >= 864e5;
   return table([T.after, T.ch.clock, ...c.series.map(s => s.name)], times.filter((_, i) => i % step === 0 || i === times.length - 1).map(t => [dur((t - c.from) / 60e3), long ? dayClock(t) : time(t), ...maps.map(m => m.has(t) ? `${f(m.get(t), c.digits ?? 0)} ${c.unit}` : DASH)]));
 }
-const curveCard = (c, i, bare) => { const ok = c.series.some(s => s.points.length > 1), head = bare ? 'h3' : 'h2'; return `<div class="${bare ? 'staytemp' : 'card'}"><${head}>${c.title} (${c.unit})</${head}>${ok ? `${c.named ? `<div class="keys">${c.series.map(s => `<span><i style="background:${s.colour}"></i>${s.name}</span>`).join('')}${c.ref ? `<span><i class="ref"></i>${c.ref.name}</span>` : ''}</div>` : ''}<div class="plot time" data-curve="${i}"></div>${c.note ? note(c.note) : ''}${curveTable(c)}` : note(c.missing)}</div>`; };
-const curveCards = (tab, d, bare) => curvesOf(tab, d).map((c, i) => curveCard(c, i, bare)).join('');
+const curveCard = (c, i) => { const ok = c.series.some(s => s.points.length > 1); return `<div class="card"><h2>${c.title} (${c.unit})</h2>${ok ? `${c.named ? `<div class="keys">${c.series.map(s => `<span><i style="background:${s.colour}"></i>${s.name}</span>`).join('')}${c.ref ? `<span><i class="ref"></i>${c.ref.name}</span>` : ''}</div>` : ''}<div class="plot time" data-curve="${i}"></div>${c.note ? note(c.note) : ''}${curveTable(c)}` : note(c.missing)}</div>`; };
+const curveCards = (tab, d) => curvesOf(tab, d).map(curveCard).join('');
 const dayClock = t => `${dated(t, { day: 'numeric', month: 'numeric' })} ${time(t)}`;
 function drawCurves(box, tab, d) {
   const l = box && d && d !== 'missing' ? curvesOf(tab, d) : [];
-  for (const el of box?.querySelectorAll('[data-curve]') ?? []) { const c = l[el.dataset.curve]; if (c) timeChart(el, c, { T, f, dur, clock: time, dayClock, height: tab === 'parking' ? 150 : wide.matches ? 220 : rail.matches ? 200 : 170 }); }
+  for (const el of box?.querySelectorAll('[data-curve]') ?? []) { const c = l[el.dataset.curve]; if (c) timeChart(el, c, { T, f, dur, clock: time, dayClock, height: wide.matches ? 220 : rail.matches ? 200 : 170 }); }
 }
 function trackCard(d) {
   const to = mapsLink(d.points); if (!to) return '';
@@ -220,15 +248,18 @@ function driveDetail(d) {
   <div class="card"><div class="grid">${kv(T.distance, f(U.dist(d.distance), 1), U.distU)}${kv(T.duration, dur(m))}${kv(T.avgUse, f(U.use(u)), U.useU)}${kv(T.used, f(d.kwh, 1), 'kWh')}${kv(T.battery, span(d.start_level, d.end_level))}${kv(T.avgSpeed, m > 0 ? f(U.speed(d.distance / m * 60)) : DASH, U.speedU)}${d.odometer.some(has) ? `<div class="full">${kv(T.odo, d.odometer.map(x => f(U.dist(x), 1)).join(' → '), U.distU)}</div>` : ''}</div>${d.partial ? note(T.pl.partialNote) : has(u) ? '' : note(T.noUse)}</div>
   ${curveCards('drives', d)}`;
 }
+// One charge and one stay have the same page: where, when, the place on the map, the figures, then the curves. On a large
+// screen the map above it shows the place.
+const spotHead = (tab, title, sub, p, colour) => `${wide.matches ? '' : back(tab, T[tab])}<h1>${title}</h1><div class="sub">${sub}</div>${!wide.matches && has(p.lat) && has(p.lon) ? `<div class="card mapcard">${pointSlot(p, colour)}</div>` : ''}`;
 function chargeDetail(c) {
-  return `${wide.matches ? '' : back('charges', T.charges)}<h1>${placeName(c.place)}</h1><div class="sub">${day(c.start_date)} ${clock(c)} · ${c.dc ? T.dc : T.ac}</div>
+  return `${spotHead('charges', placeName(c.place), `${day(c.start_date)} ${clock(c)} · ${c.dc ? T.dc : T.ac}`, c, 'good')}
   <div class="card"><div class="grid">${kv(T.added, f(c.kwh, 1), 'kWh')}${kv(c.end_date ? T.cost : T.estCost, costText(c.cost))}${kv(T.battery, span(c.start_level, c.end_level))}${kv(T.price, has(c.cost) && c.kwh > 0 ? eur(c.cost / c.kwh) : DASH, '/kWh')}${kv(T.duration, dur(mins(c)))}${kv(T.peak, f(c.peak_kw), 'kW')}</div>${c.partial ? note(T.pl.partialNote) : has(c.cost) ? c.standard ? note(T.pl.byUsual) : '' : note(T.noCost)}${me.role === 'admin' && c.end_date ? `<details class="keybox"><summary>${T.pl.cost}</summary><form data-form="cost" data-id="${c.id}">${number('cost', `${T.cost} (${currency})`, c.cost, 0, T.pl.costNote)}${message}<div class="row"><button class="btn main">${T.save}</button></div></form></details>` : ''}</div>
   ${curveCards('charges', c)}`;
 }
 
 /* the period: a fixed one, one day, or any range of days. Days are 'YYYY-MM-DD' in the chosen time zone.
    Drives, charging and statistics share the choice. Before the first choice the lists show everything. */
-const PERIODS = ['day', '7d', 'week', 'month', 'year', 'all', 'custom'];
+const PERIODS = ['day', '7d', 'week', 'month', 'year', 'all', 'custom'], QUICK = ['7d', 'week', 'month', 'custom']; // a narrow screen shows the quick ones, the calendar has the others
 let choice = null;
 const period = () => choice ?? (page().tab === 'stats' ? 'week' : 'all');
 const chosen = { day: null, from: null, to: null, today: null }; // what the user picked, and today as the server sees it
@@ -239,36 +270,71 @@ const today = () => chosen.today ?? dayKey(Date.now());
 const statKey = () => { const p = period(); return p === 'custom' ? `from=${chosen.from}&to=${chosen.to}` : p === 'day' && chosen.day ? `from=${chosen.day}&to=${chosen.day}` : 'period=' + p; };
 const listKey = tab => `${tab}?${statKey()}`;
 const current = () => { const { tab } = page(); return tab === 'stats' ? stat[statKey()] : lists[listKey(tab)]; };
-const whenText = x => !x || period() === 'day' || period() === 'custom' ? '' : `<div class="sub when">${spanText(x.from, x.to)}</div>`;
 const spanText = (a, b) => { const y = a.slice(0, 4) !== b.slice(0, 4) || b.slice(0, 4) !== today().slice(0, 4), o = { day: 'numeric', month: 'short', ...(y && { year: 'numeric' }) }; return a === b ? dayText(a, o) : `${dayText(a, o)} – ${dayText(b, o)}`; };
 // Labels for the bars: short ones for the axis, long ones for the tooltip and the table.
 function barLabels(s) {
   const n = s.bars.map((_, i) => i), both = a => ({ short: a, long: a }), num = { day: 'numeric', month: 'numeric' };
   if (s.unit === 'hour') return { short: n.map(String), long: n.map(i => `${i}:00 – ${i + 1}:00`) };
-  if (s.unit === 'day') return { short: n.map(i => dayText(addDays(s.from, i), num)), long: n.map(i => dayText(addDays(s.from, i), { weekday: 'short', day: 'numeric', month: 'long' })) };
+  if (s.unit === 'day') return { short: n.map(i => dayText(addDays(s.from, i), s.bars.length === 7 ? { weekday: 'short' } : num)), long: n.map(i => dayText(addDays(s.from, i), { weekday: 'short', day: 'numeric', month: 'long' })) };
   if (s.unit === 'week') return { short: n.map(i => dayText(addDays(s.from, i * 7), num)), long: n.map(i => { const a = addDays(s.from, i * 7), b = addDays(a, 6); return spanText(a, b < s.to ? b : s.to); }) };
   const [y, m] = s.from.split('-').map(Number);
   if (s.unit === 'month') { const at = i => new Date(Date.UTC(y, m - 1 + i, 1, 12)); return { short: n.map(i => dayText(at(i), { month: 'short' })), long: n.map(i => dayText(at(i), { month: 'long', year: 'numeric' })) }; }
   if (s.unit === 'year') return both(n.map(i => String(y + i)));
-  if (period() === 'week') return both(n.map(i => new Date(2024, 0, i + 1).toLocaleDateString(T.locale, { weekday: T.locale === 'zh-CN' ? 'narrow' : 'short' }).replace('.', '')));
+  if (period() === 'week') return both(n.map(i => new Date(2024, 0, i + 1).toLocaleDateString(T.locale, { weekday: 'short' }).replace('.', '')));
   if (period() === 'month') return both(n.map(i => { const a = i * 7 + 1, b = Math.min(a + 6, s.days); return a === b ? `${a}` : `${a}–${b}`; }));
   return both(n.map(i => String(i + 1)));
 }
-const dateText = () => period() === 'day' ? dayText(chosen.day ?? today(), { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' }) : `${spanText(chosen.from, chosen.to)}<small>${T.nDays(daysIn(chosen.from, chosen.to))}</small>`;
-const dateButton = () => `<button class="datebtn" data-dates aria-haspopup="dialog"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5.500" width="16" height="14.500" rx="2.500"/><path d="M4 10h16M8.500 3.500v4M15.500 3.500v4"/></svg><span>${dateText()}</span></button>`;
-function statPicker() {
-  if (period() === 'day') return `<div class="dates one"><button class="btn" data-step="-1" aria-label="${T.prevDay}">‹</button>${dateButton()}<button class="btn" data-step="1" aria-label="${T.nextDay}" ${(chosen.day ?? today()) >= today() ? 'disabled' : ''}>›</button></div>`;
-  return period() === 'custom' ? `<div class="dates">${dateButton()}</div>` : '';
+// Keep the summary, drill-downs and charts on the same period, even before a preset has been clicked.
+function reportCalendar(range) {
+  const x = current(), to = x?.to ?? today(), from = x?.from ?? addDays(to, -6);
+  function select(p, a, b) {
+    if (p === 'custom') Object.assign(chosen, { from: a, to: b });
+    if (p === 'day') chosen.day = a;
+    choice = p; leaveRecord(); draw(); load();
+  }
+  pickDates({ anchor: () => $('[data-report-date]'), range, from, to, max: today(), T, spanText,
+    done: (a, b) => select(range ? 'custom' : 'day', a, b), preset: wide.matches ? null : (p, day) => select(p, day) });
 }
-function openDates() {
-  const range = period() === 'custom', d = chosen.day ?? today();
-  pickDates({ anchor: () => $('[data-dates]'), range, from: range ? chosen.from : d, to: range ? chosen.to : d, max: today(), T, spanText, done: (a, b) => pickDate(range ? { from: a, to: b } : { day: a }) });
+const reportDate = x => x ? spanText(x.from, x.to) : T.pickRange;
+// The head of all pages with a period: title, dates and the row of periods. The dates open the calendar.
+function chooser(title) {
+  const p = period(), keys = wide.matches ? PERIODS : QUICK, on = keys.includes(p) ? p : 'custom';
+  return `<div class="phead"><header class="report-title"><h1>${title}</h1>
+    <button data-report-date aria-haspopup="dialog">${reportIcon('calendar')}<span id="when">${reportDate(current())}</span>${reportIcon('expand')}</button></header>
+    <div class="report-periods">${keys.map(k => `<button data-period="${k}" aria-pressed="${k === on}">${k === '7d' ? T.report.short7 : T[k]}</button>`).join('')}</div>
+    ${p === 'day' ? `<div class="report-steps"><button data-step="-1">${T.prevDay}</button><button data-step="1" ${(chosen.day ?? today()) >= today() ? 'disabled' : ''}>${T.nextDay}</button></div>` : ''}</div>`;
+}
+const stats = () => `${chooser(T.stats)}<div id="statBody">${statCards()}</div>`;
+const reportIcon = name => icon(reportIcons[name], 'report-icon ' + name);
+function chargingReport(s) {
+  const known = has(s.paid), complete = s.charges > 0 && s.paid === s.charges;
+  const label = !s.charges ? T.noneCharges : !known ? T.report.detail : complete ? T.report.priced(s.charges) : T.report.partial(`${f(s.paid)}/${f(s.charges)}`);
+  const caption = period() === 'week' ? T.report.weekCharge : period() === 'month' ? T.report.monthCharge : T.charges;
+  const rows = s.unpriced?.map(c => `<button data-go="charges/${c.id}"><span>${day(c.start_date)} ${time(c.start_date)}</span><b>${c.dc ? T.dc : T.ac} · ${f(c.kwh, 1)} kWh</b></button>`).join('');
+  return `<section class="card report-charge"><button data-go="charges">
+    <span class="report-link">${sign('bolt')}${caption}${reportIcon('expand')}</span>
+    <span class="report-pair">${kv(T.kpi.added, f(s.kwh, 1), 'kWh')}${kv(T.report.known, eur(s.cost))}</span></button>
+    ${rows ? `<details class="unpriced"><summary>${label}<b>${T.report.missing}</b>${reportIcon('expand')}</summary>
+      <div class="sub">${T.report.recent}</div>${rows}<button data-go="charges">${T.report.detail}</button></details>`
+    : `<button data-go="charges" class="report-coverage">${complete ? reportIcon('check') : ''}${label}</button>`}
+    </section>`;
 }
 function statCards() {
   const s = stat[statKey()]; if (!s) return waiting();
-  const lab = barLabels(s).long;
+  const lab = barLabels(s).long, p = period(), title = p === 'week' ? T.report.weekKm : p === 'month' ? T.report.monthKm : T.report.distance;
+  const extra = KPI.stats(s).map(args => kv(...args)).join('');
   return `<div class="stats">
-  <div class="card"><h2>${T.mileage} (${U.distU})</h2>${s.km > 0 ? `<div class="plot" id="bars"></div>${table([T.period[s.unit === 'hour' ? 'day' : s.unit === 'fixed' ? period() : 'month'], T.mileage], lab.map((l, i) => [l, `${f(U.dist(s.bars[i]), 1)} ${U.distU}`]))}` : empty(T.noneHere)}</div>
+  <section class="card report-distance">
+    <div class="report-total">${kv(title, f(U.dist(s.km), 1), U.distU)}<span>${reportIcon('clock')}${dur(s.min)}</span></div>
+    <h2>${T.mileage} (${U.distU})</h2>${s.km > 0 ? '<div class="plot" id="bars"></div>' : empty(T.noneHere)}
+    <div class="report-pair">${kv(T.avgUse, f(U.use(s.whkm)), U.useU)}${kv(T.report.energy, f(s.drives === 0 ? 0 : s.used, 1), 'kWh')}</div>
+  </section>
+  ${chargingReport(s)}
+  <details class="report-more" ${$('.report-more')?.open ? 'open' : ''}><summary><span>${T.kpi.all}</span><b>${T.kpi.less}</b>${reportIcon('expand')}</summary>
+    <div class="card"><div class="grid">${extra}</div>
+    ${s.parked.estimated ? note(T.pk.estimate) : ''}${s.measured && has(s.used) ? note(T.measured) : ''}${s.kwh > 0 && !has(s.cost) ? note(T.noCost) : ''}${s.parked.min >= 1 && s.parked.known < s.parked.min * .97 ? note(recordText(s.parked.recorded)) : ''}
+    ${s.km > 0 ? table([T.period[s.unit === 'hour' ? 'day' : s.unit === 'fixed' ? p : 'month'], T.mileage], lab.map((l, i) => [l, `${f(U.dist(s.bars[i]), 1)} ${U.distU}`])) : ''}</div>
+  </details>
   <div class="card"><h2>${T.health}</h2><div class="grid">${kv(T.fullRange, f(U.dist(s.battery.fullKm)), U.distU)}${kv(T.vsNew, (s.battery.vsNew > 0 ? '+' : '') + pct(s.battery.vsNew, 1))}</div>${has(s.battery.vsNew) ? `<div class="batt" aria-hidden="true"><i style="width:${Math.max(0, Math.min(100, 100 + s.battery.vsNew))}%"></i></div>` : ''}${has(s.battery.vsNew) ? '' : note(T.noHealth)}</div>
   ${s.drives ? `<div class="card trips"><h2>${T.trips}</h2><div id="trips">${empty(T.loading)}</div></div>` : ''}
   ${s.spots.length ? `<div class="card trips"><h2>${T.cm.title}</h2><div id="spots"></div></div>` : ''}
@@ -314,9 +380,9 @@ function drawSpots() {
 /* the map with all places of parking of the period */
 const stayCard = (s, n, pin) => { const v = (k, x, unit = '') => `<div><dt>${k}</dt><dd>${x}${unit && x !== DASH ? ` <small>${unit}</small>` : ''}</dd></div>`, [loss, unit, also] = lossOf(s, '≈ '); return `<header>${tripNo(n)}<span><b>${placeName(s.place)}</b><small>${T.pk.visits(s.n)}</small></span>${pin ? `<button data-close aria-label="${T.close}">×</button>` : ''}</header>
   <dl>${v(T.kpi.parkTime, dur(s.min))}${v(T.kpi.lossPark, loss, `${unit}${also ? ` · ${also}` : ''}`)}${v(T.pk.sentry, s.known < 1 ? DASH : s.sentry >= 1 ? dur(s.sentry) : T.ck.off)}</dl>${s.lat === null ? note(T.cm.noPlace) : ''}
-  ${pin ? `<div class="few">${s.last.map(p => `<button data-stay="${p.id}"><span>${day(p.from)} ${parkSpan(p)}<small>${dur(p.min)}</small></span>›</button>`).join('')}</div>${s.n > s.last.length ? `<small>${T.cm.newest(s.last.length)}</small>` : ''}` : ''}`; };
+  ${pin ? `<div class="few">${s.last.map(p => `<button data-go="parking/${p.id}"><span>${day(p.from)} ${parkSpan(p)}<small>${dur(p.min)}</small></span>›</button>`).join('')}</div>${s.n > s.last.length ? `<small>${T.cm.newest(s.last.length)}</small>` : ''}` : ''}`; };
 const stayBrief = (l, pin) => `<header><span><b>${T.sm.here(l.length)}</b></span>${pin ? `<button data-close aria-label="${T.close}">×</button>` : ''}</header><div class="few">${l.slice(0, pin ? 50 : 5).map(([s, i]) => `<button data-pick="${i}">${tripNo(i + 1)}<span>${placeName(s.place)}<small>${T.pk.visits(s.n)} · ${dur(s.min)}</small></span></button>`).join('')}</div>${pin ? '' : `<small>${T.tripsPick}</small>`}`;
-let stayMap = null, seekPark = null; // seekPark: the stay that was chosen in the statistics or on the map and is to be shown in its list
+let stayMap = null;
 const closeStays = () => { if (stayMap) { stayMap.close(); stayMap = null; } };
 function drawStays() {
   const el = $('#stays'), s = stat[statKey()], l = s?.stays; closeStays(); if (!el || !l) return;
@@ -342,120 +408,104 @@ const KPI = {
     [T.kpi.charges, f(s.n)], [T.peak, f(s.peak), 'kW'], [T.kpi.dcShare, s.kwh > 0 ? pct(s.dc / s.kwh * 100) : DASH], [T.kpi.eff, pct(s.efficiency)]],
   parking: l => { const s = l.sum, days = s.lossMin / 1440, lost = s.kwh ?? s.km; return [[T.kpi.parkTime, dur(s.min)], [T.kpi.loss, ...lossOf(s)], [T.kpi.sentry, s.known > 0 ? dur(s.sentry) : DASH], [T.kpi.lossDay, ...(days > 0 && has(lost) ? lossOf({ kwh: has(s.kwh) ? s.kwh / days : null, km: s.km / days, estimated: s.estimated }) : [DASH])],
     [T.kpi.places, f(l.placesTotal)], [T.kpi.stays, f(s.n)], [T.kpi.lossRate, has(s.kwh) && days > 0 ? f(s.kwh / days / 24 * 1000) : DASH, 'W'], [T.kpi.asleep, dur(s.asleep)]]; },
-  stats: s => [[T.kpi.km, f(U.dist(s.km), 1), U.distU], [T.kpi.driveTime, dur(s.min)], [T.kpi.used, f((s.n ?? s.drives) === 0 ? 0 : s.used, 1), 'kWh'], [T.avgUse, f(U.use(s.whkm)), U.useU],
-    [T.kpi.added, f(s.kwh, 1), 'kWh'], [T.chargeCost, eur(s.cost)], [T.kpi.chargeTime, dur(s.chargeMin)], [T.kpi.charges, f(s.charges)],
+  stats: s => [[T.kpi.chargeTime, dur(s.chargeMin)], [T.kpi.charges, f(s.charges)],
     [T.kpi.parkTime, dur(s.parked.min)], [T.kpi.lossPark, ...lossOf(s.parked, '≈ ')], [T.kpi.sentry, s.parked.known > 0 ? dur(s.parked.sentry) : DASH], [T.kpi.stays, f(s.parked.n)]],
 };
 // What a parked car lost: energy first, then the range and the share of the battery behind it.
 const lossOf = (s, about = '') => has(s.kwh) ? [`${s.estimated ? '≈ ' : ''}${f(s.kwh, s.kwh < 10 ? 2 : 1)}`, 'kWh', [has(s.km) && `${about}${f(U.dist(s.km), 1)} ${U.distU}`, has(s.level) && pct(s.level)].filter(Boolean).join(' · ')] : [f(U.dist(s.km), 1), U.distU, has(s.km) && has(s.level) ? pct(s.level) : ''];
 let allKpis = false;
 function kpis() {
-  const { tab } = page(), x = current(); if (!x && !offline) return `<div class="kpis" aria-hidden="true">${'<div class="kpi load"><div class="k"></div><div class="v"></div></div>'.repeat(tab === 'stats' ? 12 : 8)}</div>`;
-  if (!x || tab !== 'stats' && !x.sum) return '';
-  const used = tab === 'drives' ? x.sum : tab === 'stats' ? x : null;
+  const { tab } = page(), x = current(); if (!x && !offline) return `<div class="kpis" aria-hidden="true">${'<div class="kpi load"><div class="k"></div><div class="v"></div></div>'.repeat(8)}</div>`;
+  if (!x?.sum) return '';
+  const used = tab === 'drives' ? x.sum : null;
   return `<div class="kpis${allKpis ? ' all' : ''}">${KPI[tab](x).map(([k, v, u, also]) => `<div class="kpi">${kv(k, v, u, also)}</div>`).join('')}</div><button class="kpimore" data-kpis aria-expanded="${allKpis}">${allKpis ? T.kpi.less : T.kpi.all}</button>
-    ${(tab === 'parking' ? x.sum : x.sum?.parked ?? x.parked)?.estimated ? note(T.pk.estimate) : ''}${used?.measured && has(used.used) ? note(T.measured) : ''}${(tab === 'charges' ? x.sum : tab === 'stats' ? x : {}).kwh > 0 && !has((x.sum ?? x).cost) ? note(T.noCost) : ''}${tab === 'stats' && x.parked.min >= 1 && x.parked.known < x.parked.min * .97 ? note(recordText(x.parked.recorded)) : ''}`;
+    ${(tab === 'parking' ? x.sum : x.sum?.parked ?? x.parked)?.estimated ? note(T.pk.estimate) : ''}${used?.measured && has(used.used) ? note(T.measured) : ''}${tab === 'charges' && x.sum.kwh > 0 && !has(x.sum.cost) ? note(T.noCost) : ''}`;
 }
 /* parking */
 const recordText = t => t ? T.pk.since(`${fullDate(t)} ${time(t)}`) : T.pk.sinceNone;
-let openPark = null, parkMap = null;
-const closePark = () => { if (parkMap) { parkMap.close(); parkMap = null; } };
 const parkSpan = p => { const a = new Date(p.from), b = p.to && new Date(p.to); return `${time(a)} – ${b ? (sameDay(a, b) ? '' : day(b) + ' ') + time(b) : T.pk.now}`; };
 const complete = p => p.known >= p.min * .97;
 const sentryText = p => p.known < 1 ? T.pk.noRecord : p.sentry >= 1 ? T.pk.sentryOn(dur(p.sentry)) : complete(p) ? T.pk.sentryOff : T.pk.noRecord;
-// The temperatures of the open stay are asked for when it is opened.
-const stayBody = id => { const d = details.get('parking/' + id); return d ? d === 'missing' ? '' : curveCards('parking', d, true) : `<p class="note">${T.loading}</p>`; };
-let asks = null;
-async function showStay() {
-  const el = $('#stay'); if (!el) return; const id = +el.dataset.id, k = 'parking/' + id;
-  if (details.has(k)) return drawCurves(el, 'parking', details.get(k));
-  if (asks === k) return; asks = k; const at = epoch; let bad = false;
-  try { await loadRecord('parking', id); } catch { bad = true; } if (asks === k) asks = null;
-  const now = $('#stay'); if (at !== epoch || +now?.dataset.id !== id) return;
-  now.innerHTML = bad ? note(T.failed) : stayBody(id); if (!bad) drawCurves(now, 'parking', details.get(k));
-}
-function parkDetail(p) {
+// A stay is in the list, only its temperatures (`d`) are asked for. It stays open when the list turns to another page.
+let kept = null;
+const stayOf = id => { const p = lists[listKey('parking')]?.items.find(x => x.id === +id); if (p) kept = p; return p ?? (kept?.id === +id ? kept : null); };
+function stayDetail(p, d) {
   const [loss, unit] = lossOf(p), awake = (p.min - p.chargeMin) / 60;
-  return `<div class="parkmore"><div class="grid">${kv(T.pk.from, `${day(p.from)} ${time(p.from)}`)}${kv(T.pk.to, p.to ? `${day(p.to)} ${time(p.to)}` : T.pk.now)}${kv(T.duration, dur(p.min))}${kv(T.battery, span(p.levelA, p.levelB))}
-    ${kv(has(p.kwh) ? T.pk.loss : T.pk.rangeLoss, loss, unit, has(p.level) ? pct(p.level) : '')}${has(p.kwh) ? kv(T.pk.rangeLoss, f(U.dist(p.km), 1), U.distU) : ''}${kv(T.kpi.lossRate, has(p.kwh) && awake >= 1 ? f(p.kwh / awake * 1000) : DASH, 'W')}${kv(T.pk.asleep, dur(p.asleep))}
-    ${kv(T.pk.sentry, p.known < 1 ? DASH : p.sentry >= 1 ? dur(p.sentry) : T.ck.off)}</div>
+  return `${spotHead('parking', placeName(p.place), `${day(p.from)} ${parkSpan(p)}`, p, 'blue')}
+  <div class="card"><div class="grid">${kv(T.duration, dur(p.min))}${kv(T.battery, span(p.levelA, p.levelB))}${kv(has(p.kwh) ? T.pk.loss : T.pk.rangeLoss, loss, unit, has(p.level) ? pct(p.level) : '')}${has(p.kwh) ? kv(T.pk.rangeLoss, f(U.dist(p.km), 1), U.distU) : ''}${kv(T.kpi.lossRate, has(p.kwh) && awake >= 1 ? f(p.kwh / awake * 1000) : DASH, 'W')}${kv(T.pk.asleep, dur(p.asleep))}${kv(T.pk.sentry, p.known < 1 ? DASH : p.sentry >= 1 ? dur(p.sentry) : T.ck.off)}</div>
     ${p.known >= 1 && !complete(p) ? note(`${T.pk.sentry}: ${T.pk.partly(pct(p.known / p.min * 100))}`) : ''}
-    ${p.watch.length ? `<h3>${T.pk.watch}</h3><ul class="watch">${p.watch.map(([a, b]) => `<li>${day(a)} ${time(a)} – ${sameDay(new Date(a), new Date(b)) ? '' : day(b) + ' '}${time(b)}<small>${dur((b - a) / 60e3)}</small></li>`).join('')}</ul>` : ''}
-    <div id="stay" data-id="${p.id}">${stayBody(p.id)}</div>
-    ${p.charges.map(x => `<button class="btn" data-go="charges/${x.id}">${T.pk.openCharge} · ${f(x.kwh, 1)} kWh</button>`).join('')}</div>`;
-}
-ROWS.parking = l => {
-  const row = p => { const [loss, unit, also] = lossOf(p), on = p.id === openPark; return `<button class="item" data-park="${p.id}" aria-expanded="${on}"><span class="pin">${p.no ? tripNo(p.no) : ''}<span><span class="t">${placeName(p.place)}</span><span class="sub">${parkSpan(p)}</span><span class="sub ${p.sentry >= 1 ? 'guard' : ''}">${sentryText(p)}${p.charges.length ? ` · ${T.pk.charged} ${f(p.charges.reduce((s, x) => s + (x.kwh ?? 0), 0), 1)} kWh` : ''}</span></span></span><span class="r"><span class="t">${dur(p.min)}</span><span class="sub">${loss === DASH ? DASH : `${loss} ${unit}`}</span>${has(p.kwh) && also ? `<span class="sub">${also}</span>` : ''}</span></button>${on ? parkDetail(p) : ''}`; };
-  return grouped(l.map(p => ({ ...p, start_date: p.from })), row);
-};
-// On a touch screen the list can begin at a stay further back; this leads to the newest ones again.
-const parkList = l => `${!paged() && pageNo[listKey('parking')] > 1 ? `<button class="btn more" data-newest>${T.pg.first}</button>` : ''}<div class="pgrows">${ROWS.parking(l.items)}</div><div class="pgfoot"></div>
-    ${capped('stays', l.places.length, l.placesTotal)}${note(recordText(l.sum.recorded))}${has(l.sum.km) && !has(l.sum.kwh) ? note(T.pk.lossWait) : ''}${period() === 'all' ? '' : note(T.pk.shared)}`;
-function parking() {
-  const l = lists[listKey('parking')]; if (!l.items.length) return empty(T.pk.none);
-  return `<div class="parks"><div class="parkbox"><div class="tripbox">${l.places.length ? '<div class="map" id="parkMap"></div>' : empty(T.noTracks)}<div class="tripcard" hidden></div></div></div><div class="parklist">${parkList(l)}</div></div>`;
-}
-const placeCard = s => { const [loss, unit, also] = lossOf(s), v = (k, x) => `<div><dt>${k}</dt><dd>${x}</dd></div>`;
-  return `<header>${tripNo(s.no)}<span><b>${placeName(s.place)}</b><small>${T.pk.visits(s.n)}</small></span><button data-close aria-label="${T.close}">×</button></header><dl>${v(T.duration, dur(s.min))}${v(T.pk.loss, loss === DASH ? DASH : `${loss} <small>${unit}${also ? ` · ${also}` : ''}</small>`)}${v(T.pk.sentry, s.known < 1 ? DASH : s.sentry >= 1 ? dur(s.sentry) : T.ck.off)}</dl>`; };
-// Shows the stay `seekPark` once the page of the list with it is here.
-function seekStay() {
-  const e = seekPark !== null && view.querySelector(`[data-park="${seekPark}"]`); if (!e) return;
-  if (parkMap && seekPark === openPark) markPark(); seekPark = null; e.scrollIntoView({ block: 'start' });
-}
-// A click on the map leads to the newest stay there, which can be on another page of the list.
-function pickedPlace(p) {
-  if (!p || !wide.matches) return;
-  const e = view.querySelector(`[data-park="${p.last}"]`); if (e) e.scrollIntoView({ block: 'nearest' }); else { seekPark = p.last; load(); }
-}
-const markPark = () => { const p = lists[listKey('parking')].items.find(x => x.id === openPark); if (p?.no) parkMap.show(p.no, false, !wide.matches); };
-function drawPark(seek = true) {
-  closePark(); const box = $('#parkMap'), l = lists[listKey('parking')]; if (!view.querySelector('.parklist') || !l) return;
-  drawFoot(); showStay(); if (seek) seekStay(); if (!box) return;
-  parkMap = parkingMap({ box, card: view.querySelector('.parkbox .tripcard'), places: l.places, controls, info: placeCard, picked: pickedPlace });
-  parkMap.of = placesKey(l); markPark();
-}
-const placesKey = l => listKey('parking') + JSON.stringify(l.places.map(p => p.at));
-// Another page of the list, or a stay that goes on: as long as the places are the same, the map stays as the user left it.
-function drawStayList() {
-  const l = lists[listKey('parking')], el = view.querySelector('.parklist'), by = turned, down = el?.scrollTop ?? 0, at = document.activeElement?.closest?.('[data-park]')?.dataset.park; turned = null;
-  if (el && parkMap && l.items.length && parkMap.of === placesKey(l)) { el.innerHTML = parkList(l); parkMap.update(l.places); drawFoot(); showStay(); }
-  else { closePark(); $('#statBody').innerHTML = parking(); drawPark(false); }
-  const now = view.querySelector('.parklist'); if (!now) return;
-  now.scrollTop = down; if (at) now.querySelector(`[data-park="${at}"]`)?.focus({ preventScroll: true });
-  if (by) settle(now.querySelector('.pgrows'), now.querySelector('.pgfoot'), by);
-  seekStay();
+    ${p.charges.map(x => `<button class="btn wide" data-go="charges/${x.id}">${T.pk.openCharge} · ${f(x.kwh, 1)} kWh</button>`).join('')}</div>
+  ${p.watch.length ? `<div class="card"><h2>${T.pk.watch}</h2><ul class="watch">${p.watch.map(([a, b]) => `<li>${day(a)} ${time(a)} – ${sameDay(new Date(a), new Date(b)) ? '' : day(b) + ' '}${time(b)}<small>${dur((b - a) / 60e3)}</small></li>`).join('')}</ul></div>` : ''}
+  ${d === 'missing' ? '' : d ? curveCards('parking', d) : note(T.loading)}`;
 }
 
-const chooser = title => `<header class="phead"><div class="ptitle"><h1>${title}</h1><div id="when">${whenText(current())}</div></div><div class="pbar"><div class="seg periods">${PERIODS.map(p => `<button data-period="${p}" aria-pressed="${p === period()}">${T[p === '7d' ? 'last7' : p]}</button>`).join('')}</div></div>${statPicker()}</header><div id="kpis">${kpis()}</div>`;
-// The chosen period must be in sight where the row of periods is wider than the screen.
-function showPeriod() { const box = $('.periods'), on = box?.querySelector('[aria-pressed=true]'); if (on) box.scrollLeft = on.offsetLeft - (box.clientWidth - on.offsetWidth) / 2; }
-const stats = () => `${chooser(T.stats)}<div id="statBody">${statCards()}</div>`;
-// Changing a date redraws only the figures, so the date button keeps its focus.
+/* parking and charging: the map with all places of the period. On a phone it stands above the list and a record has a page
+   of its own; on a large screen it fills the page beside the list, and an open record stands below it. */
+const isMap = tab => tab === 'charges' || tab === 'parking';
+const placeBox = tab => isMap(tab) ? '<div class="placebox" id="placeBox"></div>' : '';
+const placeCard = (s, times, values, tab, last) => `<header>${tripNo(s.no)}<span><b>${placeName(s.place)}</b><small>${times}</small></span><button data-close aria-label="${T.close}">×</button></header><dl>${values.map(([k, x]) => `<div><dt>${k}</dt><dd>${x}</dd></div>`).join('')}</dl><button class="btn" data-go="${tab}/${s.last}">${last}</button>`;
+const PLACES = {
+  charges: { title: () => T.cm.title, kind: 'spot', card: s => placeCard(s, T.cm.times(s.n), [[T.kpi.added, `${f(s.kwh, 1)} <small>kWh</small>`], [T.chargeCost, spotCost(s)], [T.kpi.chargeTime, dur(s.min)]], 'charges', T.cm.lastCharge) },
+  parking: { title: () => T.sm.title, kind: 'stay', card: s => { const [loss, unit, also] = lossOf(s); return placeCard(s, T.pk.visits(s.n), [[T.duration, dur(s.min)], [T.pk.loss, loss === DASH ? DASH : `${loss} <small>${unit}${also ? ` · ${also}` : ''}</small>`], [T.pk.sentry, s.known < 1 ? DASH : s.sentry >= 1 ? dur(s.sentry) : T.ck.off]], 'parking', T.pk.lastStay); } },
+};
+let bigMap = null, bigView = null, seekItem = null; // bigView: the view of the map when the page was drawn anew; seekItem: the record to show in the list
+const closeBig = () => { if (bigMap) { bigView = { of: bigMap.of, ...bigMap.view() }; bigMap.close(); bigMap = null; } };
+const placesKey = (l, tab) => `${wide.matches}${listKey(tab)}` + JSON.stringify(l.places.map(p => p.at));
+function drawBig() {
+  const el = $('#placeBox'), { tab, id } = page(), l = lists[listKey(tab)]; if (!el) return;
+  const of = l?.places?.length ? placesKey(l, tab) : null, m = PLACES[tab];
+  if (!of) { closeBig(); el.innerHTML = l?.items.length ? empty(T.cm.noPlace) : ''; return; }
+  if (bigMap?.of === of && el.contains(bigMap.box)) bigMap.update(l.places);
+  else {
+    closeBig(); el.innerHTML = `<div class="tripbox"><div class="map" role="group" aria-label="${m.title()}"></div><button class="allplaces" hidden>× ${T.pk.all}</button><div class="tripcard" hidden></div></div>`;
+    bigMap = parkingMap({ box: el.querySelector('.map'), card: el.querySelector('.tripcard'), all: el.querySelector('.allplaces'), places: l.places, controls, info: m.card, kind: m.kind, picked: pickedPlace, left: () => { location.hash = tab; }, start: bigView?.of === of ? bigView : null }); bigMap.of = of;
+  }
+  const r = id && (l.items.find(x => x.id === +id) ?? (tab === 'parking' ? stayOf(id) : null)), d = id && (tab === 'parking' ? r : details.get(`${tab}/${id}`));
+  bigMap.choose(id ? { id: +id, no: r?.no ?? null, at: has(d?.lat) && has(d?.lon) ? [d.lat, d.lon] : null } : null);
+}
+// A click on the map leads to the newest record there, which can be on another page of the list.
+function pickedPlace(p) {
+  if (!wide.matches) return; const { tab } = page(), e = view.querySelector(`.side [data-go="${tab}/${p.last}"]`);
+  if (e) e.scrollIntoView({ block: 'nearest' }); else { seekItem = p.last; load(); }
+}
+
+// Changing a date redraws only the figures, so the button keeps its focus.
 function drawBody() {
   const body = $('#statBody'); if (!body) return draw();
-  const dates = $('[data-dates] span'); if (dates) dates.innerHTML = dateText();
   const next = $('[data-step="1"]'); if (next) next.disabled = (chosen.day ?? today()) >= today();
   const { tab, id } = page(), ready = !!current();
-  body.classList.toggle('busy', !ready); $('#kpis').classList.toggle('busy', !ready);
+  body.classList.toggle('busy', !ready); $('#when').textContent = reportDate(current());
+  if (tab === 'stats') {
+    closeTrips(); closeSpots(); closeStays(); body.innerHTML = statCards();
+    if (ready) { drawCharts(); drawTrips(); drawSpots(); drawStays(); }
+    return;
+  }
+  $('#kpis').classList.toggle('busy', !ready);
   if (!ready) return;
-  $('#kpis').innerHTML = kpis(); $('#when').innerHTML = whenText(current());
-  if (tab === 'stats') { closeTrips(); closeSpots(); closeStays(); body.innerHTML = statCards(); drawCharts(); drawTrips(); drawSpots(); drawStays(); return; }
-  if (tab === 'parking') { drawStayList(); return; }
+  $('#kpis').innerHTML = kpis();
   const focus = document.activeElement?.closest?.('#statBody [data-go]')?.dataset.go, record = $('.record'), shown = recordId({ tab, id });
   openItem = record && shown ? `${tab}/${shown}` : null;
-  body.innerHTML = { drives, charges }[tab](); drawFoot(); if (turned) { const by = turned; turned = null; settle(body.querySelector('.pgrows') ?? body, body.querySelector('.pgfoot') ?? body, by); }
+  body.innerHTML = { drives, charges, parking }[tab](); drawFoot(); if (turned) { const by = turned; turned = null; settle(body.querySelector('.pgrows') ?? body, body.querySelector('.pgfoot') ?? body, by); }
   if (focus) body.querySelector(`[data-go="${focus}"]`)?.focus({ preventScroll: true });
-  if (record && !(shown && record.shows && record.shows === details.get(openItem))) { record.shows = details.get(openItem); record.dataset.scroll = openItem ?? 'none'; if (routeMap) { routeMap.remove(); routeMap = null; } record.innerHTML = shown ? recordPage(tab, details.get(openItem)) : ''; drawCharts(); drawRecordMap(); record.scrollTop = scroll.get(openItem) ?? 0; }
-  seek();
+  if (record && !(shown && record.shows && record.shows === details.get(openItem))) { record.shows = details.get(openItem); record.dataset.scroll = openItem ?? 'none'; if (routeMap) { routeMap.remove(); routeMap = null; } record.classList.toggle('whole', !shown); (record.querySelector('#placeRecord') ?? record).innerHTML = shown ? recordPage(tab, details.get(openItem), shown) : ''; drawCharts(); drawRecordMap(); record.scrollTop = scroll.get(openItem) ?? 0; }
+  drawBig(); seek();
 }
 // A record opened by its address is brought into sight in the list, once.
 let sought = null;
+// A link can lead to one part of a page. The list above it may still be loading and move it.
+let partTo = null;
+function seekPart() {
+  const e = partTo && document.getElementById(partTo); if (!e) return;
+  if (places) partTo = null;
+  e.scrollIntoView({ block: 'center' }); e.classList.add('found'); e.querySelector('[aria-pressed=true]')?.focus({ preventScroll: true });
+}
 function seek() {
-  const { tab, id } = page(), k = `${tab}/${id}`, e = wide.matches && id && isList(tab) && k !== sought && view.querySelector(`.side [data-go="${k}"]`); if (!e) return;
+  const { tab, id } = page(); if (seekItem !== null) { const e = view.querySelector(`.side [data-go="${tab}/${seekItem}"]`); if (e) { seekItem = null; e.scrollIntoView({ block: 'center' }); } }
+  const k = `${tab}/${id}`, e = wide.matches && id && isList(tab) && k !== sought && view.querySelector(`.side [data-go="${k}"]`); if (!e) return;
   sought = k; const a = e.getBoundingClientRect(), b = e.closest('.side').getBoundingClientRect(), end = $('#statBody > .pgfoot')?.getBoundingClientRect().height ?? 0;
   if (a.top < b.top + 40 || a.bottom > b.bottom - end) e.scrollIntoView({ block: 'center' });
 }
-function drawRecordMap() { const route = $('#routeMap'), d = details.get(page().tab + '/' + recordId(page())); if (route) drawRoute(route, d.points); }
+function drawRecordMap() { const route = $('#routeMap'), d = details.get(page().tab + '/' + recordId(page())); if (route) drawRoute(route, d.points); drawPoint(); }
 // On a large screen a new period shows its newest record, not the one opened before.
 const leaveRecord = () => { const { tab, id } = page(); if (id && isList(tab)) history.replaceState(null, '', '#' + tab); pageNo = {}; };
 function pickDate(days) { Object.assign(chosen, days); leaveRecord(); drawBody(); load(); }
@@ -466,9 +516,16 @@ const nameAttrs = 'autocapitalize="none" autocorrect="off" spellcheck="false" ma
 // Plain text, because number fields drop a value typed with the "wrong" decimal sign without a word. The server checks the limits.
 const number = (id, label, v, min, hint = '', more = '') => field(id, label, `type="text" inputmode="decimal" pattern="\\s*[0-9]{1,9}([.,][0-9]{0,6})?\\s*" autocomplete="off" value="${decimalText(v, T.locale)}" ${more}`, hint);
 const message = '<p class="msg" role="alert"></p>';
-const login = () => `<form class="login card" data-form="login"><a class="site" href="${SITE}" target="_blank" rel="noopener noreferrer" aria-label="Nikolane"><img src="/app.svg" alt="" width="72" height="72"></a><h1>Nikolane</h1>
+const login = () => `${loginLooks()}<form class="login card" data-form="login"><a class="site" href="${SITE}" target="_blank" rel="noopener noreferrer" aria-label="Nikolane"><img src="/app.svg" alt="" width="72" height="72"></a><h1>Nikolane</h1>
   ${field('name', T.userName, `autocomplete="username" ${nameAttrs} value="${esc(setup.login?.name ?? '')}"`)}${field('password', T.password, `type="password" autocomplete="current-password" maxlength="200" required value="${esc(setup.login?.password ?? '')}"`)}
   <div class="trap" aria-hidden="true"><input name="hp_extra" tabindex="-1" autocomplete="off"></div>${message}<button class="btn main">${T.signIn}</button>${docsLink('btn')}</form>${legal()}`;
+// Language and appearance can be chosen before signing in. They are the same settings as later, kept in this browser.
+const LOOK_ICON = { auto: '<circle cx="12" cy="12" r="8"/><path fill="currentColor" d="M12 4a8 8 0 0 1 0 16z"/>', light: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600 7 7M17 17l1.400 1.400M5.600 18.400 7 17M17 7l1.400-1.400"/>', dark: '<path d="M20 14.500A8 8 0 0 1 9.500 4a8 8 0 1 0 10.500 10.500z"/>' };
+const TRANSLATE = '<path d="M3.500 6h10M8.500 4v2M11.500 6c-.8 3.600-3.700 6.500-7 8M5.800 9c1 2.200 3 4 5.200 5M12 20l4.200-10 4.300 10M13.500 17h5.500"/>';
+const loginLooks = () => { const now = theme.get(), name = `${T.theme}: ${themes().find(([k]) => k === now)[1]}`;
+  return `<div class="looks"><button type="button" data-nextlook aria-label="${name}" title="${name}">${icon(LOOK_ICON[now])}</button><label title="${T.language}">${icon(TRANSLATE)}<select data-picklang aria-label="${T.language}">${languages().map(([k, t, lang]) => `<option value="${k}" ${lang ? `lang="${k}"` : ''} ${k === pref ? 'selected' : ''}>${t}</option>`).join('')}</select></label></div>`; };
+// From "auto" the first press shows the other look than the system's, so that every press is seen.
+const nextLook = () => { const other = matchMedia('(prefers-color-scheme: dark)').matches ? ['light', 'dark'] : ['dark', 'light'], all = ['auto', ...other]; return all[(all.indexOf(theme.get()) + 1) % 3]; };
 const legal = () => `<p class="note legal">AGPL-3.0-or-later · <a href="/licenses.txt" target="_blank" rel="noopener">${T.licenses}</a> · <a href="/docs">${T.api.link}</a></p>`;
 const roleName = r => r === 'admin' ? T.admin : T.user;
 const segment = (key, now, options) => `<div class="seg">${options.map(([k, t, lang]) => `<button type="button" data-${key}="${k}" ${lang ? `lang="${k}"` : ''} aria-pressed="${k === now}">${t}</button>`).join('')}</div>`;
@@ -479,10 +536,13 @@ const sketch = k => { const [land, water, road, main] = SKETCH[k]; return `<svg 
 const forAll = () => `<p class="scope">${icon(ICON.users)}${T.st.forAll}</p>`;
 const esriChoice = () => `${opt(T.su.esri, segment('esri', esriOn() ? 'on' : 'off', [['off', T.su.off], ['on', T.su.on]]), T.su.esriNote)}`;
 const currencyChoice = (hint = '') => { const names = new Intl.DisplayNames(T.locale, { type: 'currency' }); return opt(T.su.cur, `<select data-currency aria-label="${T.su.cur}">${Intl.supportedValuesOf('currency').map(c => `<option value="${c}" ${c === currency ? 'selected' : ''}>${c} · ${esc(names.of(c))}</option>`).join('')}</select>`, hint); };
+const addressChoice = () => opt(T.pl.addr, segment('addr', options.addresses ? 'on' : 'off', [['off', T.su.off], ['on', T.su.on]]), T.pl.addrNote);
+// The switch itself is on the page of the places; many look for it here.
+const addressLink = () => opt(T.pl.addr, `<button type="button" class="link" data-go="settings/places" data-to="addresses">${T.pl.unnamedGo}</button>`, T.mp.addrNote(options.addresses));
 const roadChoice = () => opt(T.mp.road, segment('road', options.roads ? 'on' : 'off', [['off', T.su.off], ['on', T.su.on]]), T.mp.roadNote);
 function mapPart() {
   const admin = me.role === 'admin', k = googleKey(), now = provider();
-  return part('', `<div class="providers" role="group" aria-label="${T.mp.title}">${providers().map(p => `<button data-provider="${p}" aria-pressed="${p === now}" ${p === 'google' && !k && !admin ? 'disabled' : ''}>${sketch(p)}<b>${T.mp.name[p]}</b><small>${p === 'google' && !k ? admin ? T.mp.needKey : T.mp.askAdmin : T.mp.about[p]}</small></button>`).join('')}</div><p class="note">${T.mp.where}</p>`, 'div', 'id="maps"') + (admin ? part(T.st.mapServices, `${forAll()}${esriChoice()}${roadChoice()}${message}
+  return part('', `<div class="providers" role="group" aria-label="${T.mp.title}">${providers().map(p => `<button data-provider="${p}" aria-pressed="${p === now}" ${p === 'google' && !k && !admin ? 'disabled' : ''}>${sketch(p)}<b>${T.mp.name[p]}</b><small>${p === 'google' && !k ? admin ? T.mp.needKey : T.mp.askAdmin : T.mp.about[p]}</small></button>`).join('')}</div><p class="note">${T.mp.where}</p>`, 'div', 'id="maps"') + (admin ? part(T.st.mapServices, `${forAll()}${esriChoice()}${roadChoice()}${addressLink()}${message}
   <details class="keybox" ${keyOpen ? 'open' : ''}><summary>${T.mp.key}<span class="sub">${k ? T.mp.isSet(esc(k.slice(-4))) : T.mp.notSet}</span></summary><form data-form="mapkey">${field('google', T.mp.keyLabel, `autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="120" required`)}${message}<div class="row"><button class="btn main">${T.mp.save}</button>${k ? `<button type="button" class="btn danger" data-dropkey>${T.mp.drop}</button>` : ''}</div>
   <ol class="steps">${T.mp.steps(`<a href="https://developers.google.com/maps/documentation/tile/cloud-setup" target="_blank" rel="noopener">Map Tiles API</a>`, `<code>${esc(location.origin)}/*</code>`).map(x => `<li>${x}</li>`).join('')}</ol></form></details>`) : '');
 }
@@ -519,7 +579,7 @@ async function saveLook(b, focus) {
 let places = null, placeMap = null;
 const placePart = () => `${part('', `<p class="note first">${T.pl.about}</p>${places ? places.length ? ownList('places') : note(T.pl.none) : waiting()}<button class="btn more" data-go="settings/place-new">${T.pl.add}</button>`)}
   ${part(T.pl.usual, `<p class="note first">${T.pl.usualAbout}</p>${number('usual', `${T.pl.price} (${currency})`, options.price, 0, T.pl.usualNote)}${message}<button class="btn main">${T.save}</button>`, 'form', 'data-form="usual"')}
-  ${part('', `${opt(T.pl.addr, segment('addr', options.addresses ? 'on' : 'off', [['off', T.su.off], ['on', T.su.on]]), T.pl.addrNote)}${message}`)}`;
+  ${part('', `${addressChoice()}${message}`, 'div', 'id="addresses"')}`;
 const capacityField = () => number('capacity', T.pl.capacity, options.capacity, 10, T.pl.capNote, 'max="300"');
 function placePage(id) {
   if (!places) return waiting();
@@ -533,7 +593,7 @@ const closePlace = () => { if (placeMap) { placeMap.map.remove(); placeMap = nul
 async function drawPlace() {
   closePlace(); const el = $('#placeMap'); if (!el) return;
   const id = el.closest('form').dataset.id, p = places.find(x => x.id === +id);
-  if (!p && !status) { try { status = await get('status'); } catch { /* the map then shows the whole world */ } if ($('#placeMap') !== el) return; }
+  if (!p && !status) { try { status = await get('status'); homeSync = Date.now(); } catch { /* the map then shows the whole world */ } if ($('#placeMap') !== el) return; }
   const at = p ? [p.lat, p.lon] : has(status?.lat) ? [status.lat, status.lon] : null, map = L.map(el, { zoomControl: false }); map.attributionControl.setPrefix(false); map.setView(at ?? [30, 10], at ? 16 : 2); controls(map, true);
   const radius = () => Math.max(10, Math.min(2000, numberOf($('#radius')?.value) || 50)), me = placeMap = { map, at: null };
   const put = q => { me.at = q; if (!me.mark) { me.ring = L.circle(q, { radius: radius(), color: blue(), weight: 2, fillOpacity: .12, interactive: false }).addTo(map); me.mark = L.marker(q, { draggable: true, keyboard: false, icon: L.divIcon({ className: 'trip-no on', iconSize: null, html: '<span>•</span>' }) }).addTo(map).on('drag', e => { const c = e.target.getLatLng(); put([c.lat, c.lng]); }); } me.mark.setLatLng(q); me.ring.setLatLng(q).setRadius(radius()); };
@@ -696,14 +756,14 @@ document.addEventListener('submit', async e => {
 /* charts */
 const nice = m => { if (!(m > 0)) return 1; const p = 10 ** Math.floor(Math.log10(m)); return [1, 1.5, 2, 3, 4, 5, 8, 10].map(x => x * p).find(x => x >= m * 0.9999); };
 let W = 326, H = 170;
-const measure = el => { W = Math.max(260, el.clientWidth); H = wide.matches ? 250 : rail.matches ? 210 : 170; };
+const measure = el => { W = Math.max(260, el.clientWidth); H = wide.matches ? 216 : rail.matches ? 190 : 136; };
 function tip(el, x, val, lab) { const t = el.querySelector('.tip'), b = document.createElement('b'); b.textContent = val; t.replaceChildren(b, lab); t.style.display = 'block'; const w = el.clientWidth, h = t.offsetWidth / 2; t.style.left = Math.max(h, Math.min(w - h, x * w)) + 'px'; t.style.top = '-34px'; }
 const frame = max => [0, .5, 1].map(r => { const y = 14 + (H - 14) * (1 - r), v = max * r; return `<line x1="34" x2="${W}" y1="${y}" y2="${y}" stroke="var(${r ? '--line' : '--base'})"/><text x="28" y="${y + 4}" text-anchor="end">${f(v, Number.isInteger(v) ? 0 : 1)}</text>`; }).join('');
 function drawBars(el, { short: lab, long }, v) {
   measure(el);
-  const W0 = W, top = Math.max(...v), max = nice(top), b = (W - 34) / v.length, w = b > 14 ? Math.min(24, b - 6) : b * .62;
+  const W0 = W, top = Math.max(...v), max = nice(top), b = (W - 34) / v.length, w = Math.min(64, b * .72);
   const every = Math.ceil((Math.max(...lab.map(l => l.length)) * 6.6 + 6) / b); // leave out labels that would touch
-  el.innerHTML = `<svg viewBox="0 0 ${W} ${H + 22}">${frame(max)}${v.map((n, i) => { const x = 34 + b * i + (b - w) / 2, h = (H - 14) * n / max, y = H - h, r = Math.min(4, h); return `<g tabindex="0" role="img" aria-label="${long[i]} ${f(n, 1)} ${U.distU}" data-i="${i}"><rect x="${34 + b * i}" y="0" width="${b}" height="${H}" fill="transparent"/>${n > 0 ? `<path d="M${x} ${H}V${y + r}q0-${r} ${r}-${r}h${w - 2 * r}q${r} 0 ${r} ${r}V${H}Z" fill="var(--blue)"/>` : ''}${n === top ? `<text class="lab" x="${x + w / 2}" y="${y - 5}" text-anchor="middle">${f(n)}</text>` : ''}<text x="${x + w / 2}" y="${H + 18}" text-anchor="middle">${i % every ? '' : lab[i]}</text></g>`; }).join('')}</svg><div class="tip"></div>`;
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H + 22}">${frame(max)}${v.map((n, i) => { const x = 34 + b * i + (b - w) / 2, h = (H - 14) * n / max, y = H - h, r = Math.min(4, h, w / 2); return `<g tabindex="0" role="img" aria-label="${long[i]} ${f(n, 1)} ${U.distU}" data-i="${i}"><rect x="${34 + b * i}" y="0" width="${b}" height="${H}" fill="transparent"/>${n > 0 ? `<path d="M${x} ${H}V${y + r}q0-${r} ${r}-${r}h${w - 2 * r}q${r} 0 ${r} ${r}V${H}Z" fill="var(--blue)"/>` : ''}<text x="${x + w / 2}" y="${H + 18}" text-anchor="middle">${i % every ? '' : lab[i]}</text></g>`; }).join('')}</svg><div class="tip"></div>`;
   el.querySelectorAll('g[data-i]').forEach(g => { const i = +g.dataset.i, on = () => tip(el, (34 + b * (i + .5)) / W0, `${f(v[i], 1)} ${U.distU}`, long[i]), off = () => { el.querySelector('.tip').style.display = 'none'; }; g.onpointerenter = on; g.onpointerdown = on; g.onfocus = on; g.onpointerleave = off; g.onblur = off; });
 }
 
@@ -719,18 +779,51 @@ function drawHomeMap(slot, at) {
   if (homeMap && (homeMap.wide !== wide.matches || homeMap.look !== look)) { homeMap.map.remove(); homeMap = null; }
   if (!homeMap) {
     const el = document.createElement('div'); el.className = 'map'; el.id = 'homeMap'; slot.replaceWith(el);
-    const map = L.map(el, wide.matches ? { zoomControl: false } : still); map.attributionControl.setPrefix(false); map.setView(at, 15); const layers = controls(map, wide.matches);
-    homeMap = { el, map, at, look, layers, wide: wide.matches, mark: dot(at).addTo(map) }; return;
+    const map = L.map(el, { zoomControl: false, scrollWheelZoom: wide.matches });
+    map.attributionControl.setPrefix(false); map.setView(at, 15);
+    const layers = controls(map, wide.matches);
+    const halo = L.circleMarker(at, { radius: 29, stroke: false, fillColor: blue(), fillOpacity: .16, interactive: false }).addTo(map);
+    const mark = dot(at, 9).setStyle({ weight: 3 }).addTo(map);
+    const centre = L.control({ position: 'bottomright' });
+    centre.onAdd = () => {
+      const button = L.DomUtil.create('button', 'vehicle-centre');
+      button.setAttribute('aria-label', T.ck.recentre); button.title = T.ck.recentre;
+      button.innerHTML = icon('<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>');
+      L.DomEvent.disableClickPropagation(button);
+      button.onclick = () => { map.setView(mark.getLatLng(), 15, { animate: false }); homeMap.following = true; };
+      return button;
+    };
+    centre.addTo(map);
+    homeMap = { el, map, at, look, layers, wide: wide.matches, mark, halo, following: true };
+    map.on('dragstart zoomstart', () => { homeMap.following = false; });
+    return;
   }
-  homeMap.mark.setStyle({ fillColor: blue() }); homeMap.layers.sync();
-  slot.replaceWith(homeMap.el); homeMap.map.invalidateSize({ pan: false });
-  if (homeMap.at[0] !== at[0] || homeMap.at[1] !== at[1]) { homeMap.at = at; homeMap.mark.setLatLng(at); homeMap.map.setView(at, homeMap.map.getZoom(), { animate: false }); }
+  const { el, map, layers, mark, halo, following } = homeMap;
+  mark.setStyle({ fillColor: blue() }); halo.setStyle({ fillColor: blue() }); layers.sync();
+  slot.replaceWith(el); map.invalidateSize({ pan: false });
+  if (homeMap.at[0] !== at[0] || homeMap.at[1] !== at[1]) {
+    homeMap.at = at; mark.setLatLng(at); halo.setLatLng(at);
+    if (following) map.setView(at, map.getZoom(), { animate: false });
+  }
 }
 function drawRoute(el, points) {
   const p = points.filter(x => has(x.lat) && has(x.lon)).map(x => [x.lat, x.lon]);
   if (!p.length) return;
   routeMap = L.map(el, wide.matches ? { zoomControl: false } : { ...still, dragging: !L.Browser.mobile, touchZoom: true, doubleClickZoom: true }); routeMap.attributionControl.setPrefix(false);
   const line = L.polyline(p, { color: blue(), weight: 4 }); routeMap.fitBounds(line.getBounds(), { padding: [22, 22], maxZoom: 16 }); controls(routeMap, wide.matches); edge(routeMap, p, 7); line.addTo(routeMap); dot(p[0], 5).addTo(routeMap); dot(p.at(-1)).addTo(routeMap);
+}
+
+// Where one charge or stay was. Like the home map it is kept while the page around it is written anew.
+const pointSlot = (p, colour) => `<div id="pointSlot" data-lat="${p.lat}" data-lon="${p.lon}" data-colour="${colour}"></div>`;
+let pointMap = null;
+const closePoint = () => { if (pointMap) { pointMap.map.remove(); pointMap = null; } };
+function drawPoint() {
+  const slot = $('#pointSlot'); if (!slot) { if (pointMap && !view.contains(pointMap.el)) closePoint(); return; }
+  const { lat, lon, colour } = slot.dataset, at = [+lat, +lon], look = `${lat} ${lon} ${colour} ${provider()} ${isDark()} ${T.locale} ${wide.matches}`;
+  if (pointMap?.look === look) { slot.replaceWith(pointMap.el); pointMap.map.invalidateSize({ pan: false }); pointMap.layers.sync(); return; }
+  closePoint(); const el = document.createElement('div'); el.className = 'map'; el.id = 'pointMap'; slot.replaceWith(el);
+  const map = L.map(el, wide.matches ? { zoomControl: false } : { ...still, dragging: !L.Browser.mobile, touchZoom: true, doubleClickZoom: true }); map.attributionControl.setPrefix(false); map.setView(at, 15);
+  const layers = controls(map, wide.matches); dot(at, 9).setStyle({ fillColor: getComputedStyle(document.documentElement).getPropertyValue(`--${colour}`).trim() }).addTo(map); pointMap = { el, map, look, layers };
 }
 
 // Without an answer the maps of OpenStreetMap and a default car are used.
@@ -758,7 +851,7 @@ async function finishSignIn() {
   try { connectedTo(await send('signedin', { back })); } catch (e) { say(reason(e), false); }
 }
 // Names and prices appear on every page, so what was loaded before is dropped.
-function forget() { status = null; lists = {}; stat = {}; routes = {}; details = new Map(); }
+function forget() { status = null; homeSync = null; lists = {}; stat = {}; routes = {}; details = new Map(); }
 let options = { capacity: null, addresses: false };
 function applyOptions(o) { options = o; if (o.esri !== esriOn() && homeMap) { homeMap.map.remove(); homeMap = null; } setGoogleKey(o.google); allowEsri(o.esri); currency = o.currency; }
 // "Do this later" is remembered in this browser, so the steps do not come back with every visit.
@@ -778,20 +871,22 @@ async function loadChecks() {
   if (!inSetup() || !me || view.querySelector('[data-form=source] input[name=token]')?.value) return; // nobody likes to paste twice
   if (setupStep > 2 && now() !== before) { const f = document.activeElement?.dataset?.setup; draw(); if (f) $(`[data-setup="${f}"]`)?.focus({ preventScroll: true }); }
 }
-const drawSetup = () => setupPage({ step: me ? setupStep : 1, T, checks, source, opt, segment, field, nameAttrs, message, legal, langs: { now: pref, all: languages() }, theme: { now: theme.get(), all: themes() }, units: unitChoices(), shared: me ? forAll() + currencyChoice(T.su.curHint) + esriChoice() : '', capacity: me ? capacityField() : '' });
+const drawSetup = () => setupPage({ step: me ? setupStep : 1, T, checks, source, opt, segment, field, nameAttrs, message, legal, langs: { now: pref, all: languages() }, theme: { now: theme.get(), all: themes() }, units: unitChoices(), shared: me ? forAll() + currencyChoice(T.su.curHint) + esriChoice() + addressChoice() : '', capacity: me ? capacityField() : '' });
 
 /* navigation: the address after # is the page, so the phone's back gesture works */
 const TABS = ['home', 'cockpit', 'drives', 'parking', 'charges', 'stats', 'users', 'database', 'settings'], ADMIN_TABS = ['users', 'database'], tabs = () => TABS.filter(k => !ADMIN_TABS.includes(k) || me?.role === 'admin');
 const isOwn = tab => tab === 'home' || tab === 'settings' || ADMIN_TABS.includes(tab); // pages without a period
-const page = () => { const [t, id] = location.hash.replace(/^#\/?/, '').split('/'); const admin = me?.role === 'admin', ok = t === 'settings' ? OWN_SECTIONS.includes(id) || admin && (ADMIN_SECTIONS.includes(id) || /^place-(new|\d+)$/.test(id ?? '')) : t === 'users' ? /^(new|\d+)$/.test(id ?? '') : t === 'database' ? isView(id) : (t === 'drives' || t === 'charges') && /^\d+$/.test(id ?? ''); return { tab: tabs().includes(t) ? t : 'home', id: ok ? id : null }; };
+const page = () => { const [t, id] = location.hash.replace(/^#\/?/, '').split('/'); const admin = me?.role === 'admin', ok = t === 'settings' ? OWN_SECTIONS.includes(id) || admin && (ADMIN_SECTIONS.includes(id) || /^place-(new|\d+)$/.test(id ?? '')) : t === 'users' ? /^(new|\d+)$/.test(id ?? '') : t === 'database' ? isView(id) : isList(t) && /^\d+$/.test(id ?? ''); return { tab: tabs().includes(t) ? t : 'home', id: ok ? id : null }; };
 const scroll = new Map();
 const banner = () => offline ? `<div class="banner" role="status"><span>${T.stale}</span><button class="btn" data-reload>${T.reload}</button></div>` : '';
-const isList = tab => tab === 'drives' || tab === 'charges';
-// On a large screen the list and one record are shown side by side; without a choice, the newest one.
-const recordId = ({ tab, id }) => id ?? (wide.matches && isList(tab) ? lists[listKey(tab)]?.items[0]?.id ?? null : null);
+const isList = tab => tab === 'drives' || isMap(tab);
+// On a large screen the list and one record are shown side by side; without a choice, the newest drive or the map with all places.
+const recordId = ({ tab, id }) => id ?? (wide.matches && tab === 'drives' ? lists[listKey(tab)]?.items[0]?.id ?? null : null);
 const waiting = () => offline ? `<div class="empty">${T.failed}<br><br><button class="btn" data-reload>${T.reload}</button></div>` : `<div class="skel" role="status" aria-label="${T.loading}"><i></i><i></i><i></i><i></i></div>`;
-const listPage = tab => `${chooser(T[tab])}<div id="statBody">${lists[listKey(tab)] ? { drives, charges, parking }[tab]() : waiting()}</div>`;
-function recordPage(tab, d) {
+const listHead = tab => `${chooser(T[tab])}<div id="kpis">${kpis()}</div>`;
+const listPage = tab => `${listHead(tab)}${placeBox(tab)}<div id="statBody">${lists[listKey(tab)] ? { drives, charges, parking }[tab]() : waiting()}</div>`;
+function recordPage(tab, d, id) {
+  if (tab === 'parking') { const p = stayOf(id); if (p) return stayDetail(p, d); if (d) d = 'missing'; }
   if (!d) return waiting();
   if (d === 'missing') return (wide.matches ? '' : back(tab, T[tab])) + empty(T.missing);
   return { drives: driveDetail, charges: chargeDetail }[tab](d);
@@ -799,7 +894,7 @@ function recordPage(tab, d) {
 
 function drawCharts() {
   const { tab } = page(), bars = $('#bars');
-  if (isList(tab)) drawCurves(view, tab, details.get(tab + '/' + recordId(page()))); else if (tab === 'parking') showStay();
+  if (isList(tab)) drawCurves(view, tab, details.get(tab + '/' + recordId(page())));
   if (bars) { const s = stat[statKey()]; drawBars(bars, barLabels(s), s.bars.map(U.dist)); }
 }
 
@@ -810,14 +905,14 @@ function draw() {
   const inCockpit = !!me && !wizard && page().tab === 'cockpit';
   $('.app').classList.toggle('cockpit', inCockpit);
   if (!inCockpit) { $('.app').classList.remove('immersive'); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }
-  if (!me || wizard) { closeDates(); closeTrips(); closeSpots(); closeStays(); closePark(); closePlace(); nav.innerHTML = ''; if (routeMap) { routeMap.remove(); routeMap = null; } const typed = [...view.querySelectorAll('[data-form=setup] input')].map(i => i.value); // kept when the language changes
-    view.innerHTML = `<div class="pane">${wizard ? drawSetup() : me === null ? login() : waiting()}</div>`; view.querySelectorAll('[data-form=setup] input').forEach((i, n) => { i.value = typed[n] ?? ''; }); return; }
+  if (!me || wizard) { closeDates(); closeTrips(); closeSpots(); closeStays(); closeBig(); closePoint(); closePlace(); nav.innerHTML = ''; if (routeMap) { routeMap.remove(); routeMap = null; } const form = view.querySelector('[data-form=setup],[data-form=login]')?.dataset.form, inputs = () => [...view.querySelectorAll(`[data-form=${form}] input`)], typed = form ? inputs().map(i => i.value) : []; // kept when the language changes
+    view.innerHTML = `<div class="pane">${wizard ? drawSetup() : me === null ? login() : waiting()}</div>`; if (form) inputs().forEach((i, n) => { i.value = typed[n] ?? ''; }); return; }
   const p = page(), { tab } = p, id = recordId(p), d = id && details.get(tab + '/' + id);
   const focus = document.activeElement?.closest?.('[data-go]')?.dataset.go;
   nav.setAttribute('aria-label', T.mainNav);
   view.dataset.tab = tab;
   nav.innerHTML = `<a class="brand" href="${SITE}" target="_blank" rel="noopener noreferrer" aria-label="Nikolane">${LOCKUP}${MARK}</a>` + tabs().map(k => `<button data-go="${k}" ${k === (!rail.matches && (tab === 'settings' || ADMIN_TABS.includes(tab)) ? 'home' : tab) ? 'aria-current="page"' : ''}><span class="pill">${icon(ICON[k])}</span><span class="name">${T[k]}</span></button>`).join('') + docsLink();
-  if (routeMap) { routeMap.remove(); routeMap = null; } closeTrips(); closeSpots(); closeStays(); closePark(); closePlace();
+  if (routeMap) { routeMap.remove(); routeMap = null; } closeTrips(); closeSpots(); closeStays(); closeBig(); closePlace(); if (!isMap(tab)) closePoint();
   if (tab === 'cockpit') {
     view.innerHTML = '<div class="pane ck-pane" data-scroll="cockpit"></div>';
     ck = cockpit(view.firstChild, { app: T, f, dur, clock: t => time(t), eur, date: t => dated(t, { day: 'numeric', month: 'short' }), get, send, reason, user: me.id }); return;
@@ -831,9 +926,9 @@ function draw() {
   let html;
   if (noCar && !isOwn(tab)) html = pane(tab, `${banner()}<h1>${T[tab]}</h1>${noCarYet()}`);
   else if (isList(tab)) {
-    if (wide.matches) html = `<div class="top">${banner()}${chooser(T[tab])}</div><div class="split">${pane(tab, `<div id="statBody">${lists[listKey(tab)] ? { drives, charges }[tab]() : waiting()}</div>`, 'side')}${pane(openItem ?? 'none', id ? recordPage(tab, d) : '', 'record')}</div>`;
-    else html = pane(p.id ? `${tab}/${p.id}` : tab, banner() + (p.id ? recordPage(tab, d) : listPage(tab)));
-  } else if (tab === 'parking') html = pane('parking', banner() + listPage(tab));
+    if (wide.matches) html = `<div class="top">${banner()}${listHead(tab)}</div><div class="split">${pane(tab, `<div id="statBody">${lists[listKey(tab)] ? { drives, charges, parking }[tab]() : waiting()}</div>`, 'side')}${isMap(tab) ? pane(openItem ?? 'none', `${placeBox(tab)}<div id="placeRecord">${id ? recordPage(tab, d, id) : ''}</div>`, `record atlas ${id ? '' : 'whole'}`) : pane(openItem ?? 'none', id ? recordPage(tab, d) : '', 'record')}</div>`;
+    else html = pane(p.id ? `${tab}/${p.id}` : tab, banner() + (p.id ? recordPage(tab, d, p.id) : listPage(tab)));
+  }
   else if (tab === 'home') html = status ? home() : pane('home', waiting());
   else if (tab === 'settings') html = pane(p.id ? 'settings/' + p.id : 'settings', banner() + settings(p.id), wide.matches ? '' : 'narrow');
   else if (tab === 'users') html = pane(p.id ? 'users/' + p.id : 'users', banner() + usersPage(p.id), wide.matches || !p.id ? 'userspane' : 'narrow');
@@ -841,15 +936,15 @@ function draw() {
   view.innerHTML = html;
   if (tab === 'home' && status && offline) view.querySelector('.pane').insertAdjacentHTML('afterbegin', banner());
   const record = $('.record'); if (record) record.shows = d || null;
-  showPeriod(); drawCharts(); drawTrips(); drawSpots(); drawStays(); drawRecordMap(); drawPark(); drawPlace(); drawFoot(); drawOwnLists();
+  drawCharts(); drawTrips(); drawSpots(); drawStays(); drawRecordMap(); drawBig(); drawPlace(); drawFoot(); drawOwnLists();
   const slot = $('#mapSlot');
   if (slot) drawHomeMap(slot, [status.lat, status.lon]);
   view.querySelectorAll('[data-scroll]').forEach(e => { e.scrollTop = scroll.get(e.dataset.scroll) ?? 0; });
-  seek();
+  seek(); seekPart();
   if (focus) document.querySelector(`[data-go="${focus}"]`)?.focus({ preventScroll: true });
 }
 
-const snapshot = p => { const id = recordId(p); return JSON.stringify([offline, noCar, p.tab === 'home' ? status : p.tab === 'stats' ? stat[statKey()] : p.tab === 'settings' ? [users?.length, places] : p.tab === 'users' ? p.id ? users?.map(u => [u.id, u.name, u.role]) : users :  lists[listKey(p.tab)], p.tab === 'parking' ? details.get('parking/' + openPark) : id && details.get(p.tab + '/' + id)]); };
+const snapshot = p => { const id = recordId(p); return JSON.stringify([offline, noCar, p.tab === 'home' ? status : p.tab === 'stats' ? stat[statKey()] : p.tab === 'settings' ? [users?.length, places] : p.tab === 'users' ? p.id ? users?.map(u => [u.id, u.name, u.role]) : users :  lists[listKey(p.tab)], id && details.get(p.tab + '/' + id)]); };
 async function loadRecord(tab, id) {
   try { details.set(`${tab}/${id}`, await get(`${tab}/${id}`)); }
   catch (e) { if (!(e instanceof Missing)) throw e; details.set(`${tab}/${id}`, 'missing'); }
@@ -868,23 +963,22 @@ const getCars = async path => { const r = await get(path); if (r.car === null) t
 // turning: only another page of the list is wanted, the open record stays as it is
 async function load(turning = false) {
   if (!me || inSetup() || ['cockpit', 'database'].includes(page().tab)) return; // these load their own data
-  const at = epoch, p = page(), { tab, id } = p, per = statKey(), seek = tab === 'parking' ? seekPark : null, before = snapshot(p), wasOffline = offline, hadNone = noCar;
+  const at = epoch, p = page(), { tab, id } = p, per = statKey(), seek = isMap(tab) ? seekItem : null, before = snapshot(p), wasOffline = offline, hadNone = noCar;
   try {
-    if (tab === 'home') { status = await get('status'); noCar = !status.car; }
+    if (tab === 'home') { status = await get('status'); homeSync = Date.now(); noCar = !status.car; }
     else if (tab === 'settings') { if (me.role === 'admin') [users, places] = await Promise.all([get('users'), get('places')]); }
     else if (tab === 'users') users = await get('users');
     else if (tab === 'stats') { stat[per] = await getCars('stats?' + per); chosen.today = stat[per].today; noCar = false; }
     else {
-      const k = `${tab}?${per}`, size = pageSize(), pages = paged(), was = pageNo[k], at = seek ?? (pages && !was ? id : null), part = `&size=${size}${(at ?? null) !== null ? `&at=${at}` : was ? `&page=${was}` : ''}`;
+      const k = `${tab}?${per}`, size = pageSize(), pages = paged(), was = pageNo[k], at = seek ?? (pages && !was || tab === 'parking' && id && !stayOf(id) ? id : null), part = `&size=${size}${(at ?? null) !== null ? `&at=${at}` : was ? `&page=${was}` : ''}`;
       const list = async () => {
         let l = await getCars(k + part); const old = lists[k]; noCar = false; if (size !== pageSize() || pages !== paged() || was !== pageNo[k]) return;
-        if (pages || has(seek)) pageNo[k] = l.page; if (l.today) chosen.today = l.today;
+        if (pages || has(at)) pageNo[k] = l.page; if (l.today) chosen.today = l.today;
         // On touch screens the parts loaded before stay, unless something was added.
         if (!pages && old?.items.length > size && l.items[0]?.id === old.items[0]?.id && l.sum?.n === old.sum?.n) l = tab === 'parking' ? { ...l, items: [...l.items, ...old.items.slice(l.items.length)], more: old.more } : old;
         if (JSON.stringify(l) !== JSON.stringify(old)) lists[k] = l;
       };
-      if (tab === 'parking') { await list(); if (details.get('parking/' + openPark)?.to === null) await loadRecord(tab, openPark); } // it goes on
-      else if (!wide.matches) await (id ? loadRecord(tab, id) : list());
+      if (!wide.matches) await Promise.all([!id || tab === 'parking' && !stayOf(id)?.to ? list() : null, id ? loadRecord(tab, id) : null]); // a stay is in the list only, and the last one goes on
       else if (id) await Promise.all([list(), turning && details.has(`${tab}/${id}`) ? null : loadRecord(tab, id)]);
       else { await list(); const first = page().tab === tab && per === statKey() && recordId(p); if (first) await loadRecord(tab, first); }
     }
@@ -895,12 +989,16 @@ async function load(turning = false) {
   // Redraw only when something changed, so an open table or a chart in use is left alone.
   if (snapshot(p) !== before) { if ($('#statBody') && offline === wasOffline && noCar === hadNone) drawBody(); else draw(); }
   else if (tab === 'home' && status) refreshAges();
-  if (seek !== null && seekPark === seek) seekPark = null; // it is not in this period
+  if (seek !== null && seekItem === seek) seekItem = null; // it is not in this period
   if (tab === 'stats') await loadTrips(per);
   if (at === epoch) askAgain(page());
 }
 // "Parked for ..." keeps counting even when the car sends nothing new.
-function refreshAges() { const e = $('#since'); if (e && status.since) e.textContent = sinceText(status); }
+function refreshAges() {
+  const e = $('#since'), sync = $('#homeSync');
+  if (e && status.since) e.textContent = sinceText(status);
+  if (sync) sync.textContent = syncTime();
+}
 
 view.addEventListener('scroll', e => { const k = e.target.dataset?.scroll; if (k) scroll.set(k, e.target.scrollTop); }, { passive: true, capture: true });
 // The cars show an own colour while it is being picked; it is saved once it is chosen.
@@ -909,12 +1007,19 @@ view.addEventListener('change', e => {
   if (e.target.id === 'pagesize') setSize(e.target.value);
   if (e.target.name === 'kind' && e.target.closest('[data-form=source]')) sourceForm().kind = e.target.value;
   if ('usecar' in e.target.dataset) send('usecar', { key: e.target.value }).then(r => { source = r; forget(); draw(); load(); }, x => { e.target.value = source.car; const m = view.querySelector('.msg'); if (m) m.textContent = reason(x); });
+  if ('picklang' in e.target.dataset) { chooseLang(e.target.value); draw(); $('[data-picklang]')?.focus(); return; }
   if ('zone' in e.target.dataset) saveZone(e.target.value || null);
   if ('currency' in e.target.dataset) saveOption({ currency: e.target.value }, '[data-currency]'); if ('ownpaint' in e.target.dataset) saveLook({ model: look().model, colour: e.target.value.toLowerCase() }, '[data-ownpaint]'); });
 document.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
-  if (d.go) { if (location.hash === '#' + d.go) view.querySelector('.pane')?.scrollTo({ top: 0 }); else location.hash = d.go; }
-  else if (d.lang) { pref = d.lang; store.set(pref); setLang(); draw(); $(`[data-lang="${pref}"]`)?.focus(); }
+  if (d.go) {
+    partTo = d.to ?? null;
+    if (page().tab === 'stats' && d.go.split('/')[0] === 'charges') { choice = period(); leaveRecord(); }
+    if (location.hash === '#' + d.go && b.matches('.side .item') && isMap(page().tab)) location.hash = page().tab; // a second click takes the choice back
+    else if (location.hash === '#' + d.go) view.querySelector('.pane')?.scrollTo({ top: 0 }); else location.hash = d.go;
+  }
+  else if ('nextlook' in d) { theme.set(nextLook()); draw(); $('[data-nextlook]')?.focus(); }
+  else if (d.lang) { chooseLang(d.lang); draw(); $(`[data-lang="${pref}"]`)?.focus(); }
   else if (d.theme) { theme.set(d.theme); draw(); $(`button[data-theme="${d.theme}"]`)?.focus(); }
   else if (d.provider) {
     if (d.provider === 'google' && !googleKey()) { keyOpen = true; draw(); $('#google')?.focus(); return; }
@@ -965,25 +1070,23 @@ document.addEventListener('click', async e => {
     b.disabled = true;
     try { users = await send('users/' + d.remove, {}, 'DELETE'); flashNext = T.us.dropped; location.hash = 'users'; } catch (x) { b.disabled = false; const m = view.querySelector('.msg'); if (m) m.textContent = reason(x); }
   }
+  else if ('reportDate' in d) reportCalendar(period() !== 'day');
   else if (d.period) {
-    // The first own range starts with the days shown just before.
-    if (d.period === 'custom' && !chosen.from) { const s = current(); chosen.from = s?.from ?? addDays(today(), -6); chosen.to = s?.to ?? today(); }
-    choice = d.period; leaveRecord(); draw(); load(); $(`[data-period="${d.period}"]`)?.focus({ preventScroll: true }); showPeriod();
-    if (d.period === 'custom') openDates();
+    if (d.period === 'custom') return reportCalendar(true);
+    choice = d.period; leaveRecord(); draw(); load(); $(`[data-period="${d.period}"]`)?.focus({ preventScroll: true });
   }
   else if ('kpis' in d) { allKpis = !allKpis; $('#kpis').innerHTML = kpis(); $('[data-kpis]')?.focus({ preventScroll: true }); }
-  else if (d.stay) { openPark = seekPark = +d.stay; location.hash = 'parking'; }
-  else if ('newest' in d) { pageNo = {}; delete lists[listKey('parking')]; draw(); load(); }
-  else if (d.park) { openPark = openPark === +d.park ? null : +d.park; drawBody(); if (parkMap) { if (openPark === null) parkMap.show(null); else markPark(); } }
+  else if ('newest' in d) { pageNo = {}; delete lists[listKey(page().tab)]; draw(); load(); }
   else if (d.size) setSize(String(pageSize() + Number(d.size)));
   else if (d.step) pickDate({ day: addDays(chosen.day ?? today(), +d.step) });
-  else if ('dates' in d) openDates();
   else if ('reload' in d) location.reload();
 });
 addEventListener('hashchange', () => {
   if (takeBrought()) { if (me) { draw(); finishSignIn(); } return; }
   const { tab, id } = page(), k = listKey(tab); if (id && isList(tab) && lists[k] && !lists[k].items.some(x => x.id === +id)) delete pageNo[k]; // the list then shows the page with this record
-  flash = flashNext; flashNext = ''; closeDates(); draw(); load();
+  flash = flashNext; flashNext = ''; closeDates();
+  if (wide.matches && isMap(tab) && view.dataset.tab === tab && $('#placeBox') && current()) drawBody(); else draw(); // the map stays and moves to the place, or back to all places
+  load();
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (moved() && me && !inSetup()) newZone(); load(); });
 setInterval(() => { loadChecks(); loadSource(); }, 3000);
@@ -993,7 +1096,7 @@ for (const q of [wide, rail]) q.addEventListener('change', () => { draw(); load(
 let lastWidth = 0;
 // What was typed takes the form of the language as soon as the field is left or sent.
 document.addEventListener('change', e => { if (e.target.matches?.('input[inputmode=decimal]')) { const n = numberOf(e.target.value); if (typeof n === 'number') e.target.value = decimalText(n, T.locale); } });
-new ResizeObserver(([e]) => { const w = Math.round(e.contentRect.width); if (w !== lastWidth) { lastWidth = w; drawCharts(); homeMap?.map.invalidateSize({ pan: false }); tripMap?.resize(); spotMap?.resize(); stayMap?.resize(); parkMap?.resize(); routeMap?.invalidateSize({ pan: false }); } }).observe(view);
+new ResizeObserver(([e]) => { const w = Math.round(e.contentRect.width); if (w !== lastWidth) { lastWidth = w; drawCharts(); homeMap?.map.invalidateSize({ pan: false }); tripMap?.resize(); spotMap?.resize(); stayMap?.resize(); bigMap?.resize(); pointMap?.map.invalidateSize({ pan: false }); routeMap?.invalidateSize({ pan: false }); } }).observe(view);
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => draw());
 takeBrought(); setLang(); draw();
 try {

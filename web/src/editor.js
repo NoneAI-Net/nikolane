@@ -84,6 +84,7 @@ export default function createEditor(o) {
   let bar, side, views = [], drag = null;
   const el = id => board.get(id), item = () => E.list.find(w => w.id === E.sel), typeName = t => W.type[t];
   function open(d) {
+    o.beforeEdit(); // A recovered draft needs the professional grid visible before measuring it.
     const r = grid.getBoundingClientRect(); native = { scr: screenNow(), w: r.width, h: r.height };
     draft = E = { user, undo: [], redo: [], dirty: false, scr: screenNow(), sel: null, orig: { name: d.name, data: clone(d.data) }, ...d }; E.list = withIds(listOf(E.data, E.scr)); E.sel = null;
     document.querySelector('.app').classList.add('ck-editing'); ck.classList.add('editing');
@@ -97,7 +98,7 @@ export default function createEditor(o) {
   function leave() {
     for (const v of views) v.close(); views = []; E = draft = null; kept.set(null); bar.remove(); side.remove(); stage.removeEventListener('pointerdown', down); stage.removeEventListener('keydown', keys); stage.removeEventListener('focusin', focused);
     document.querySelector('.app').classList.remove('ck-editing'); ck.classList.remove('editing'); grid.removeAttribute('style'); stage.classList.remove('grid-on'); board.close(); show(now?.data ?? DEFAULT);
-    ck.querySelector('[data-act=layouts]').focus({ preventScroll: true });
+    ck.querySelector(ck.classList.contains('simple') ? '.ck-choice select' : '[data-act=layouts]').focus({ preventScroll: true });
   }
   // The arrangement is drawn at its real size and scaled down to the room there is.
   function fit() {

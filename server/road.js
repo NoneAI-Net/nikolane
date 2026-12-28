@@ -1,6 +1,6 @@
 // The road to the destination of the car's navigation, for the Cockpit's map. The car tells only where it is going, not
 // how, so a routing service (OSRM) is asked. That tells the service the position and the destination, therefore only if
-// the administrator allows it, and only while somebody is looking.
+// the administrator allows it, and only while a page of the web app is looking. The apps find the road themselves.
 import { simplify } from './track.js';
 import { metres, onward } from './geo.js';
 

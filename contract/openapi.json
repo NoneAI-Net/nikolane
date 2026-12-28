@@ -650,6 +650,17 @@
     "summary": "Live values as a stream",
     "description": "Server-sent events that stay open. The first message has every known value, later ones only what changed; every 15 seconds comes one without values as a sign of life.",
     "x-role": "user",
+    "parameters": [
+     {
+      "name": "road",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      },
+      "description": "1: also send `road`, the way to the destination, if an administrator allows it. The web app does; the server asks the routing service only for those who want it"
+     }
+    ],
     "responses": {
      "200": {
       "description": "OK",
@@ -6496,6 +6507,18 @@
       ],
       "description": "Minutes"
      },
+     "lat": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "lon": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
      "place": {
       "type": [
        "string",
@@ -6527,6 +6550,8 @@
      "start_level",
      "end_level",
      "duration_min",
+     "lat",
+     "lon",
      "place",
      "peak_kw",
      "dc",
@@ -6620,7 +6645,7 @@
      "items": {
       "type": "array",
       "items": {
-       "$ref": "#/components/schemas/Charge"
+       "$ref": "#/components/schemas/ChargeItem"
       },
       "description": "Newest first"
      },
@@ -6639,6 +6664,16 @@
      "more": {
       "type": "boolean",
       "description": "Whether more follow"
+     },
+     "placesTotal": {
+      "type": "integer"
+     },
+     "places": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/ChargePlace"
+      },
+      "description": "Most energy first"
      }
     },
     "required": [
@@ -6650,6 +6685,213 @@
      "pages",
      "total",
      "more"
+    ]
+   },
+   "ChargeItem": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "start_date": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "end_date": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time",
+      "description": "null while charging"
+     },
+     "kwh": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Energy added"
+     },
+     "cost": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "In the currency of the options"
+     },
+     "standard": {
+      "type": "boolean",
+      "description": "Cost worked out with the default price"
+     },
+     "start_level": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "%"
+     },
+     "end_level": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "%"
+     },
+     "duration_min": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "Minutes"
+     },
+     "lat": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "lon": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "place": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "peak_kw": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "kW"
+     },
+     "dc": {
+      "type": "boolean",
+      "description": "Fast charging with direct current"
+     },
+     "partial": {
+      "type": "boolean"
+     },
+     "no": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "Number of its place in places"
+     }
+    },
+    "required": [
+     "id",
+     "start_date",
+     "end_date",
+     "kwh",
+     "cost",
+     "standard",
+     "start_level",
+     "end_level",
+     "duration_min",
+     "lat",
+     "lon",
+     "place",
+     "peak_kw",
+     "dc",
+     "partial",
+     "no"
+    ]
+   },
+   "ChargePlace": {
+    "type": "object",
+    "properties": {
+     "no": {
+      "type": "integer"
+     },
+     "at": {
+      "type": "array",
+      "prefixItems": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "number"
+       }
+      ],
+      "minItems": 2,
+      "maxItems": 2
+     },
+     "place": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "last": {
+      "type": "integer",
+      "description": "Newest charge"
+     },
+     "n": {
+      "type": "integer"
+     },
+     "kwh": {
+      "type": "number"
+     },
+     "cost": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "min": {
+      "type": "number",
+      "description": "Minutes"
+     },
+     "price": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Average price per kWh"
+     },
+     "peak": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "kW"
+     },
+     "dc": {
+      "type": "number",
+      "description": "kWh charged with direct current"
+     },
+     "efficiency": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Added energy of what left the plug, in %"
+     },
+     "paid": {
+      "type": "integer",
+      "description": "Charges with a cost"
+     }
+    },
+    "required": [
+     "no",
+     "at",
+     "place",
+     "last",
+     "n",
+     "kwh",
+     "cost",
+     "min",
+     "price",
+     "peak",
+     "dc",
+     "efficiency",
+     "paid"
     ]
    },
    "ChargeDetail": {
@@ -6709,6 +6951,18 @@
       ],
       "description": "Minutes"
      },
+     "lat": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "lon": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
      "place": {
       "type": [
        "string",
@@ -6762,6 +7016,8 @@
      "start_level",
      "end_level",
      "duration_min",
+     "lat",
+     "lon",
      "place",
      "peak_kw",
      "dc",
@@ -7520,6 +7776,17 @@
      "chargeMin": {
       "type": "number"
      },
+     "paid": {
+      "type": "integer",
+      "description": "Charges with a known cost, including free charges"
+     },
+     "unpriced": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/SpotCharge"
+      },
+      "description": "Up to five newest charges without a known cost"
+     },
      "spots": {
       "type": "array",
       "items": {
@@ -7572,6 +7839,8 @@
      "cost",
      "charges",
      "chargeMin",
+     "paid",
+     "unpriced",
      "spots",
      "spotsTotal",
      "bars",
@@ -7996,7 +8265,7 @@
       "description": "Milliseconds since the newest value"
      },
      "v": {
-      "description": "Changed values by name; the first message has all of them. `road` is the likely way to the destination as [lat, lon] points"
+      "description": "Changed values by name; the first message has all of them. With `?road=1`, `road` is the likely way to the destination as [lat, lon] points"
      }
     },
     "required": [
