@@ -12,7 +12,7 @@ The rest of this page is for work on the code, also on a version of your own.
 
 ## Tests
 
-- Node 24, takes seconds: `npm test` in `server/` (accounts, calculations, API) and in `web/` (translations, time zones), and `node --test test/project.test.js` for what must fit together. Building the pages needs `npm ci --ignore-scripts` in `web/` first.
+- Node 26, takes seconds: `npm test` in `server/` (accounts, calculations, API) and in `web/` (translations, time zones), and `node --test test/project.test.js` for what must fit together. Building the pages needs `npm ci --ignore-scripts` in `web/` first.
 - `test/run.sh` (Docker): the app runs with 60 invented days, and an invented source sends it a drive. Then the same with pages and server in two containers. It uses its own project and removes it afterwards. With `--keep` it stays for a look at http://localhost:24080.
 
 GitHub runs all of them for every change, and also the installer and the image for Intel and ARM.

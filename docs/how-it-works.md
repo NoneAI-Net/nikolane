@@ -118,4 +118,4 @@ Inside the app, everything is in km, km/h, kW, kWh, °C and bar; the pages chang
 - Map providers: `maps.js`; a new address must also be allowed in the Content-Security-Policy in `server/server.js` and `web/nginx.conf`.
 - A Google Maps key is visible to everyone who can sign in. In Google Cloud, limit it to your own address and the Map Tiles API, and set a daily quota.
 - Rebuild: `docker compose up -d --build webapp`
-- Live reload (Node 24): `npm ci && npm run dev` in `web/`, with the app running on port 14080.
+- Live reload (Node 26): `npm ci && npm run dev` in `web/`, with the app running on port 14080.
