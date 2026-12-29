@@ -12,7 +12,7 @@ import queries from '../queries.js';
 import createReports, { NAMES } from '../reports.js';
 import invent, { HOME } from './invent.js';
 
-const dir = mkdtempSync(join(tmpdir(), 'reports-')), history = join(dir, 'history.db'), o = { capacity: 78, price: .3 }, options = () => o, wanted = [];
+const dir = mkdtempSync(join(tmpdir(), 'reports-')), history = join(dir, 'history.db'), o = { capacity: 78, price: .3, pause: 5 }, options = () => o, wanted = [];
 const sentry = createSentry(history), record = createRecorder(history, id => places.price(id)), places = createPlaces(record, { allowed: () => false, usual: () => o.price }), q = queries(record, sentry, places, options);
 record.db.exec('PRAGMA synchronous = OFF'); places.save(null, HOME); invent(record, sentry, Date.now() - 36e5);
 const make = more => createReports({ history, options, chosen: () => null, seek: s => wanted.push(s), ...more }), reports = make();

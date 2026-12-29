@@ -98,6 +98,8 @@ Jede Fahrt wird aufgezeichnet, ohne dass du etwas drücken musst. Oben steht der
 
 Öffne eine Fahrt für Strecke, Verbrauch, Dauer, Energie, Durchschnittstempo, Ladestand und Kilometerstand vorher und nachher, dann die Route auf der Karte und die Kurven von Verbrauch, Geschwindigkeit, Höhe und Temperatur (innen und außen). Die gestrichelte Linie in der Verbrauchskurve bedeutet **100 % Effizienz**: Ein gefahrener Kilometer kostet genau einen Kilometer der angezeigten Reichweite.
 
+**Kurze Stopps beenden die Fahrt nicht.** Schaltest du zum Abholen oder Abladen auf P und fährst innerhalb von 5 Minuten weiter, zählen beide Teile als eine Fahrt. Strecke und Energie werden addiert, die Dauer ist die reine Fahrzeit, und die Stopps stehen extra da, auf der Karte mit einem **P**. Wurde dazwischen geladen, bleiben es immer zwei Fahrten. Ein kurzer Weg hin und zurück mit einem kurzen Stopp erscheint deshalb als eine Fahrt von zu Hause nach zu Hause. Administratoren wählen unter **Datenbank → Aufzeichnung** 2, 5, 10 oder 15 Minuten oder schalten es aus.
+
 **So geht's**
 
 1. Wähle **Fahrten** im Menü und oben den Zeitraum.
@@ -132,7 +134,7 @@ Parken und Laden sind gleich aufgebaut. Wähle auf einem großen Bildschirm eine
 
 ![Die Seite Laden: Liste, Kosten, Preis und Karte](images/de/charging.jpg)
 
-Jeder Ladevorgang zeigt Kosten, geladene Energie, Preis, Dauer, maximale Leistung, Ladestand, **die Ladekurve** und die Kurven von Ladestand und Temperatur, mit Kennzeichnung von AC und DC. Oben stehen bekannte Kosten, geladene Energie, Durchschnittspreis und Ladezeit; **Alle Werte** ergänzt die Zahl der Ladevorgänge, die höchste Leistung, den DC-Anteil und die Ladeeffizienz. Ein laufender Ladevorgang steht als erster in der Liste, seine Werte laufen mit.
+Jeder Ladevorgang zeigt Kosten, geladene Energie, Preis, Dauer, maximale Leistung, Ladestand, **die Ladekurve** und die Kurven von Ladestand und Temperatur, mit Kennzeichnung von AC und DC. Das Symbol zeigt die Ladesäule: ein Stecker für AC, ein schneller Blitz für DC und eine Säule für einen Tesla Supercharger. Oben stehen bekannte Kosten, geladene Energie, Durchschnittspreis und Ladezeit; **Alle Werte** ergänzt die Zahl der Ladevorgänge, die höchste Leistung, den DC-Anteil und die Ladeeffizienz. Ein laufender Ladevorgang steht als erster in der Liste, seine Werte laufen mit.
 
 Eine Karte zeigt alle Orte, an denen geladen wurde. Tippe auf eine Nummer oder einen Namen für die Summe dieses Ortes und die Ladevorgänge dort, genau wie auf der Seite [Parken](#parken-wohin-ging-die-energie).
 
@@ -262,6 +264,7 @@ Anfangs schreibt Nikolane beim Fahren alle 10 Sekunden und beim Laden alle 30 Se
 - Die Änderung gilt sofort und nur für neue Daten. Vorhandene Datensätze werden nie ausgedünnt.
 - Strecke, Höchsttempo, geladene Energie und Spitzenleistung bleiben exakt. Die Energie einer Fahrt wird aus der mittleren Leistung je Intervall berechnet.
 - Je länger das Intervall, desto gröber werden die Route auf der Karte und die Kurven.
+- **Kurze Stopps** auf derselben Seite legt fest, wie lange das Auto in P stehen darf, ohne dass die Fahrt endet: aus, 2, 5 (üblich), 10 oder 15 Minuten. Die Auswahl ändert auch die Anzeige früherer Fahrten, die Aufzeichnungen selbst bleiben unverändert.
 - Wie oft Tesla gefragt wird, stellst du getrennt unter **Einstellungen → Tesla-Verbindung** ein: *Sparsam* (üblich) oder *Standard*. Nur wenn Tesla während einer Fahrt keinen Datenstrom sendet, gilt auch für die Anfragen das hier gewählte Intervall, mindestens aber 5 Sekunden.
 
 ## Handy, Tablet und Desktop

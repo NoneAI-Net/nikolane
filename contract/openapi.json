@@ -4788,7 +4788,7 @@
      "database"
     ],
     "operationId": "getDbPace",
-    "summary": "How often lines are recorded",
+    "summary": "How often lines are recorded, and which stops belong to a drive",
     "x-role": "admin",
     "x-sandbox": false,
     "responses": {
@@ -4839,7 +4839,7 @@
      "database"
     ],
     "operationId": "postDbPace",
-    "summary": "Change how often",
+    "summary": "Change these choices",
     "x-role": "admin",
     "x-sandbox": false,
     "requestBody": {
@@ -4851,7 +4851,8 @@
        },
        "example": {
         "drive": 1,
-        "charge": 1
+        "charge": 1,
+        "pause": 5
        }
       }
      }
@@ -6027,7 +6028,7 @@
        "integer",
        "null"
       ],
-      "description": "Minutes"
+      "description": "Minutes at the wheel, without the stops"
      },
      "speed_max": {
       "type": [
@@ -6105,6 +6106,13 @@
      "partial": {
       "type": "boolean",
       "description": "Beginning or end was not recorded"
+     },
+     "stops": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/DriveStop"
+      },
+      "description": "Short stops that did not end the drive, see pause in pace"
      }
     },
     "required": [
@@ -6124,7 +6132,8 @@
      "start_level",
      "end_level",
      "kwh",
-     "partial"
+     "partial",
+     "stops"
     ]
    },
    "DriveSum": {
@@ -6294,7 +6303,7 @@
        "integer",
        "null"
       ],
-      "description": "Minutes"
+      "description": "Minutes at the wheel, without the stops"
      },
      "speed_max": {
       "type": [
@@ -6372,6 +6381,13 @@
      "partial": {
       "type": "boolean",
       "description": "Beginning or end was not recorded"
+     },
+     "stops": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/DriveStop"
+      },
+      "description": "Short stops that did not end the drive, see pause in pace"
      },
      "odometer": {
       "type": "array",
@@ -6452,12 +6468,64 @@
      "end_level",
      "kwh",
      "partial",
+     "stops",
      "odometer",
      "from",
      "to",
      "best",
      "use",
      "points"
+    ]
+   },
+   "DriveStop": {
+    "type": "object",
+    "properties": {
+     "start_date": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "end_date": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "min": {
+      "type": "number",
+      "description": "Minutes"
+     },
+     "lat": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "lon": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "place": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "kwh": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Energy lost during the stop, not part of the drive"
+     }
+    },
+    "required": [
+     "start_date",
+     "end_date",
+     "min",
+     "lat",
+     "lon",
+     "place",
+     "kwh"
     ]
    },
    "BestUse": {
@@ -6639,6 +6707,10 @@
       "type": "boolean",
       "description": "Fast charging with direct current"
      },
+     "supercharger": {
+      "type": "boolean",
+      "description": "At a Tesla Supercharger"
+     },
      "partial": {
       "type": "boolean"
      }
@@ -6658,6 +6730,7 @@
      "place",
      "peak_kw",
      "dc",
+     "supercharger",
      "partial"
     ]
    },
@@ -6940,6 +7013,10 @@
       "type": "boolean",
       "description": "Fast charging with direct current"
      },
+     "supercharger": {
+      "type": "boolean",
+      "description": "At a Tesla Supercharger"
+     },
      "partial": {
       "type": "boolean"
      },
@@ -6966,6 +7043,7 @@
      "place",
      "peak_kw",
      "dc",
+     "supercharger",
      "partial",
      "no"
     ]
@@ -7147,6 +7225,10 @@
       "type": "boolean",
       "description": "Fast charging with direct current"
      },
+     "supercharger": {
+      "type": "boolean",
+      "description": "At a Tesla Supercharger"
+     },
      "partial": {
       "type": "boolean"
      },
@@ -7188,6 +7270,7 @@
      "place",
      "peak_kw",
      "dc",
+     "supercharger",
      "partial",
      "from",
      "to",
@@ -7411,13 +7494,23 @@
       "format": "int64",
       "example": 1798293600000,
       "description": "End; null while it goes on"
+     },
+     "dc": {
+      "type": "boolean",
+      "description": "Fast charging with direct current"
+     },
+     "supercharger": {
+      "type": "boolean",
+      "description": "At a Tesla Supercharger"
      }
     },
     "required": [
      "id",
      "kwh",
      "from",
-     "to"
+     "to",
+     "dc",
+     "supercharger"
     ]
    },
    "StayItem": {
@@ -8354,7 +8447,7 @@
        "integer",
        "null"
       ],
-      "description": "Minutes"
+      "description": "Minutes at the wheel, without the stops"
      },
      "speed_max": {
       "type": [
@@ -8433,6 +8526,13 @@
       "type": "boolean",
       "description": "Beginning or end was not recorded"
      },
+     "stops": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/DriveStop"
+      },
+      "description": "Short stops that did not end the drive, see pause in pace"
+     },
      "track": {
       "type": "array",
       "items": {
@@ -8469,6 +8569,7 @@
      "end_level",
      "kwh",
      "partial",
+     "stops",
      "track"
     ]
    },
@@ -9297,11 +9398,16 @@
       "type": "integer",
       "description": "Seconds"
      },
+     "pause": {
+      "type": "integer",
+      "description": "Minutes a stop may last without ending a drive; 0 = every stop ends it. Also counts for older drives"
+     },
      "choices": {}
     },
     "required": [
      "drive",
      "charge",
+     "pause",
      "choices"
     ]
    },
@@ -9315,6 +9421,10 @@
      "charge": {
       "type": "integer",
       "description": "1, 5, 10, 30, 60"
+     },
+     "pause": {
+      "type": "integer",
+      "description": "0, 2, 5, 10, 15"
      }
     }
    },

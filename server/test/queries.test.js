@@ -170,6 +170,12 @@ test('the default price counts outside all places, and 0 means free', () => {
   places.save(home.id, HOME); assert.equal(q.charge(id).cost, 3); assert.ok(all().items.every(c => !c.standard)); near(q.charge(all().items[1].id).cost / all().items[1].kwh, .3 / .9, .01); // the place's own price wins
   price.v = null; places.usualChanged(); assert.ok(all().sum.cost > 3);
 });
+test('charges tell AC, DC and Superchargers apart; without a word from the car the name of the place decides', () => {
+  const w = setUp({ fill: false }), add = (a, dc, supercharger, place) => w.record.run('INSERT INTO charges (car, a, b, kwh, dc, supercharger, place) VALUES (1, ?, ?, 20, ?, ?, ?)', NOW - a * 36e5, NOW - a * 36e5 + 18e5, dc, supercharger, place);
+  w.record.run('INSERT OR IGNORE INTO cars (id) VALUES (1)');
+  add(7, 1, 1, 'Somewhere'); add(6, 1, 0, 'Supercharger Hotel'); add(5, 1, null, 'Tesla Supercharger, Town'); add(4, 1, null, '特斯拉超级充电站'); add(3, 1, null, 'Town'); add(2, 0, null, 'Supercharger Hotel'); add(1, 0, 1, 'Town');
+  assert.deepEqual(w.q.charges({ period: 'all' }).items.toReversed().map(x => [x.dc, x.supercharger]), [[true, true], [true, false], [true, true], [true, true], [true, false], [false, false], [false, false]]);
+});
 test('statistics: charges by place, with sums that fit the total', () => {
   const w = setUp({ fill: false }), r = w.record; let t = NOW - 40 * 36e5; const say = o => { for (const [k, v] of Object.entries(o)) r.feed(1, k, v, t); for (let i = 0; i < 4; i++) r.tick(t += 1000); };
   const charge = (lat, kwh, phases) => { say({ state: 'online', location: { lat, lon: 2.3 } }); say({ state: 'charging', charger_power: 11, charge_energy_added: 0, charger_phases: phases, charger_voltage: 230, charger_actual_current: 16 }); for (let i = 1; i <= 30; i++) { t += 56e3; say({ charge_energy_added: kwh * i / 30 }); } say({ state: 'online', charger_power: 0 }); t += 36e5; };
@@ -232,4 +238,59 @@ test('very long periods: the totals count everything, routes and places are limi
   assert.deepEqual([s.spots.length, s.spotsTotal, s.stays.length, s.staysTotal], [MOST.places, 550, MOST.places, 600]); assert.equal(s.spots[0].kwh, 550); assert.equal(s.parked.n, n);
   const p = q.parking(all); assert.deepEqual([p.items.length, p.total, p.places.length, p.placesTotal], [20, n, MOST.places, 600]);
   const week = q.routes({ period: '7d' }); assert.equal(week.total, week.items.length);
+});
+
+/* short stops: what the recorder writes as several drives is shown as one */
+// A car that drives 1 km a minute and needs 1.1 km of range for it. `now` is the clock of the questions.
+function tripper(start = +new Date(2026, 3, 14, 10)) {
+  const o = { capacity: 75, price: null, pause: 5 }, w = { o, t: start, km: 1000, range: 400 };
+  w.record = createRecorder(':memory:'); w.sentry = createSentry(':memory:'); w.places = createPlaces(w.record, { allowed: () => false, usual: () => null }); w.q = queries(w.record, w.sentry, w.places, () => o, () => null, () => w.t);
+  const energy = () => ({ rated_battery_range_km: w.range, ideal_battery_range_km: w.range, battery_level: w.range / 5, usable_battery_level: w.range / 5 });
+  w.tell = x => { for (const [k, v] of Object.entries(x)) w.record.feed(1, k, v, w.t); };
+  w.wait = min => { for (const end = w.t + min * 60e3; w.t < end;) { w.t += 1000; w.record.tick(w.t); } };
+  w.go = min => { w.tell({ state: 'driving' }); for (let i = 0; i < min * 12; i++) { w.wait(1 / 12); w.km += 1 / 12; w.range -= 1.1 / 12; w.tell({ odometer: w.km, speed: 60, power: 10, outside_temp: 10, location: { lat: 48 + w.km / 1000, lon: 2 }, ...energy() }); } };
+  w.stand = (min, loss = 0, state = 'online') => { w.tell({ state, speed: null, power: 0 }); w.wait(min / 2); w.range -= loss; w.tell(energy()); w.wait(min / 2); };
+  w.tell({ state: 'online', odometer: w.km, location: { lat: 49, lon: 2 }, ...energy() }); w.wait(20);
+  return w;
+}
+const ALL = { period: 'all' };
+test('a short stop does not end a drive; the parts add up, the stop is told apart', () => {
+  const w = tripper(); w.go(10); w.stand(3, 1); w.go(20); w.stand(30);
+  const { items: [d, more], sum: s } = w.q.drives(ALL); assert.equal(more, undefined); assert.equal(s.n, 1);
+  near(d.distance, 30, .2); assert.equal(d.duration_min, 30); near((Date.parse(d.end_date) - Date.parse(d.start_date)) / 60e3, 33, .2); near(s.min, 30);
+  assert.equal(d.stops.length, 1); near(d.stops[0].min, 3, .1); near(d.stops[0].lat, 49.01, .001); assert.ok(Date.parse(d.stops[0].start_date) > Date.parse(d.start_date) && Date.parse(d.stops[0].end_date) < Date.parse(d.end_date));
+  const both = w.record.all('SELECT * FROM drives ORDER BY a'); assert.equal(both.length, 2); near(d.kwh, both.reduce((n, x) => n + x.kwh, 0), 1e-9); near(d.stops[0].kwh, 1 * 75 / 400, .1); // the record itself keeps both
+  const one = w.q.drive(d.id), late = w.q.drive(both[1].id); assert.deepEqual(late, one); assert.equal(one.id, both[0].id); near(one.odometer[1] - one.odometer[0], 30, .2); assert.equal(one.points.at(-1).at, both[1].b);
+  assert.equal(w.q.drives({ ...ALL, size: 1, at: both[1].id }).page, 1); assert.equal(w.q.drives({ ...ALL, before: both[1].id }).items.length, 0);
+  assert.equal(w.q.track(both[1].id).points.length, w.record.one('SELECT count(*) AS n FROM points').n);
+  const r = w.q.routes(ALL); assert.deepEqual([r.items.length, r.items[0].track.length], [1, both.reduce((n, x) => n + JSON.parse(x.track).length, 0)]);
+  const x = w.q.stats(ALL); assert.equal(x.drives, 1); near(x.km, d.distance, 1e-9); near(x.bars.reduce((n, v) => n + v, 0), d.distance, 1e-9);
+});
+test('a short stop is no stay, and the stay after the drive can be opened', () => {
+  const w = tripper(); w.go(10); w.stand(3, 1); w.go(20); w.stand(30, 2);
+  const l = w.q.parking(ALL).items, last = w.record.one('SELECT max(id) AS id FROM drives').id; assert.deepEqual(l.map(p => p.id), [last, 0]); near(l[0].km, 2, .1); near(l[0].min, 30, .2);
+  const s = w.q.stay(last); assert.deepEqual([s.from, s.to], [l[0].from, l[0].to]); assert.equal(w.q.extras().parking.id, last);
+});
+test('the choice of the time also counts for the past, and 0 ends a drive at every stop', () => {
+  const w = tripper(); w.go(5); w.stand(3); w.go(5); w.stand(4); w.go(5); w.stand(8); w.go(5); w.stand(20);
+  const n = pause => { w.o.pause = pause; const r = w.q.drives(ALL); near(r.sum.km, 20, .4); return r.items.map(d => d.stops.length); };
+  assert.deepEqual(n(5), [0, 2]); assert.deepEqual(n(10), [3]); assert.deepEqual(n(2), [0, 0, 0, 0]); assert.deepEqual(n(0), [0, 0, 0, 0]); assert.deepEqual(n(undefined), [0, 0, 0, 0]);
+  assert.equal(w.q.parking(ALL).items.length, 5);
+});
+test('charging in between and incomplete drives always separate', () => {
+  const w = tripper(); w.go(5); w.stand(1); w.tell({ charger_power: 50, charge_energy_added: 0 }); w.stand(2, -10, 'charging'); w.stand(1); w.go(5); w.stand(20);
+  assert.equal(w.record.all('SELECT * FROM charges').length, 1); assert.deepEqual(w.q.drives(ALL).items.map(d => d.stops.length), [0, 0]);
+  const v = tripper(); v.go(5); v.stand(3); v.go(5); v.stand(20); assert.equal(v.q.drives(ALL).items.length, 1);
+  v.record.run('UPDATE drives SET partial = 1 WHERE id = (SELECT max(id) FROM drives)'); assert.deepEqual(v.q.drives(ALL).items.map(d => d.partial), [true, false]);
+});
+test('a drive with a stop around midnight belongs to the day on which it began', () => {
+  const w = tripper(+new Date(2026, 3, 14, 23, 28)); w.go(10); w.stand(4); w.go(10); w.stand(20);
+  const day = d => w.q.drives({ from: d, to: d }); near(day('2026-04-14').sum.km, 20, .2); assert.equal(day('2026-04-14').items[0].dayCount, 1); assert.equal(day('2026-04-15').sum.n, 0); assert.equal(w.q.routes({ from: '2026-04-14', to: '2026-04-14' }).items.length, 1);
+});
+test('parked at once, and after a short stop the same drive goes on', () => {
+  const w = tripper(); w.go(10); w.stand(2);
+  let s = w.q.status(); const { id } = s.lastDrive; assert.equal(s.state, 'parked'); near(s.lastDrive.distance, 10, .2); assert.equal(w.q.cockpit().driving, false);
+  w.go(5); s = w.q.status(); assert.deepEqual([s.state, s.drive.id], ['driving', id]); near(s.drive.km, 15, .3);
+  const { trip } = w.q.cockpit(); assert.deepEqual([trip.id, trip.live], [id, true]); near(trip.km, 15, .3); near(trip.min, 15, .2);
+  assert.equal(w.q.drive(id).end_date, null); w.stand(10); s = w.q.status(); assert.equal(s.lastDrive.id, id); near(s.lastDrive.distance, 15, .3); near(w.q.cockpit().trip.min, 15, .2);
 });

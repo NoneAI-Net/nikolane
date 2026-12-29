@@ -37,7 +37,9 @@ function read(S, { A, T, f, dur, clock, eur, date }) {
   const soft = TYRES.map(k => val('tpms_soft_warning_' + k, null) === true), locked = val('locked', null), climate = val('is_climate_on', n.climate);
   const lit = { doors: val('doors_open'), trunk: val('trunk_open'), frunk: val('frunk_open'), windows: val('windows_open'), tyres: soft.some(Boolean), unlocked: locked === false && !driving, sentry: val('sentry_mode'), climate, plugged: val('plugged_in'), sleep: S.mayDim };
   const lampsOn = Object.fromEntries(Object.entries(lit).map(([k, v]) => [k, v !== true ? '' : ['sentry', 'climate', 'plugged'].includes(k) ? 'info' : driving && ['doors', 'trunk', 'frunk'].includes(k) ? 'alarm' : 'warn']));
-  const v = val('charger_voltage'), a = val('charger_actual_current'), h = val('time_to_full_charge'), point = has(hdg) ? Math.round(hdg / 45) % 8 : null, toGo = U.dist(route?.km), loc = val('location', null) ?? (has(n.lat) ? { lat: n.lat, lon: n.lon } : null);
+  const bearing = has(hdg) ? (hdg % 360 + 360) % 360 : null;
+  const point = has(bearing) ? Math.round(bearing / 45) % 8 : null, degrees = has(bearing) ? `${Math.round(bearing) % 360}°` : '–';
+  const v = val('charger_voltage'), a = val('charger_actual_current'), h = val('time_to_full_charge'), toGo = U.dist(route?.km), loc = val('location', null) ?? (has(n.lat) ? { lat: n.lat, lon: n.lon } : null);
   const shownGear = driving ? gear ?? null : 'P', tone = {};
   /* the values that are asked for once a minute */
   const M = S.more ?? {}, X = T.x, wall = S.wall ?? Date.now(), yes = v => v === true ? T.on : v === false ? T.off : '–', text = v => typeof v === 'string' && v ? v : '–', mins = v => has(v) ? dur(v) : '–', money = v => has(v) ? eur(v) : '–';
@@ -63,7 +65,7 @@ function read(S, { A, T, f, dur, clock, eur, date }) {
     lcPlace: text(lc?.place), lcKwh: f(lc?.kwh, 1), lcCost: lc?.cost === 0 ? A.pl.free : money(lc?.cost), lcTime: mins(lc?.duration_min), lcPeak: f(lc?.peak_kw), lcWhen: lc ? date(Date.parse(lc.start_date)) : '–', lcSpan: ends ? `${f(lc.start_level)} → ${f(lc.end_level)} %` : '–', lcFrom: has(lc?.start_level) ? `${f(lc.start_level)} %` : '–', lcTo: has(lc?.end_level) ? `${f(lc.end_level)} %` : '–',
     ...Object.fromEntries(Object.entries(day.sum).map(([k, v]) => ['d_' + k, day.list.length ? dur(v * 1440) : '–'])), ...Object.fromEntries([0, 1, 2, 3, 4].map(i => ['h' + i, i === 4 ? A.pk.now : clock(+dayT - (4 - i) * 6 * 36e5)])),
     spd: f(U.speed(spd)), pwr: minus(f(pwr)), ele: f(U.height(ele)), inst: has(inst) ? minus(f(U.use(inst))) : '–', grd: has(g) ? `${g < -.05 ? '−' : '+'}${f(Math.abs(g), 1)} %` : '–',
-    hdg: has(hdg) ? `${T.points[point]} ${Math.round(hdg) % 360}°` : '–', pt: has(hdg) ? T.points[point] : '–', deg: has(hdg) ? `${Math.round(hdg) % 360}°` : '–',
+    hdg: has(bearing) ? `${T.points[point]} ${degrees}` : '–', pt: has(bearing) ? T.points[point] : '–', deg: degrees,
     mode: stale ? T.stale : driving ? A.driving : charging ? A.charging : asleep ? `${A.parked} · ${A.asleep}` : away ? `${A.parked} · ${A.offline}` : A.parked, gear: shownGear ?? '–', gearText: `${T.gear}: ${shownGear ?? '–'}`,
     link: S.failed ? T.noLink : !link ? T.noLive : age === Infinity ? T.waiting : age < 10e3 ? T.liveNow : T.ago(age < 90e3 ? `${Math.round(age / 1000)} ${T.sec}` : dur(age / 60e3)),
     soc: f(soc), socP: has(soc) ? `${f(soc)} %` : '–', range: f(U.dist(range)), rangeU: has(range) ? `${f(U.dist(range))} ${U.distU}` : '–',
@@ -80,8 +82,10 @@ function read(S, { A, T, f, dur, clock, eur, date }) {
   const share = v => part(v, 300);
   return {
     day, week: W7?.bars ?? [0, 0, 0, 0, 0, 0, 0], t, tone, lamps: lampsOn, gear: shownGear, point, trip, prof: S.prof, track: S.track, hist: S.hist, driving, stale,
-    s: { charging, route: !!route, limit: has(limit), calm, shut: openAt.every(x => x[1] === false) },
+    s: { charging, route: !!route, bearing: has(hdg), limit: has(limit), calm, shut: openAt.every(x => x[1] === false) },
     f: { snShare: recorded ? clamp(pk.sentry / Math.max(1, pk.min), 0, 1) : 0, cPower: charging ? Math.sqrt(part(val('charger_power', null), 250)) : 0, cAmps: charging && has(ampMax) && ampMax > 0 ? part(amps, ampMax) : 0, pkNap: pk ? clamp(pk.asleep / Math.max(1, pk.min), 0, 1) : 0, health: part(shareNew, 100), lcA: part(lc?.start_level, 100), lcD: ends ? part(lc.end_level - lc.start_level, 100) : 0,
+      ...(has(pk?.levelA) && has(pk?.levelB) && { pkA: part(pk.levelA, 100), pkB: part(pk.levelB, 100) }),
+      ...(ends && { lcB: part(lc.end_level, 100) }),
       soc: part(soc, 100), limit: part(limit, 100), inst: share(inst), useTrip: share(trip?.use), useAll: share(trip?.useAll), inT: has(inside) ? clamp((inside + 20) / 70, 0, 1) : 0, outT: has(outside) ? clamp((outside + 20) / 70, 0, 1) : 0, levelB: part(trip?.levelB, 100), levelD: has(trip?.levelA) && has(trip?.levelB) ? part(trip.levelA - trip.levelB, 100) : 0,
       way: route && has(route.km) && now && has(km) ? clamp(km / (km + route.km), 0, 1) : 0, slope: has(g) ? clamp(-g * 1.5, -25, 25) : 0, ...Object.fromEntries(TYRES.map(k => ['p' + k, part(val('tpms_pressure_' + k, n[k]), 4)])) },
     at: loc ? [loc.lat, loc.lon] : null, target: route && has(route.lat) && has(route.lon) ? [route.lat, route.lon] : null, road: route ? val('road', null) : null, delay: route?.delay >= 1 ? T.delay(f(route.delay)) : '',

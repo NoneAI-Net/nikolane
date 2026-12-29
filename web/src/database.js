@@ -121,7 +121,8 @@ export default function database(el, ctx, id) {
       return `<section class="card">${head(g, title, about)}<div class="seg paces" role="group" aria-label="${title}">${p.choices[k].map(n => `<button data-db="pace" data-name="${k}" data-n="${n}" aria-pressed="${n === p[k]}">${P.sec(n)}</button>`).join('')}</div>
         <div class="kvs2">${kv(P.lines, f(lines))}${kv(P.year, '≈ ' + size(lines * hours * 365 * each))}</div>${note(p[k] === 1 ? P.finest : P.coarse[k])}</section>`;
     };
-    return `<div class="card pacehead">${head('pace', P.title, P.about)}${msg('pace')}</div><div class="dbtwo even">${part('drive', 'drives', 'points', T.drives, P.drive, 1)}${part('charge', 'charging', 'charge_points', T.charges, P.charge, 1)}</div>`;
+    return `<div class="card pacehead">${head('pace', P.title, P.about)}${msg('pace')}</div><div class="dbtwo even">${part('drive', 'drives', 'points', T.drives, P.drive, 1)}${part('charge', 'charging', 'charge_points', T.charges, P.charge, 1)}</div>
+      <section class="card">${head('parking', P.pause.title, P.pause.about)}<div class="seg paces" role="group" aria-label="${P.pause.title}">${p.choices.pause.map(n => `<button data-db="pace" data-name="pause" data-n="${n}" aria-pressed="${n === p.pause}">${n ? P.pause.min(n) : P.pause.off}</button>`).join('')}</div>${note(p.pause ? P.pause.hint : P.pause.none)}</section>`;
   }
 
   /* drawing */
@@ -194,7 +195,7 @@ export default function database(el, ctx, id) {
     else if (d.db === 'shut') b.closest('dialog').close();
     else if (d.db === 'columns') { S.cols = !S.cols; draw(); }
     else if (d.db === 'insert') { const i = el.querySelector('#sql'); i.setRangeText(i.value ? d.name : `SELECT * FROM ${d.name} LIMIT 100`, i.selectionStart, i.selectionEnd, 'end'); S.sql = i.value; i.focus(); }
-    else if (d.db === 'pace') { if (Number(d.n) === S.pace[d.name]) return; try { S.pace = await call('/pace', { [d.name]: Number(d.n) }); say('pace', D.pace.saved, true); } catch (x) { say('pace', reason(x)); } draw(); }
+    else if (d.db === 'pace') { if (Number(d.n) === S.pace[d.name]) return; try { S.pace = await call('/pace', { [d.name]: Number(d.n) }); say('pace', d.name === 'pause' ? D.pace.pause.saved : D.pace.saved, true); if (d.name === 'pause') changed(); } catch (x) { say('pace', reason(x)); } draw(); }
     else if (d.db === 'example') { S.sql = EXAMPLES[d.n]; const i = el.querySelector('#sql'); i.value = S.sql; i.focus(); }
     else if (d.db === 'backup') act('backup', '/backups', {});
     else if (d.db === 'pickrestore') { S.restoring = { name: d.name, server: true }; say('restore', ''); draw(); el.scrollTo({ top: 0 }); box.querySelector('.warnbox input')?.focus({ preventScroll: true }); }

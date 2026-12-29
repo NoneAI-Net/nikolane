@@ -16,8 +16,9 @@ const MIN = 60e3, IDLE = 30 * MIN, MOST = 6 * 60 * MIN, DAYS = 21, WORK = { lat:
 async function make(version) {
   const accounts = await createAccounts(':memory:'), sentry = createSentry(':memory:'), record = createRecorder(':memory:', id => places.price(id));
   await accounts.addUser({ ...LOGIN, role: 'admin' }); accounts.setOptions({ capacity: 75, price: .45 });
+  accounts.setPace({ pause: 0 }); // time is played fast here: the car stands for a minute only, and all its drives would become one
   // Looking up addresses would ask a real service, so it stays off here whatever the option says.
-  const places = createPlaces(record, { allowed: () => false, usual: () => accounts.options().price, version }), q = queries(record, sentry, places, accounts.options);
+  const places = createPlaces(record, { allowed: () => false, usual: () => accounts.options().price, version }), q = queries(record, sentry, places, () => ({ ...accounts.options(), pause: accounts.pace().pause }));
   places.save(null, HOME); places.save(null, { name: 'Office', ...WORK, radius: 400, price: 0, fee: null });
   let { odo, range, away } = invent(record, sentry, Date.now(), DAYS);
   const live = createLive({ linked: true, onState: (car, values, reliable) => sentry.note(car, watching(values, reliable)), onValue: (car, name, v) => record.feed(car, name, v) });

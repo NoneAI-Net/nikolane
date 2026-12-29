@@ -1,6 +1,7 @@
 // The page /help: the feature guide of docs/, or with ?guide=server the one about setting up a server, in the language of the app, with contents beside it. It needs no login and asks the server for nothing.
 import './help.css';
 import L10N from './i18n.js';
+import { looks, nextLook } from './looks.js';
 import { SITE } from './site.js';
 import LOCKUP from './brand/lockup-light.svg?raw';
 
@@ -16,21 +17,22 @@ const lang = [asked.get('lang'), saved(), ...navigator.languages.map(l => l.slic
 const L = L10N[lang], T = L.help, wide = matchMedia('(min-width:1000px)');
 document.documentElement.lang = L.locale; document.title = `${which === 'server' ? T.server : T.title} · Nikolane`;
 
-const looks = [['auto', L.auto], ['light', L.light], ['dark', L.dark]], option = (now, [k, t]) => `<option value="${k}" ${k === now ? 'selected' : ''}>${t}</option>`;
 // The address of a guide; a language chosen for this page only goes along.
 const to = (guide, l = Object.hasOwn(GUIDES.features, asked.get('lang') ?? '') && lang) => { const q = new URLSearchParams({ ...(guide === 'server' && { guide }), ...(l && { lang: l }) }).toString(); return '/help' + (q && '?' + q); };
 const here = () => decodeURIComponent(location.hash.slice(1));
 let parts = [];
 
 function draw(g) {
+  // The bold sentence a guide begins with stands under the title; the rest of the beginning is a part like the others.
+  const [, lead = '', rest = g.html] = /^<p><strong>(.*?)<\/strong>(.*)$/s.exec(g.html) ?? [], text = lead ? (rest.startsWith('</p>') ? rest.slice(4) : `<p>${rest.trimStart()}`) : rest, at = text.indexOf('<section>');
   document.body.innerHTML = `<header class="top"><a class="logo" href="${SITE}" target="_blank" rel="noopener noreferrer" aria-label="Nikolane">${LOCKUP}</a><b>${T.title}</b>
-    <select data-lang aria-label="${L.language}">${[['zh', '中文'], ['en', 'English'], ['de', 'Deutsch']].map(x => option(lang, x)).join('')}</select><select data-look aria-label="${L.theme}">${looks.map(x => option(window.theme.get(), x)).join('')}</select>
+    ${looks(L, Object.keys(L10N).map(k => [k, L10N[k].name, true]), lang)}
     <a class="btn" href="/">${L.api.back}</a></header>
-  <nav class="guides" aria-label="${T.title}">${[['features', T.features], ['server', T.server]].map(([k, t]) => `<a href="${to(k)}" ${k === which ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
+  <header class="cover" id="top"><div class="cover-text"><nav class="guides" aria-label="${T.title}">${[['features', T.features], ['server', T.server]].map(([k, t]) => `<a href="${to(k)}" ${k === which ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</nav><h1>${esc(g.title)}</h1>${lead && `<p>${lead}</p>`}</div></header>
   <div class="page"><details class="index" ${wide.matches ? 'open' : ''}><summary>${T.contents}</summary><nav aria-label="${T.contents}"><a href="#top">${T.intro}</a>${g.contents.map(c => `<a href="#${esc(c.id)}">${esc(c.text)}</a>`).join('')}</nav></details>
-  <main id="top" class="${which}"><h1>${esc(g.title)}</h1>${g.html}<p class="up"><a href="#top">↑ ${T.top}</a></p></main></div>`;
+  <main class="${which}"><section>${text.slice(0, at)}</section>${text.slice(at)}<p class="up"><a href="#top">↑ ${T.top}</a></p></main></div>`;
   for (const a of document.querySelectorAll('main a[href^="/help"]')) a.href = to(a.search ? 'server' : 'features') + a.hash;
-  parts = [...document.querySelectorAll('main,h2')]; mark();
+  parts = [...document.querySelectorAll('.cover,h2')]; mark();
   if (here()) document.getElementById(here())?.scrollIntoView();
 }
 // The part that is being read is marked in the contents.
@@ -41,11 +43,10 @@ function mark() {
 }
 addEventListener('scroll', mark, { passive: true });
 wide.addEventListener('change', () => { const i = $('.index'); if (i) i.open = wide.matches; });
-document.addEventListener('click', e => { if (e.target.closest('.index a') && !wide.matches) $('.index').open = false; });
+document.addEventListener('click', e => { if (e.target.closest('[data-nextlook]')) nextLook(L); if (e.target.closest('.index a') && !wide.matches) $('.index').open = false; });
 document.addEventListener('change', e => {
-  if (e.target.matches('[data-look]')) window.theme.set(e.target.value);
   // The headings are named differently in each language, but they come in the same order.
-  else if (e.target.matches('[data-lang]')) { const n = parts.indexOf(now); try { sessionStorage.setItem('helpPart', n); } catch { /* private mode */ } location.href = to(which, e.target.value); }
+  if (e.target.matches('[data-picklang]')) { const n = parts.indexOf(now); try { sessionStorage.setItem('helpPart', n); } catch { /* private mode */ } location.href = to(which, e.target.value); }
 });
 
 try {

@@ -84,10 +84,11 @@ test('exports open elsewhere, and an import adds only what is missing', async ()
   const c = await setUp(0); c.record.run('INSERT INTO cars (id) VALUES (7)'); await c.send(data); assert.equal((await c.job('POST', 'import', { backup: false })).error, 'other_car'); assert.equal(c.count('drives'), 0);
 });
 test('the recording interval: 10 and 30 seconds at first, only offered values, kept', async () => {
-  const b = await setUp(0); let r = await b.ask('GET', 'pace'); assert.deepEqual([r.drive, r.charge], [10, 30]); assert.ok(r.choices.drive.includes(5));
-  r = await b.ask('POST', 'pace', { drive: 5 }); assert.deepEqual([r.drive, r.charge], [5, 30]); r = await b.ask('POST', 'pace', { charge: 60 }); assert.deepEqual(b.accounts.pace(), { drive: 5, charge: 60 });
-  for (const x of [{ drive: 0 }, { drive: 3 }, { drive: '5' }, { charge: null }, { drive: 120 }]) await no(b.ask('POST', 'pace', x), 'bad_request');
-  assert.deepEqual(b.accounts.pace(), { drive: 5, charge: 60 }); b.accounts.setMemo('pace', { drive: 'x' }); assert.deepEqual(b.accounts.pace(), { drive: 10, charge: 30 });
+  const b = await setUp(0); let r = await b.ask('GET', 'pace'); assert.deepEqual([r.drive, r.charge], [10, 30]); assert.ok(r.choices.drive.includes(5)); assert.equal(r.pause, 5); assert.deepEqual(r.choices.pause, [0, 2, 5, 10, 15]);
+  r = await b.ask('POST', 'pace', { drive: 5 }); assert.deepEqual([r.drive, r.charge], [5, 30]); r = await b.ask('POST', 'pace', { charge: 60 }); assert.deepEqual(b.accounts.pace(), { drive: 5, charge: 60, pause: 5 });
+  r = await b.ask('POST', 'pace', { pause: 0 }); assert.deepEqual([r.drive, r.charge, r.pause], [5, 60, 0]);
+  for (const x of [{ drive: 0 }, { drive: 3 }, { drive: '5' }, { charge: null }, { drive: 120 }, { pause: 3 }, { pause: '5' }, { pause: null }]) await no(b.ask('POST', 'pace', x), 'bad_request');
+  assert.deepEqual(b.accounts.pace(), { drive: 5, charge: 60, pause: 0 }); b.accounts.setMemo('pace', { drive: 'x' }); assert.deepEqual(b.accounts.pace(), { drive: 10, charge: 30, pause: 5 });
 });
 test('files made under the name before, Nikolers, are still known', async () => {
   const b = await setUp(1); await b.job('POST', 'backups'); const [{ name }] = await b.ask('GET', 'backups'); assert.match(name, /^nikolane-/);

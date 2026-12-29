@@ -40,7 +40,7 @@ async function charge(target, dc) {
   const part = (target * CAP - E) / 28;
   while (E / CAP < target - .001) {
     const s = E / CAP, kw = dc ? s < .12 ? 120 + s * 400 : s < .3 ? 172 - (s - .12) * 120 : Math.max(38, 150 - (s - .3) * 190) : 11;
-    tell({ state: 'charging', charging_state: 'Charging', charger_phases: dc ? null : 3, charger_voltage: volts, charger_actual_current: dc ? Math.round(kw * 1000 / volts) : 16, charge_current_request: dc ? 500 : 16, charge_current_request_max: dc ? 500 : 16, charger_power: Math.round(kw),
+    tell({ state: 'charging', charging_state: 'Charging', charger_phases: dc ? null : 3, supercharger: at === 'super', charger_voltage: volts, charger_actual_current: dc ? Math.round(kw * 1000 / volts) : 16, charge_current_request: dc ? 500 : 16, charge_current_request_max: dc ? 500 : 16, charger_power: Math.round(kw),
       charge_energy_added: two(added), time_to_full_charge: two(Math.max(0, .8 - s) * CAP / kw), ...warmth(dc), ...energy() });
     await wait(3000); added += part; E += part; ahead += part / kw * 36e5;
   }

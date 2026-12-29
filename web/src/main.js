@@ -16,9 +16,11 @@ import 'leaflet/dist/leaflet.css';
 import './style.css';
 import reportIcons from './report-icons.js';
 import L10N from './i18n.js';
+import { looks, nextLook } from './looks.js';
 import U, { unitKeys, getUnit, setUnit } from './units.js';
 import cockpit from './cockpit.js';
 import { decimalText, numberOf } from './decimal.js';
+import { textWidth } from './textwidth.js';
 import trips from './trips.js';
 import chargeMap from './chargemap.js';
 import parkingMap from './parking.js';
@@ -122,9 +124,12 @@ const back = (to, t) => `<button class="back" data-go="${to}">‹ ${t}</button>`
 const ICON = { database: '<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.700 3.100 3 7 3s7-1.300 7-3V6M5 12c0 1.700 3.100 3 7 3s7-1.300 7-3"/>', cockpit: '<path d="M4.500 18a9 9 0 1 1 15 0M12 13l4-5"/><circle cx="12" cy="14" r="1.500"/>', home: '<path d="M4 15v-3l2-5h12l2 5v5H4zM4 12h16M7.500 17v2M16.500 17v2"/>', drives: '<circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h7a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h7"/>', charges: '<path d="M13 3 6 13h5l-1 8 8-11h-6z"/>', parking: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M10 17V8h3a2.700 2.700 0 0 1 0 5.400h-3"/>', stats: '<path d="M5 20v-7M12 20V5M19 20v-10"/>', users: '<circle cx="9" cy="8" r="3.500"/><path d="M2.500 19.500a6.500 6.500 0 0 1 13 0M15.500 4.800a3.500 3.500 0 0 1 0 6.400M18 14.300a6.500 6.500 0 0 1 3.500 5.200"/>', settings: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>' };
 
 const icon = (d, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
-const SIGN = { bolt: ICON.charges, pin: '<path d="M12 21s7-6.200 7-11.500a7 7 0 0 0-14 0C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/>', open: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>' };
+// A charge shows what it was plugged into: a plug for alternating current, a fast bolt for direct current, a post for a Tesla Supercharger.
+const SIGN = { bolt: ICON.charges, ac: '<path d="M9 3v5M15 3v5M6.500 8h11v3.500a5.500 5.500 0 0 1-11 0zM12 17v4"/>', dc: '<path d="M16 3 9.500 13H14l-1 8 7.500-11H15zM3.500 7.500h6M2.500 12h4.500M3.500 16.500h6"/>', supercharger: '<path d="M6 21V6a3 3 0 0 1 3-3h6a3 3 0 0 1 3 3v15M3.500 21h17M12.800 6.500 9.500 12h2.300l-.6 4.500 3.300-5.500h-2.300z"/>', pin: '<path d="M12 21s7-6.200 7-11.500a7 7 0 0 0-14 0C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/>', open: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>' };
 Object.assign(SIGN, { map: '<path d="M4 6.500 9.500 4l5 2.500L20 4v13.500L14.500 20l-5-2.500L4 20zM9.500 4v13.500M14.500 6.500V20"/>', share: '<path d="M12 15V3.500M8 7l4-3.500L16 7M8 10.500H5.500V20.500h13V10.500H16"/>', edit: '<path d="M4 20l1-4.500L16 4.500l3.500 3.500L8.500 19zM13.500 7l3.500 3.500"/>', info: '<circle cx="12" cy="12" r="8.500"/><path d="M12 11.500V16M12 8v.1"/>' });
 const sign = k => icon(SIGN[k]);
+// The words beside it say AC or DC; only the Supercharger needs a name of its own for screen readers.
+const chargeSign = c => c.supercharger ? `<svg class="ic" viewBox="0 0 24 24" role="img"><title>Tesla Supercharger</title>${SIGN.supercharger}</svg>` : sign(c.dc ? 'dc' : 'ac');
 // The guide with pictures, for everyone and also before signing in. A tab of its own, so that nothing typed or shown here is lost.
 const helpLink = (cls = '') => `<a class="docslink ${cls}" href="/help" target="_blank" rel="noopener" title="${T.help.title}"><span class="pill">${icon('<circle cx="12" cy="12" r="8.500"/><path d="M9.500 9.600a2.600 2.600 0 1 1 3.700 2.300c-.8.400-1.200.9-1.200 1.800M12 16.700v.1"/>')}</span><span class="name">${T.help.title}</span></a>`;
 // Only the demo has a login for everyone; there the documentation for developers is shown everywhere.
@@ -210,16 +215,16 @@ function chargeRow(c) {
   const to = 'charges/' + c.id, type = c.dc ? T.dc : T.ac, attrs = `data-go="${to}" ${to === openItem ? 'aria-current="true"' : ''}`;
   if (!c.end_date) {
     const level = c.end_level ?? c.start_level;
-    return `<button class="live-charge" ${attrs}><span><b>${sign('bolt')}${T.records.live}</b><strong>${placeName(c.place)}</strong>${rowArrow()}</span>
+    return `<button class="live-charge" ${attrs}><span><b>${chargeSign(c)}${T.records.live}</b><strong>${placeName(c.place)}</strong>${rowArrow()}</span>
       <small>${clock(c)} · ${type}</small><span><b>${pct(level)}</b>${T.records.added} ${f(c.kwh, 1)} kWh</span>
       ${has(level) ? `<i><i style="width:${Math.min(100, Math.max(level, 0))}%"></i></i>` : ''}</button>`;
   }
-  return `<button class="item charge-row" ${attrs}><span class="pin">${sign('bolt')}<span><span class="t">${placeName(c.place)}</span>
+  return `<button class="item charge-row" ${attrs}><span class="pin">${chargeSign(c)}<span><span class="t">${placeName(c.place)}</span>
     <span class="sub">${day(c.start_date)} · ${clock(c)}</span><span class="sub">${span(c.start_level, c.end_level)} · ${type} · ${dur(mins(c))}</span></span></span>
     <span class="r"><span class="t ${c.cost === 0 ? 'guard' : ''}">${has(c.cost) ? costText(c.cost) : T.report.missing}</span><span class="sub">${f(c.kwh, 1)} kWh</span></span>${rowArrow()}</button>`;
 }
 const ROWS = {
-  drives: l => grouped(l, d => { const u = useOf(d), to = 'drives/' + d.id; return `<button class="item trip" data-go="${to}" ${to === openItem ? 'aria-current="true"' : ''}><span>${route(d)}<span class="sub">${clock(d)} · ${dur(mins(d))}</span></span><span class="r"><span class="t">${f(U.dist(d.distance), 1)} ${U.distU}</span><span class="sub">${has(u) ? `${f(U.use(u))} ${U.useU}` : ''}</span></span>${rowArrow()}</button>`; }),
+  drives: l => grouped(l, d => { const u = useOf(d), to = 'drives/' + d.id; return `<button class="item trip" data-go="${to}" ${to === openItem ? 'aria-current="true"' : ''}><span>${route(d)}<span class="sub">${clock(d)} · ${dur(mins(d))}${d.stops.length ? ` · ${stopsText(d)}` : ''}</span></span><span class="r"><span class="t">${f(U.dist(d.distance), 1)} ${U.distU}</span><span class="sub">${has(u) ? `${f(U.use(u))} ${U.useU}` : ''}</span></span>${rowArrow()}</button>`; }),
   charges: l => l.filter(c => c.end_date).map(chargeRow).join(''),
   parking: l => grouped(l.map(p => ({ ...p, start_date: p.from })), p => { const [loss, unit, also] = lossOf(p); return spotRow('parking/' + p.id, p.no, placeName(p.place), parkSpan(p), `<span class="${p.sentry >= 1 ? 'guard' : ''}">${sentryText(p)}</span>${p.charges.length ? ` · ${T.pk.charged} ${f(p.charges.reduce((s, x) => s + (x.kwh ?? 0), 0), 1)} kWh` : ''}`, dur(p.min), loss === DASH ? DASH : `${loss} ${unit}`, has(p.kwh) ? also : ''); }),
 };
@@ -316,8 +321,10 @@ const curveBody = c => `<div class="keys"><span class="unit">${c.unit}</span>${c
 function curveCard(tab, d, head) {
   const l = curvesOf(tab, d); if (!l.length) return `<div class="card curves">${head}${note(tab === 'parking' ? T.ch.noWarmth : T.rec.noCurve)}</div>`;
   const now = curveNow(tab, l);
-  return `<div class="card curves" data-curves="${tab}">${head}${l.length > 1 ? `<div class="tabs" role="tablist" aria-label="${T.rec.curves}">${l.map(c => `<button role="tab" id="tab-${c.key}" aria-controls="curveBody" data-curve-tab="${c.key}" aria-selected="${c === now}" tabindex="${c === now ? 0 : -1}">${c.tab}</button>`).join('')}</div>` : ''}<div id="curveBody" ${l.length > 1 ? `role="tabpanel" aria-labelledby="tab-${now.key}"` : ''}>${curveBody(now)}</div></div>`;
+  return `<div class="card curves" data-curves="${tab}">${head}${l.length > 1 ? `<div class="tabs" role="tablist" aria-label="${T.rec.curves}" style="--n:${l.length};--em:${nameWidth(l)}">${l.map(c => `<button role="tab" id="tab-${c.key}" aria-controls="curveBody" data-curve-tab="${c.key}" aria-selected="${c === now}" tabindex="${c === now ? 0 : -1}">${c.tab}</button>`).join('')}</div>` : ''}<div id="curveBody" ${l.length > 1 ? `role="tabpanel" aria-labelledby="tab-${now.key}"` : ''}>${curveBody(now)}</div></div>`;
 }
+/* About how wide the names are together, in em: the tabs take one text size from it at which no word has to be cut in two. */
+const nameWidth = l => l.reduce((n, c) => n + textWidth(c.tab), 0).toFixed(1);
 const dayClock = t => `${dated(t, { day: 'numeric', month: 'numeric' })} ${time(t)}`;
 function drawCurves(box, tab, d) {
   const el = box?.querySelector('[data-curve]'); if (!el || !d || d === 'missing') return;
@@ -357,10 +364,14 @@ async function exportTrack(b) {
   } catch { msg.textContent = T.failed; }
   b.disabled = false;
 }
+// The short stops of a drive; what the car needed meanwhile is not part of the drive.
+const standing = x => dur(Math.max(1, x.min)), stopsText = d => T.rec.stopTimes(d.stops.length);
+const stopsCard = d => d.stops.length ? `<div class="card stops"><h2>${stopsText(d)}<span class="sub">${standing({ min: d.stops.reduce((s, x) => s + x.min, 0) })}</span></h2>${d.stops.map(x => `<div><span>${placeName(x.place)}<small>${time(x.start_date)} – ${time(x.end_date)}</small></span><span>${standing(x)}${x.kwh >= .05 ? `<small>${f(x.kwh, 1)} kWh</small>` : ''}</span></div>`).join('')}</div>` : '';
 function driveDetail(d) {
   const u = useOf(d), m = mins(d), to = mapsLink(d.points);
   return sheet({ way: true, back: wide.matches ? null : back('drives', T.drives), title: `<span>${placeName(d.from_place)}</span> <i>→</i> <span>${placeName(d.to_place)}</span>`, sub: spell(d) }, exportMenu(d),
     `<div class="card"><div class="grid lead2">${kv(T.rec.distance, f(U.dist(d.distance), 1), U.distU)}${kv(T.avgUse, f(U.use(u)), U.useU)}${kv(T.kpi.driveTime, dur(m))}${kv(T.report.energy, f(d.kwh, 1), 'kWh')}${kv(T.avgSpeed, m > 0 ? f(U.speed(d.distance / m * 60)) : DASH, U.speedU)}${kv(T.rec.level, span(d.start_level, d.end_level))}${d.odometer.some(has) ? `<div class="full">${kv(T.odo, d.odometer.map(x => f(U.dist(x), 1)).join(' → '), U.distU)}</div>` : ''}</div>${d.partial ? note(T.pl.partialNote) : has(u) ? '' : note(T.noUse)}</div>
+    ${stopsCard(d)}
     ${to ? `<div class="card ways"><a class="open" target="_blank" rel="noopener noreferrer" href="${to}"><span><b>${T.gm.open}</b><span class="sub">${T.gm.note}</span></span>${sign('open')}</a></div>` : ''}`,
     `${d.points.some(p => has(p.lat) && has(p.lon)) ? '<div class="card mapcard"><div class="map" id="routeMap"></div></div>' : ''}${curveCard('drives', d, '')}`);
 }
@@ -596,12 +607,12 @@ function levelBar(a, b) {
   return `<div class="lvlbar" role="img" aria-label="${[T.rec.start(pct(a)), change, T.rec.room(pct(100 - b))].join(', ')}">${piece('was', Math.min(a, b))}${piece(net > 0 ? 'up' : 'down', n)}${piece('room', 100 - Math.max(a, b))}</div>${net < 0 ? `<p class="note fell" aria-hidden="true">${change}</p>` : ''}`;
 }
 function stayCharges(p) {
-  const l = p.charges, row = (to, name, about, kwh, more = '') => `<button class="load" ${to} ${more}>${icon(ICON.charges)}<span><b>${name}</b>${about ? `<span class="sub">${about}</span>` : ''}</span><span class="v">${kwh}</span>${reportIcon('expand')}</button>`;
+  const l = p.charges, row = (sign, to, name, about, kwh, more = '') => `<button class="load" ${to} ${more}>${sign}<span><b>${name}</b>${about ? `<span class="sub">${about}</span>` : ''}</span><span class="v">${kwh}</span>${reportIcon('expand')}</button>`;
   const energy = l => { const known = l.filter(x => has(x.kwh)); return known.length ? `${f(known.reduce((s, x) => s + x.kwh, 0), 1)} <small>kWh</small>` : DASH; }, when = x => has(x.from) ? stretch(x.from, x.to, !sameDay(new Date(x.from), new Date(p.from))) : '';
   if (!l.length) return '';
-  if (l.length === 1) return row(`data-go="charges/${l[0].id}"`, T.cm.times(1), when(l[0]), energy(l));
+  if (l.length === 1) return row(chargeSign(l[0]), `data-go="charges/${l[0].id}"`, T.cm.times(1), when(l[0]), energy(l));
   const open = openLoads.has(p.id);
-  return row('data-loads', T.cm.times(l.length), '', energy(l), `aria-expanded="${open}"`) + (open ? `<div class="loads">${l.map(x => row(`data-go="charges/${x.id}"`, when(x) || T.charges, '', energy([x]))).join('')}</div>` : '');
+  return row(sign('bolt'), 'data-loads', T.cm.times(l.length), '', energy(l), `aria-expanded="${open}"`) + (open ? `<div class="loads">${l.map(x => row(chargeSign(x), `data-go="charges/${x.id}"`, when(x) || T.charges, '', energy([x]))).join('')}</div>` : '');
 }
 function stayDetail(p, d) {
   const [loss, unit] = lossOf(p), awake = (p.min - p.chargeMin) / 60;
@@ -680,7 +691,7 @@ function seek() {
   sought = k; const a = e.getBoundingClientRect(), b = e.closest('.side').getBoundingClientRect(), end = $('#statBody > .pgfoot')?.getBoundingClientRect().height ?? 0;
   if (a.top < b.top + 40 || a.bottom > b.bottom - end) e.scrollIntoView({ block: 'center' });
 }
-function drawRecordMap() { const route = $('#routeMap'), d = details.get(page().tab + '/' + recordId(page())); if (route) drawRoute(route, d.points); drawPoint(); }
+function drawRecordMap() { const route = $('#routeMap'), d = details.get(page().tab + '/' + recordId(page())); if (route) drawRoute(route, d.points, d.stops); drawPoint(); }
 // On a large screen a new period shows its newest record, not the one opened before.
 function resetRecordFilters() {
   placeFilter = {}; missingOnly = staysOpen = false; placeLimit = 6;
@@ -694,8 +705,9 @@ const nameAttrs = 'autocapitalize="none" autocorrect="off" spellcheck="false" ma
 // Plain text, because number fields drop a value typed with the "wrong" decimal sign without a word. The server checks the limits.
 const number = (id, label, v, min, hint = '', more = '') => field(id, label, `type="text" inputmode="decimal" pattern="\\s*[0-9]{1,9}([.,][0-9]{0,6})?\\s*" autocomplete="off" value="${decimalText(v, T.locale)}" ${more}`, hint);
 const message = '<p class="msg" role="alert"></p>';
+// Language and appearance can be chosen before signing in. They are the same settings as later, kept in this browser.
 const login = () => `<div class="login-road" aria-hidden="true"></div><header class="login-head">
-  <a class="site" href="${SITE}" target="_blank" rel="noopener noreferrer" aria-label="Nikolane">${LOCKUP}</a>${loginLooks()}
+  <a class="site" href="${SITE}" target="_blank" rel="noopener noreferrer" aria-label="Nikolane">${LOCKUP}</a>${looks(T, languages(), pref)}
   </header>
   <form class="login" data-form="login"><h1>${T.loginTitle}</h1><p class="sub">${T.loginIntro}</p>
   <div class="field"><label for="name">${T.userName}</label><div class="login-input">
@@ -709,13 +721,6 @@ const login = () => `<div class="login-road" aria-hidden="true"></div><header cl
   </div></div>
   <div class="trap" aria-hidden="true"><input name="hp_extra" tabindex="-1" autocomplete="off"></div>${message}
   <button class="btn main">${T.signIn}</button><div class="login-links">${serverLink()}${helpLink('btn')}${docsLink('btn')}${repoLink('btn')}</div></form>${legal()}`;
-// Language and appearance can be chosen before signing in. They are the same settings as later, kept in this browser.
-const LOOK_ICON = { auto: '<circle cx="12" cy="12" r="8"/><path fill="currentColor" d="M12 4a8 8 0 0 1 0 16z"/>', light: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600 7 7M17 17l1.400 1.400M5.600 18.400 7 17M17 7l1.400-1.400"/>', dark: '<path d="M20 14.500A8 8 0 0 1 9.500 4a8 8 0 1 0 10.500 10.500z"/>' };
-const TRANSLATE = '<path d="M3.500 6h10M8.500 4v2M11.500 6c-.8 3.600-3.700 6.500-7 8M5.800 9c1 2.200 3 4 5.200 5M12 20l4.200-10 4.300 10M13.500 17h5.500"/>';
-const loginLooks = () => { const now = theme.get(), name = `${T.theme}: ${themes().find(([k]) => k === now)[1]}`;
-  return `<div class="looks"><button type="button" data-nextlook aria-label="${name}" title="${name}">${icon(LOOK_ICON[now])}</button><label title="${T.language}">${icon(TRANSLATE)}<select data-picklang aria-label="${T.language}">${languages().map(([k, t, lang]) => `<option value="${k}" ${lang ? `lang="${k}"` : ''} ${k === pref ? 'selected' : ''}>${t}</option>`).join('')}</select></label></div>`; };
-// From "auto" the first press shows the other look than the system's, so that every press is seen.
-const nextLook = () => { const other = matchMedia('(prefers-color-scheme: dark)').matches ? ['light', 'dark'] : ['dark', 'light'], all = ['auto', ...other]; return all[(all.indexOf(theme.get()) + 1) % 3]; };
 const legal = () => `<p class="note legal">AGPL-3.0-or-later · <a href="/licenses.txt" target="_blank" rel="noopener">${T.licenses}</a> · <a href="/docs">${T.api.link}</a></p>`;
 const roleName = r => r === 'admin' ? T.admin : T.user;
 const segment = (key, now, options) => `<div class="seg">${options.map(([k, t, lang]) => `<button type="button" data-${key}="${k}" ${lang ? `lang="${k}"` : ''} aria-pressed="${k === now}">${t}</button>`).join('')}</div>`;
@@ -1000,11 +1005,12 @@ function drawHomeMap(slot, at) {
     if (following) map.setView(at, map.getZoom(), { animate: false });
   }
 }
-function drawRoute(el, points) {
+function drawRoute(el, points, stops) {
   const p = points.filter(x => has(x.lat) && has(x.lon)).map(x => [x.lat, x.lon]);
   if (!p.length) return;
   routeMap = L.map(el, wide.matches ? { zoomControl: false } : { ...still, dragging: !L.Browser.mobile, touchZoom: true, doubleClickZoom: true }); routeMap.attributionControl.setPrefix(false);
   const line = L.polyline(p, { color: blue(), weight: 4 }); routeMap.fitBounds(line.getBounds(), { padding: [22, 22], maxZoom: 16 }); controls(routeMap, wide.matches); edge(routeMap, p, 7); line.addTo(routeMap); L.circleMarker(p[0], { radius: 6, color: blue(), weight: 3, fillColor: '#fff', fillOpacity: 1 }).addTo(routeMap); dot(p.at(-1)).addTo(routeMap);
+  for (const x of stops) if (has(x.lat) && has(x.lon)) L.marker([x.lat, x.lon], { icon: L.divIcon({ className: 'stopmark', html: 'P', iconSize: [22, 22] }), title: `${x.place ? x.place + ' · ' : ''}${time(x.start_date)} · ${standing(x)}`, keyboard: false }).addTo(routeMap);
   const at = momentOf(`drives/${recordId(page())}`); if (at !== null) markRoute(points, at);
 }
 // The moment chosen on a curve, on the route. Without a position near that moment there is no mark.
@@ -1168,7 +1174,11 @@ function draw() {
 // Everything the open page shows, as text, to see whether an answer changed anything.
 const snapshot = p => { const id = recordId(p); return JSON.stringify([offline, noCar, p.tab === 'home' ? status : p.tab === 'stats' ? stat[statKey()] : p.tab === 'settings' ? [users?.length, places] : p.tab === 'users' ? p.id ? users?.map(u => [u.id, u.name, u.role]) : users :  lists[listKey(p.tab)], id && details.get(p.tab + '/' + id)]); };
 async function loadRecord(tab, id) {
-  try { details.set(`${tab}/${id}`, await get(`${tab}/${id}`)); }
+  try {
+    const d = await get(`${tab}/${id}`), p = page(); details.set(`${tab}/${id}`, d);
+    // A link to a later part of a drive with stops leads to the whole drive.
+    if (d.id !== Number(id) && p.tab === tab && p.id === String(id)) { details.set(`${tab}/${d.id}`, d); location.replace(`#${tab}/${d.id}`); }
+  }
   catch (e) { if (!(e instanceof Missing)) throw e; details.set(`${tab}/${id}`, 'missing'); }
 }
 // Addresses are looked up after they were first needed, so a page without them asks again a few times.
@@ -1253,7 +1263,7 @@ document.addEventListener('click', async e => {
     password.type = show ? 'text' : 'password';
     b.setAttribute('aria-pressed', String(show));
   }
-  else if ('nextlook' in d) { theme.set(nextLook()); draw(); $('[data-nextlook]')?.focus(); }
+  else if ('nextlook' in d) nextLook(T);
   else if (d.lang) { chooseLang(d.lang); draw(); $(`[data-lang="${pref}"]`)?.focus(); }
   else if (d.theme) { theme.set(d.theme); draw(); $(`button[data-theme="${d.theme}"]`)?.focus(); }
   else if (d.provider) {

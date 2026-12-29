@@ -27,6 +27,7 @@ export default function createRecorder(path, onCharge, pace = () => ({ drive: 1,
        kwh, kwh_km      drives: energy from the measured power, and the km it was measured on (gaps are left out)
        kwh, used        charges: energy that reached the battery, and energy drawn from the plug
        peak, dc         charges: the highest power, and whether it was a fast charger (1) or alternating current (0)
+       supercharger     charges: whether the car named a Tesla Supercharger; empty when it did not say
        cost, standard   charges: the price paid, and whether it comes from the default price (places.js adds this column)
        place, place_a   names that came with imported data; the names of places.js are looked up by position when they are shown
        track            drives: the simplified route as JSON [[lat, lon], ...], for the map of the statistics
@@ -56,6 +57,7 @@ export default function createRecorder(path, onCharge, pace = () => ({ drive: 1,
   if (!db.prepare('PRAGMA table_info(points)').all().some(c => c.name === 'mean')) db.exec('ALTER TABLE points ADD COLUMN mean INTEGER');
   // The temperature inside came later than the one outside.
   for (const t of ['points', 'charge_points']) if (!db.prepare(`PRAGMA table_info(${t})`).all().some(c => c.name === 'inside')) db.exec(`ALTER TABLE ${t} ADD COLUMN inside REAL`);
+  if (!db.prepare('PRAGMA table_info(charges)').all().some(c => c.name === 'supercharger')) db.exec('ALTER TABLE charges ADD COLUMN supercharger INTEGER');
   const cache = new Map(), sql = s => { let q = cache.get(s); if (!q) cache.set(s, q = db.prepare(s)); return q; };
   const one = (s, ...a) => sql(s).get(...a) ?? null, all = (s, ...a) => sql(s).all(...a), run = (s, ...a) => sql(s).run(...a);
   const insert = (table, o) => { const k = Object.keys(o); return Number(run(`INSERT OR REPLACE INTO ${table} (${k}) VALUES (${k.map(() => '?')})`, ...Object.values(o)).lastInsertRowid); };
@@ -106,6 +108,8 @@ export default function createRecorder(path, onCharge, pace = () => ({ drive: 1,
   function chargePoint(c, t) {
     const h = c.charge, v = c.v; if (t <= h.last) t = h.last + 1;
     insert('charge_points', { charge: h.id, at: t, ...battery(v), usable: num(v.usable_battery_level), kwh: num(v.charge_energy_added), kw: num(v.charger_power), volts: num(v.charger_voltage), amps: num(v.charger_actual_current), phases: num(v.charger_phases), inside: num(v.inside_temp), outside: num(v.outside_temp) });
+    // Once named it stays: with the last values of a charge the cable may already be out.
+    if (typeof v.supercharger === 'boolean') run('UPDATE charges SET supercharger = max(coalesce(supercharger, 0), ?) WHERE id = ?', +v.supercharger, h.id);
     done(h, t);
   }
   function openCharge(c, t) { c.charge = { id: insert('charges', { car: c.id, a: t, km: num(c.v.odometer), ...where(c.v) }), last: t - 1, top: num(c.v.charger_power), away: null, end: null, due: false, wrote: false }; }

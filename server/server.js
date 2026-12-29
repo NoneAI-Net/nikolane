@@ -25,9 +25,9 @@ const accounts = await createAuth(AUTH, { shown: shownLogin && { name: shownLogi
 // Everything about the car comes from source/ and is written to this app's own file.
 const sentry = createSentry(HISTORY), record = createRecorder(HISTORY, id => places.price(id), accounts.pace);
 const places = createPlaces(record, { allowed: () => accounts.options().addresses, usual: () => accounts.options().price, version });
-const chosen = () => source?.carId() ?? null, q = queries(record, sentry, places, accounts.options, chosen);
+const chosen = () => source?.carId() ?? null, figures = () => ({ ...accounts.options(), pause: accounts.pace().pause }), q = queries(record, sentry, places, figures, chosen);
 // Lists and statistics over a period are worked out in a thread of their own, so that recording and live values go on.
-const reports = createReports({ history: HISTORY, options: accounts.options, chosen, seek: places.seek });
+const reports = createReports({ history: HISTORY, options: figures, chosen, seek: places.seek });
 // ROUTER_URL: an OSRM service of one's own instead of the public one.
 const road = createRoad({ url: (/^https?:\/\/[^\s"'<>?#]+$/.test(env.ROUTER_URL ?? '') ? env.ROUTER_URL : 'https://router.project-osrm.org').replace(/\/+$/, ''), version, allowed: () => accounts.options().roads, watched: () => live.wanted(), say: (car, line) => live.attach(car, 'road', line) });
 let source = null; // it needs the parts below

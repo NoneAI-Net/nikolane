@@ -1,6 +1,10 @@
 /* The first installation. Shared pieces (.su-go, .su-later, .su-check) are in style.css, because the settings use them too. */
-.setup{display:grid;max-width:440px;margin:0 auto}.setup h1{outline:0;font-size:24px}.setup h1+.note{margin:8px 0 0;font-size:14px;line-height:1.55;text-wrap:pretty}
-.su-main{min-width:0;margin-top:20px;padding:24px 20px;border:1px solid var(--line);border-radius:var(--r4);background:var(--card);box-shadow:var(--shadow)}.su-body{margin-top:24px}
+/* The road of the sign-in page (.login-road in style.css) lies behind, by day or by night. The picture is larger here, so that a wider card fits
+   left of the car, whose bumper begins 37% across it. */
+.pane:has(>.setup){--road-w:max(100vw,150dvh,min(150vw,2700px));--bumper:calc(var(--road-w)*.37);--side:clamp(24px,(var(--bumper) - 972px)/2,8vw);display:flex;flex-direction:column;align-items:flex-start;gap:24px;scrollbar-gutter:auto;padding-inline:var(--side)}
+.setup{flex:none;position:relative;display:grid;align-content:start;width:100%;max-width:min(940px,var(--bumper) - var(--side) - 32px);margin-block:auto;padding:28px 28px 0;border-radius:var(--r4);background:var(--card);box-shadow:0 28px 64px -20px #0b173873,0 2px 8px #0b17381a}
+.setup h1{outline:0;font-size:24px}.setup h1+.note{margin:8px 0 0;font-size:14px;line-height:1.55;text-wrap:pretty}
+.su-main{container-type:inline-size;min-width:0;padding:24px 0 28px}.su-body{margin-top:24px}
 /* where one is: a line of bars on phones, a list on larger screens */
 .su-side{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:16px}.su-side .site svg{display:block;width:132px;height:auto}.su-side .site svg>path{fill:var(--wave)}.su-side .site g path{fill:var(--word)}
 .su-count{margin:0;font-size:13px;color:var(--ink2);font-variant-numeric:tabular-nums}
@@ -22,12 +26,20 @@
 .setup .signin h2{margin-top:0;font-size:17px}.setup .signin details{max-width:none}.su-body>.su-checks+:is(form,.signin){margin-top:20px}
 /* the way on: the main button first on phones, on the right elsewhere */
 .su-foot{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:28px;padding-top:20px;border-top:1px solid var(--line)}.su-foot .btn{margin:0;text-align:center}.su-foot .btn:nth-last-child(2){flex:1}.su-foot .su-on{flex:1 0 100%;order:-1}.su-foot .su-later{margin:0 0 0 auto}.su-foot .su-later:first-child{margin:0 auto}
-@media(min-width:600px){.setup{max-width:600px;margin-top:max(3dvh,8px)}.su-main{padding:32px}.su-pair{grid-template-columns:1fr 1fr}.setup .opt :is(.seg,select){flex:0 0 310px}.setup .srckinds{grid-template-columns:1fr 1fr}
+@container(min-width:480px){.su-pair{grid-template-columns:1fr 1fr}.setup .opt :is(.seg,select){flex:0 0 310px}.setup .srckinds{grid-template-columns:1fr 1fr}
 .su-foot .btn:nth-last-child(2),.su-foot .su-on{flex:none}.su-foot .su-on{order:0;min-width:128px;margin-left:auto}.su-foot .su-later,.su-foot .su-later:first-child{margin:0 0 0 auto}.su-foot .su-later+.su-on{margin-left:0}}
-@media(min-width:900px){.setup{grid-template-columns:256px minmax(0,1fr);max-width:940px;min-height:520px;border:1px solid var(--line);border-radius:var(--r4);background:var(--card);box-shadow:var(--shadow);overflow:clip}.su-main{margin:0;padding:40px;border:0;border-radius:0;box-shadow:none}.setup h1{font-size:28px}
+/* wide enough for the list of the steps beside the contents */
+@media(min-width:1280px) and (min-aspect-ratio:1/1){.setup{grid-template-columns:clamp(212px,17vw,256px) minmax(0,1fr);align-content:stretch;min-height:520px;padding:0;overflow:clip}.su-main{padding:clamp(28px,2.6vw,40px)}.setup h1{font-size:28px}
 .su-side{display:flex;flex-direction:column;align-items:stretch;gap:0;padding:40px 20px 24px;border-right:1px solid var(--line);background:color-mix(in srgb,var(--soft) 45%,var(--card))}.su-side .site{margin:0 8px 40px}.su-side .site svg{width:148px}.su-count{display:none}
 .su-steps{display:block}.su-steps li,.su-steps :is(.past,.now){position:relative;display:flex;align-items:center;gap:12px;height:auto;padding:0 8px 28px;background:none;font-size:15px;color:var(--ink2)}.su-steps li:last-child{padding-bottom:0}.su-steps li>*{display:block}
 .su-steps i{display:grid;place-items:center;flex:none;width:28px;height:28px;border:1.5px solid var(--base);border-radius:50%;font-size:13px;font-style:normal;font-weight:600;font-variant-numeric:tabular-nums}.su-steps .ic{width:16px;height:16px;stroke-width:2.4}
 .su-steps li:not(:last-child):after{content:"";position:absolute;left:21px;top:32px;bottom:4px;width:2px;border-radius:1px;background:var(--line)}.su-steps .past:not(:last-child):after{background:var(--blue)}
 .su-steps .past i{border-color:transparent;background:color-mix(in srgb,var(--blue) 16%,transparent);color:var(--blue)}.su-steps .past{color:var(--ink)}.su-steps .now{color:var(--ink);font-weight:600}.su-steps .now i{border-color:var(--fill);background:var(--fill);color:#fff}
 .su-side .seg{margin-top:auto}.su-side .seg button{flex:1 1 auto;padding:6px 4px;font-size:13px}}
+/* narrow or upright: the picture on top, the card as a sheet below it, as on the sign-in page */
+@media(max-width:760px),(max-aspect-ratio:1/1){
+  .pane:has(>.setup){--side:0px;--road:clamp(180px,30dvh,400px);position:relative;align-items:stretch;gap:0;background:var(--card)}
+  .setup{max-width:none;margin:calc(var(--road) - 24px - var(--top)) 0 0;padding:24px max(20px,50% - 280px) 0;border-radius:var(--r4) var(--r4) 0 0;box-shadow:none}
+  .su-side{grid-template-columns:minmax(0,1fr)}.su-side .site{position:absolute;top:calc(24px - var(--road) + var(--top));left:max(16px,50% - 280px)}
+}
+@media(max-height:540px) and (max-width:760px){.setup{margin-top:0;padding-top:0}.su-side .site{position:static}}

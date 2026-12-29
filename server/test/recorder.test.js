@@ -1,6 +1,9 @@
 // Recording: what drives, charges and gaps become when an invented car sends its values (recorder.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import createRecorder, { energyAdded, energyUsed } from '../recorder.js';
 const SEC = 1e3, MIN = 60 * SEC, T0 = Date.UTC(2026, 0, 5, 8);
 const near = (a, b, by = .01) => assert.ok(Math.abs(a - b) <= by, `${a} is not ${b}`);
@@ -66,6 +69,16 @@ test('a charge: energy added and used, and level', () => {
   for (let i = 1; i <= 120; i++) { w.wait(30 * SEC); w.range += .5; w.send({ charge_energy_added: 63.36 + i / 12, ...w.battery() }); }
   w.stop(); const [h] = w.charges();
   near(h.kwh, 10, .1); near(h.used, 11.04, .1); near((h.b - h.a) / MIN, 60, .1); assert.deepEqual([h.level_a, h.level_b, h.dc, h.peak, h.partial], [60, 72, 0, 11, 0]);
+});
+test('a charge keeps that it was at a Supercharger, also when the cable is out at its end', () => {
+  const w = setUp(), charge = (first, end) => { w.send({ state: 'charging', charger_phases: null, charger_power: 100, ...first }); for (let i = 1; i <= 5; i++) { w.wait(30 * SEC); w.range += 5; w.send(w.battery()); } w.send(end); w.stop(); w.wait(MIN); };
+  charge({ supercharger: true }, { supercharger: false }); charge({ supercharger: false }, {}); charge({ supercharger: null }, {});
+  assert.deepEqual(w.charges().map(x => [x.dc, x.supercharger]), [[1, 1], [1, 0], [1, null]]);
+});
+test('a file from before Superchargers were recorded gets the column', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'nikolane-')), path = join(dir, 'history.db'); let r = createRecorder(path);
+  r.run('INSERT INTO charges (car, a, b, dc) VALUES (1, 1, 2, 1)'); r.db.exec('ALTER TABLE charges DROP COLUMN supercharger'); r.close();
+  r = createRecorder(path); assert.deepEqual({ ...r.one('SELECT dc, supercharger FROM charges') }, { dc: 1, supercharger: null }); r.close(); rmSync(dir, { recursive: true });
 });
 test('counters and phases', () => {
   assert.equal(energyAdded([{ kwh: 63 }, { kwh: .5 }, { kwh: 2 }]), 2);

@@ -1,0 +1,21 @@
+/* What /docs and /help share. Their head is the road of the sign-in page, by day or by night (--scene in tokens.css), with the title on it.
+   Wide: the title stands left of the car, on a veil that keeps it readable. Narrow: the picture is a strip and the title comes below.
+   Each page sets --edge, the space beside its contents. */
+:root{--veil:light-dark(#f8f9fd,#070c20)}
+.cover h1{margin:0;font-size:28px;font-weight:700;line-height:1.2;letter-spacing:-.025em;text-wrap:balance}
+.cover p{margin:12px 0 0;font-size:16px;line-height:1.6;color:var(--ink2);text-wrap:pretty}
+.cover::before{content:"";display:block;height:clamp(180px,46vw,340px);background:var(--scene) 54% 76%/cover}
+.cover-text,.page{position:relative;background:var(--page)}
+.cover-text{margin-top:-24px;padding:24px var(--edge) 4px;border-radius:var(--r4) var(--r4) 0 0}
+@media(min-width:760px){
+  /* The picture begins --shift from the left, so that the car stays clear of the title; the veil hides where it begins. */
+  .cover{--shift:4vw;position:relative;isolation:isolate;display:flex;align-items:center;min-height:clamp(330px,33vw,640px);padding:36px var(--edge) 64px}
+  .cover::before{position:absolute;inset:0;z-index:-1;height:auto;background:linear-gradient(90deg,var(--veil) var(--shift),color-mix(in srgb,var(--veil) 86%,transparent) 32%,transparent 60%),var(--scene) var(--shift) 77%/110% auto no-repeat}
+  .cover-text{width:min(500px,44%);margin:0;padding:0;background:none}
+  .cover h1{font-size:clamp(30px,3.2vw,44px)}.cover p{color:color-mix(in srgb,var(--ink) 82%,transparent)}
+  .page{margin-top:-28px;border-radius:28px 28px 0 0}
+}
+/* steps: the numbers in circles */
+ol{padding:0;list-style:none;counter-reset:step}ol>li{position:relative;margin:12px 0;padding-left:40px;counter-increment:step}ol>li::before{content:counter(step);position:absolute;left:0;top:1px;width:26px;height:26px;border-radius:50%;background:color-mix(in srgb,var(--blue) 13%,transparent);color:var(--blue);font-size:13px;font-weight:700;line-height:26px;text-align:center}
+@media(min-width:1800px){.cover{--shift:11vw}}
+@media print{.cover{min-height:0;padding:0}.cover::before{display:none}}

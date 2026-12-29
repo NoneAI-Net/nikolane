@@ -6,14 +6,14 @@ const CARS = {
     base: '0,161|2,165 20,168 42,174|60,175|60,150|400,150|400,170|428,169 450,166 471,161|473,150|477,131|440,122|400,150|128,160|40,163|0,161',
     body: '0,162|1,148 0,136 0,122|10,112.2 20,107.2 40,99.5 60,92.3 80,87 100,82.2 120,78|140,66.5 160,55.3 180,46 200,38.5 220,33 240,30 260,28.2 280,28 300,28.8 320,30.4 340,33 360,37 380,42 400,47.2 420,53.2 440,60 455,65 471,67.500|467,78|469,92 474,110 477,131|462,134|452,152|432,157|335,164|128,166|40,165|0,162',
     glass: '139,87|150,77.500 165,66.500 182,56 200,47.500 220,41 240,36.500 262,34 282,34 305,35 325,38 345,41.500 365,46 385,51 403,57|394,64 384,68.500 370,71.500 358,73|260,79|150,85.500|139,87',
-    win: ['176,68|192,56 215,48 240,43.500 264,42|254,77|172,82|176,68', '283,43|310,44.500 335,47 349,51|347,72|277,76.500|283,43', '370,56|382,60|385,63|372,68|370,56'],
+    win: ['165,71|187,56 214,45 242,39.5 265,38|257,77|157,83|165,71', '278,38|302,39 330,42.5 351,47|348,71|271,76|278,38', '362,50|395,58|384,65 362,70|362,50'],
     lamp: '5,117|18,110.500 32,107.500 45,106|40,110.500 26,114.500 8,118|5,117', dark: ['8,128|30,126|27,132.500|11,133|8,128'],
     tail: '427,80|468,80|462,84.500|463,94|450,94|427,80', seam: '139,87|134,95 132,120 133,146 136,164M264,79|257,100 255,130 258,163M363,72|370,82|368,95 363,110', bar: '229,95.500|251,93M336,90.500|356,88', mirror: '152,84|157,74 164,70.500 173,71|175,80|166,83|152,84', cam: '114,107|130,105.500|120,111|114,107', lip: '452,67.500|471,67.500|467,77' },
   y0: { name: 'Model Y', years: '2020–2024', w: [80.5, 386], cy: 157, r: 34, a: 49, ring: 1, s: 177, k: .945, len: 475,
     base: '1,161|4,166 20,170 40,176|60,176|60,150|400,150|400,172|432,170 452,165 471,159|474,140|474,136|440,122|400,150|130,163|40,166|1,161',
     body: '2,163|0,150 1,135 0,118|10,111.6 20,107.300 35,100.500 50,95 65,90.500 80,86.700 100,81.500 118,78|140,66 160,54.600 180,45.200 200,38 220,32.800 240,29.500 260,27.700 280,27.600 300,28.600 320,29.900 340,32.800 360,36 380,41.100 400,46.300 420,52.500 440,58.800 457,64 471,66|467,78|469,95 473,113 475,136|462,143|452,157|436,161|340,166|130,168|40,167|2,163',
     glass: '137,87|150,76.500 165,65.500 182,55.500 200,47 220,40.500 240,36 262,33.500 282,33.500 305,35 325,37.500 345,41.500 365,46 385,50.500 406,56|396,63 384,68 368,71.500|262,79|150,85|137,87',
-    win: ['176,68|192,56 215,48 240,43.500 263,42|253,77|172,82|176,68', '284,42.500|310,44 335,47 347,51|344,73|278,77|284,42.500', '368,55|380,60|384,63|370,68|368,55'],
+    win: ['165,71|187,56 214,45 242,39.5 265,38|257,77|157,83|165,71', '278,38|302,39 330,42.5 351,47|348,71|271,76|278,38', '362,50|396,58|384,65 362,70|362,50'],
     lamp: '11,116|24,107.500 38,102 53,98|46,104.500 30,112 14,117.500|11,116', dark: ['3,145.500|18,145.500|17,150|6,150|3,145.500'],
     tail: '431,79|465,80|468,92|453,95|431,79', seam: '137,87|132,98 130,120 132,146 134,167M266,79|258,100 256,130 259,166M369,72|374,82|371,95 366,112', bar: '229,96.500|250,94M338,91.500|359,89', mirror: '152,84|156,73 164,69.500 173,70.500|176,80|167,83|152,84', cam: '111,107|128,105|117,111|111,107', lip: '452,63|471,66|467,77' },
   m3: { name: 'Model 3', years: '2024+', w: [81, 380], cy: 158.5, r: 33.5, a: 39.5, s: 177, k: .96, len: 472,
@@ -90,17 +90,79 @@ const path = text => text.split('M').map(s => s.split('|').map((e, i) => { const
 const drawn = new Map();
 let count = 0;
 
-// A wheel with its spokes: ten, or seven for the Cybertruck. `at` is the point at an angle and a distance from the centre.
-function wheel(cx, cy, r, c) {
-  let s = '';
-  const at = (a, q) => `${n(cx + Math.cos(a) * q)} ${n(cy + Math.sin(a) * q)}`, turn = Math.PI * 2;
-  if (c.steel) {
-    for (let i = 0; i < 7; i++) { const a = -Math.PI / 2 + i * turn / 7; s += `M${at(a - .5, r * .2)}L${at(a - .16, r * .76)}L${at(a + .16, r * .76)}L${at(a + .5, r * .2)}Z`; }
-    return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#1b1d1f"/><circle cx="${cx}" cy="${cy}" r="${n(r * .74)}" fill="#2c2f32"/><path d="${s}" fill="#4a4e52" stroke="#25282a" stroke-width="1.500"/><circle cx="${cx}" cy="${cy}" r="${n(r * .17)}" fill="#33373a"/>`;
+// The same gradients are compiled into iOS assets and Android vector drawables.
+// Use object-relative coordinates so each reflecting surface follows the model's proportions.
+function gradients(id) {
+  const stops = list => list.map(([offset, colour, opacity = 1]) => `<stop offset="${offset}" stop-color="#${colour}" stop-opacity="${opacity}"/>`).join('');
+  const linear = (name, list, x = 0, y = 1) => `<linearGradient id="${id}${name}" x1="0" y1="0" x2="${x}" y2="${y}">${stops(list)}</linearGradient>`;
+  const radial = (name, list) => `<radialGradient id="${id}${name}">${stops(list)}</radialGradient>`;
+  const lamps = (front = true, rear = true) =>
+    linear('mirror', [[0,'e1f4ff',.63],[.26,'afcfea',.18],[.63,'08172a',.36],[.7,'041427',.88],[1,'030a10',.7]]) +
+    (front ? linear('lamp', [[0,'405064'],[.33,'f9fdff'],[.58,'c3e1ff'],[.62,'ffffff'],[.8,'e4f6ff'],[1,'53657b']]) : '') +
+    (rear ? linear('tail', [[0,'740616'],[.22,'e32b38'],[.38,'ff8779'],[.46,'ff3024'],[.64,'901122'],[.91,'400616'],[1,'ed2637']]) : '');
+  return { linear, radial, lamps };
+}
+function defs(id, c) {
+  const { linear, radial, lamps } = gradients(id);
+  const bright = c.silver;
+  return '<defs>' +
+    radial('ground', [[0,'03060a',.72],[.5,'03060a',.48],[1,'03060a',0]]) +
+    linear('paint', c.steel
+      ? [[0,'ffffff',.5],[.32,'d8e6f5',.12],[.36,'172032',.28],[.82,'071021',.08],[1,'00030a',.5]]
+      : [[0,'ffffff',.76],[.09,'c1deff',.24],[.24,'152033',.06],[.35,'c0dcff',.19],[.41,'e2f1ff',.28],[.48,'c5dcff',.08],[.55,'335488',.06],[.715,'06102a',.34],[.79,'030818',.39],[.89,'789dd1',.08],[.942,'030a1c',.31],[1,'000412',.7]]) +
+    linear('panels', [[0,'020710',.5],[.06,'1e355c',.09],[.165,'c7e4ff',.16],[.27,'030a17',.26],[.44,'152743',0],[.64,'d0e6ff',.07],[.72,'07122a',.16],[.84,'d6e8ff',.22],[.92,'a9c5e0',.03],[1,'000412',.5]],1,0) +
+    linear('shoulder', [[0,'ffffff',.02],[.25,'cbe2ff',.14],[.46,'eff7ff',.37],[.61,'c5ddff',.02],[1,'101828',.03]]) +
+    linear('glint', [[0,'ffffff',0],[.13,'ffffff',.63],[.39,'d5e9ff',.11],[.72,'ffffff',.44],[1,'ffffff',0]],1,0) +
+    linear('sill', [[0,'7ca9e0',0],[.53,'92b7f1',.07],[.76,'cee7ff',.21],[.87,'0a1832',.16],[1,'000412',.55]]) +
+    linear('roof', [[0,'8795a7'],[.065,'344251'],[.19,'151e28'],[.63,'05090f'],[1,'343e4a']]) +
+    linear('window', [[0,'768ca5'],[.25,'40536b'],[.61,'1b2837'],[.79,'0c1622'],[1,'1f2c39']]) +
+    linear('reflection', [[0,'e7f2ff',.08],[.32,'f1f8ff',.23],[.34,'bacde0',.16],[.73,'132842',.09],[1,'061222',.48]],.95,.23) +
+    linear('privacy', [[0,'a8c1d9',.04],[.58,'09101c',.58],[.62,'13202e',.52],[1,'0a121f',.65]],.9,.26) +
+    linear('fender', [[0,'abcfff',.04],[.18,'e3f0ff',.27],[.55,'c1deff',.04],[.84,'102238',.2],[1,'020810',0]],1,0) +
+    lamps() +
+    linear('trim', [[0,'404957'],[.34,'202630'],[.8,'101419'],[1,'29323b']]) +
+    radial('tyre', [[0,'06090c'],[.74,'050608'],[.81,'252a30'],[.85,'14181e'],[.96,'0a0c11'],[1,'2b3038']]) +
+    linear('lip', [[0,'f0f3f7'],[.26,'778491'],[.46,'353d49'],[.8,'c5d1d9'],[1,'616b75']],.28,1) +
+    linear('alloy', [[0,'f3f7fc'],[.32,bright?'d3dae0':'949ea9'],[.54,bright?'8c99a5':'465161'],[.87,'bbc6d0'],[1,'f6fcff']],.22,1) +
+    radial('disc', [[0,'16191c'],[.51,'30363c'],[.57,'626b77'],[.9,'444d57'],[1,'242a30']]) + '</defs>';
+}
+
+// Two planes on each spoke pick up the light differently.
+function wheel(cx, cy, r, c, id) {
+  const circle = (q, fill, rim, width = 1) => `<circle cx="${cx}" cy="${cy}" r="${n(r * q)}" fill="${fill}"${rim ? ` stroke="${rim}" stroke-width="${width}"` : ''}/>`;
+  const at = (a, q) => `${n(cx + Math.cos(a) * q * r)} ${n(cy + Math.sin(a) * q * r)}`;
+  const count = c.steel ? 7 : 10, metal = `url(#${id}alloy)`;
+  let blades = '', edges = '', bolts = '';
+  for (let i = 0; i < count; i++) {
+    const a = i * 2 * Math.PI / count - Math.PI / 2;
+    if (c.steel) {
+      blades += `M${at(a - .48,.16)}L${at(a - .18,.765)}L${at(a + .18,.765)}L${at(a + .48,.16)}Z`;
+      edges += `M${at(a,.18)}L${at(a - .18,.765)}L${at(a,.74)}Z`;
+    } else {
+      blades += `M${at(a - .4,.16)}L${at(a - .115,.715)}L${at(a + .17,.715)}L${at(a + .17,.64)}L${at(a + .04,.53)}L${at(a + .13,.16)}Z`;
+      edges += `M${at(a - .27,.18)}L${at(a - .09,.727)}L${at(a + .13,.727)}L${at(a - .015,.646)}L${at(a - .13,.18)}Z`;
+    }
+    if (i < 5) bolts += `M${at(i * 2 * Math.PI / 5,.141)}h.1`;
   }
-  const tone = c.silver ? ['#aeb5bb', '#dfe3e6', '#3a4047'] : ['#59616a', '#9aa2aa', '#15181b'];
-  for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * turn / 10; s += `M${at(a - .32, r * .2)}L${at(a - .1, r * .73)}L${at(a + .1, r * .73)}L${at(a + .12, r * .2)}Z`; }
-  return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#15171a"/><circle cx="${cx}" cy="${cy}" r="${n(r * .75)}" fill="${tone[2]}" stroke="${tone[0]}" stroke-width="2"/><circle cx="${cx}" cy="${cy}" r="${n(r * .42)}" fill="#4b5157"/><path d="${s}" fill="${tone[1]}"/><circle cx="${cx}" cy="${cy}" r="${n(r * .2)}" fill="${tone[0]}"/><circle cx="${cx}" cy="${cy}" r="${n(r * .08)}" fill="${tone[2]}"/>`;
+  return circle(1,`url(#${id}tyre)`,'#080b10',.7) + circle(.927,'none','#30353c',.5) +
+    circle(.76,`url(#${id}lip)`) + circle(.71,'#090d13') + circle(.586,`url(#${id}disc)`) +
+    `<path d="${blades}" fill="${c.steel ? '#343942' : '#242b34'}" stroke="#10151c" stroke-width=".7"/><path d="${edges}" fill="${metal}"/>` +
+    circle(.205,'#222933','#0d131b',.8) + `<path d="${bolts}" stroke="#08090c" stroke-width="1.7" stroke-linecap="round"/>` +
+    circle(.089,'#121820',metal,.9);
+}
+
+// Light runs along the shoulder, then folds back at the rocker panel between the wheel arches.
+function highlights(c, id) {
+  const [f, r] = c.w, a = c.a, left = f + a, right = r - a, mid = (f + r) / 2;
+  const belt = +c.glass.split('|')[0].split(',')[1] + 8, floor = c.s - (c.ring ? 12 : 5);
+  const x = f - 27, y = belt + 7, end = r + 30;
+  const sheen = (d, name) => `<path d="${d}" fill="url(#${id}${name})"/>`;
+  const flank = `M${x} ${y} Q${f} ${belt - 9} ${left} ${belt - 5} Q${mid} ${belt - 2} ${r} ${belt - 17} L${end} ${belt - 15} Q${r} ${belt + 5} ${mid} ${belt + 12} Q${left} ${belt + 17} ${x} ${y}Z`;
+  const crease = `M${x} ${y} Q${f} ${belt - 7} ${left} ${belt} Q${mid} ${belt + 4} ${end} ${belt - 15} Q${mid} ${belt + 7} ${left} ${belt + 2} Q${f} ${belt - 6} ${x} ${y}Z`;
+  const rocker = `M${left} ${floor} Q${left + 26} ${floor - 23} ${mid} ${floor - 25} L${right - 6} ${floor - 42} L${right} ${floor - 2}Z`;
+  const blade = `M${left + 4} ${floor - 8} Q${mid} ${floor - 17} ${right - 4} ${floor - 26} Q${mid} ${floor - 12} ${left + 4} ${floor - 8}Z`;
+  const arches = c.w.map(cx => sheen(`M${cx - a - 3} ${c.cy} C${cx - a} ${n(c.cy - a * 1.56)} ${cx + a} ${n(c.cy - a * 1.47)} ${cx + a + 2} ${c.cy} A${a + 2.5} ${a + 2.5} 0 0 0 ${cx - a - 3} ${c.cy}Z`,'fender')).join('');
+  return sheen(flank,'shoulder') + sheen(crease,'glint') + sheen(rocker,'sill') + sheen(blade,'glint') + arches;
 }
 // The glass roof: a dark band under the outline, from the windscreen to the rear window.
 function roof(c) {
@@ -113,26 +175,25 @@ function roof(c) {
 function shape(m) {
   const c = CARS[m], g = c.g ?? c.cy + c.r, body = path(c.body);
   const arch = (cx, r) => `M${cx - r} ${c.s}V${c.cy}A${r} ${r} 0 0 1 ${cx + r} ${c.cy}V${c.s}Z`;
-  const arches = c.trim ? `<path fill="#3a3e42" d="${c.trim.map(path).join('')}"/><path fill="#0c0d0f" d="${c.well.map(path).join('')}"/>`
-    : c.w.map(x => (c.ring ? `<path fill="#2d3135" d="${arch(x, c.a)}"/>` : '') + `<path fill="#0c0d0f" d="${arch(x, c.ring ? c.a - 4.500 : c.a)}"/>`).join('');
+  const arches = id => c.trim ? `<path fill="#3a3e42" d="${c.trim.map(path).join('')}"/><path fill="#07090c" d="${c.well.map(path).join('')}"/>`
+    : c.w.map(x => (c.ring ? `<path fill="url(#${id}trim)" d="${arch(x, c.a)}"/>` : '') + `<path fill="#0c0d0f" d="${arch(x, c.ring ? c.a - 4.500 : c.a)}"/>`).join('');
   const line = (d, extra) => d ? `<path fill="none" stroke-linecap="round" stroke-linejoin="round" d="${path(d)}" ${extra}/>` : '';
   const fill = (d, extra) => d ? `<path d="${path(d)}" ${extra}/>` : '';
   const [f, r] = c.w;
-  return { c, g, html: id => `<ellipse cx="${(f + r) / 2}" cy="${g - 1}" rx="${c.len * .5}" ry="7" fill="url(#${id}g)"/>${fill(c.base, 'fill="#23272b"')}<path fill="#23272b" d="M${f} ${c.cy - 10}H${r}V${c.s}H${f}Z"/>
-<path d="${body}" class="paint"/><path d="${body}" fill="url(#${id}l)"/>${fill(c.front, 'fill="#fff" fill-opacity=".18"')}${fill(c.top, 'fill="#fff" fill-opacity=".38"')}${fill(c.low, 'fill="#000" fill-opacity=".26"')}
-${c.steel ? '' : `<path fill="#1b2026" fill-opacity=".86" d="${roof(c)}"/>${line(`${f + c.a + 22},${c.s - 24}|${(f + r) / 2},${c.s - 29} ${r - c.a - 16},${c.s - 33}`, 'stroke="#fff" stroke-opacity=".2" stroke-width="2.500"')}${line(`${f + c.a + 22},${c.s - 21.5}|${(f + r) / 2},${c.s - 26.5} ${r - c.a - 16},${c.s - 30.5}`, 'stroke="#000" stroke-opacity=".12" stroke-width="2"')}`}
+  return { c, g, html: id => `<ellipse cx="${(f + r) / 2}" cy="${g - 1}" rx="${c.len * .5}" ry="9" fill="url(#${id}ground)"/>${c.w.map(x => `<ellipse cx="${x}" cy="${g - 1}" rx="${c.r * 1.3}" ry="5" fill="url(#${id}ground)"/>`).join('')}${fill(c.base, `fill="url(#${id}trim)"`)}<path fill="url(#${id}trim)" d="M${f} ${c.cy - 10}H${r}V${c.s}H${f}Z"/>
+<path d="${body}" class="paint"/><path d="${body}" fill="url(#${id}paint)"/><path d="${body}" fill="url(#${id}panels)"/>${fill(c.front, 'fill="#fff" fill-opacity=".18"')}${fill(c.top, 'fill="#fff" fill-opacity=".38"')}${fill(c.low, 'fill="#000" fill-opacity=".26"')}
+${c.steel ? '' : `<path fill="url(#${id}roof)" d="${roof(c)}"/>${highlights(c, id)}`}
 ${line(c.seam, 'stroke="#000" stroke-opacity=".38" stroke-width="1.200"')}${line(c.seam, 'stroke="#fff" stroke-opacity=".16" stroke-width="1" transform="translate(1.200 0)"')}
-${fill(c.glass, `fill="#14181c" ${c.silver ? 'stroke="#c9ced2" stroke-width="1.600"' : ''}`)}${c.win.map(w => fill(w, `fill="url(#${id}w)"`)).join('')}
-${line(c.bar, 'stroke="#15181b" stroke-width="2.600"')}${line(c.line, 'stroke="#000" stroke-opacity=".4" stroke-width="2.600"')}${fill(c.cam, 'fill="#15181b"')}
-${c.dark.map(d => fill(d, 'fill="#1b1f23"')).join('')}${fill(c.lamp, 'fill="#eef5fa" stroke="#20262c" stroke-width="1.600" stroke-linejoin="round"')}${fill(c.tail, 'fill="#c9252d" stroke="#2a1215" stroke-width="1.600" stroke-linejoin="round"')}
+${fill(c.glass, `fill="#080d13" stroke="url(#${id}lip)" stroke-opacity="${c.silver ? 1 : .55}" stroke-width="${c.silver ? 1.6 : .85}"`)}${c.win.map((w, i) => fill(w, `fill="url(#${id}window)"`) + fill(w, `fill="url(#${id}${i ? 'privacy' : 'reflection'})"`)).join('')}
+${line(c.bar, 'stroke="#dbeafb" stroke-opacity=".42" stroke-width="1.5" transform="translate(0 1.7)"')}${line(c.bar, 'stroke="#15181b" stroke-width="2.600"')}${line(c.line, 'stroke="#000" stroke-opacity=".4" stroke-width="2.600"')}${fill(c.cam, 'fill="#15181b"')}
+${c.dark.map(d => fill(d, 'fill="#10151d" stroke="#405065" stroke-width=".6"')).join('')}${fill(c.lamp, `fill="url(#${id}lamp)" stroke="#20262c" stroke-width="1.600" stroke-linejoin="round"`)}${fill(c.tail, `fill="url(#${id}tail)" stroke="#2a1215" stroke-width="1.600" stroke-linejoin="round"`)}
 ${line(c.lip, 'stroke="#000" stroke-opacity=".3" stroke-width="1.300"')}${fill(c.spoil, 'fill="#1b1f23"')}
-<path d="${path(c.mirror)}" ${c.mirrorDark ? 'fill="#2b2f33"' : 'class="paint"'} stroke="#000" stroke-opacity=".35" stroke-width="1"/>${arches}${wheel(f, c.cy, c.r, c)}${wheel(r, c.cy, c.r, c)}` };
+${arches(id)}${wheel(f, c.cy, c.r, c, id)}${wheel(r, c.cy, c.r, c, id)}<path d="${path(c.mirror)}" ${c.mirrorDark ? 'fill="#2b2f33"' : 'class="paint"'} stroke="#000" stroke-opacity=".35" stroke-width="1"/>${c.mirrorDark ? '' : fill(c.mirror, `fill="url(#${id}mirror)"`)}` };
 }
-const defs = id => `<defs><linearGradient id="${id}l" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".34"/><stop offset=".34" stop-color="#fff" stop-opacity=".1"/><stop offset=".52" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></linearGradient><linearGradient id="${id}w" x1="0" y1="0" x2=".5" y2="1"><stop offset="0" stop-color="#7d8b98"/><stop offset=".55" stop-color="#46515c"/><stop offset="1" stop-color="#2c343c"/></linearGradient><radialGradient id="${id}g"><stop offset=".55" stop-color="#0a1018" stop-opacity=".34"/><stop offset="1" stop-color="#0a1018" stop-opacity="0"/></radialGradient></defs>`;
 // All cars stand on the same ground and have the same scale, so their sizes can be compared.
 export function carPicture(m, colour, cls = 'auto') {
   const { c, g, html } = drawn.get(m) ?? drawn.set(m, shape(m)).get(m), id = 'car' + ++count, left = 270 - c.len * c.k / 2;
-  return `<svg class="${cls}" viewBox="0 0 540 190" aria-hidden="true">${defs(id)}<g style="--paint:${colour}" transform="translate(${n(left - (c.x ?? 0) * c.k)} ${n(182 - g * c.k)}) scale(${c.k})">${html(id)}</g></svg>`;
+  return `<svg class="${cls}" viewBox="0 0 540 190" aria-hidden="true">${defs(id, c)}<g style="--paint:${colour}" transform="translate(${n(left - (c.x ?? 0) * c.k)} ${n(182 - g * c.k)}) scale(${c.k})">${html(id)}</g></svg>`;
 }
 
 // The car chosen in the settings; until then, the one the source describes.
@@ -158,32 +219,87 @@ const TOPS = {
   x0: { w: .397, p: FULL.replace('0:.5 .012:.74', '0:.4 .012:.66'), f: [120, 146, 262], wings: [281, 374], b: [388, 446], d: [150, 270, 400], deck: 470, chrome: 1 },
   c: { w: .357, p: '0:.0|0:.0 .028:.86|.028:.86 .1:1|.1:1 .88:1|.88:1 1:.94|1:.94 1:0', f: [58, 72, 226], r: [[238, 352]], d: [150, 261, 361], bar: 1, bed: [366, 560] },
 };
+// The centre of each panel keeps the selected paint. Narrow bands of reflected sky
+// wrap around the shoulders, with a different roll-off for the flat steel panels.
+function topDefs(id, t) {
+  const { linear, lamps } = gradients(id);
+  return '<defs>' + lamps(!t.bar, !t.bed) +
+    linear('flanks', t.bed
+      ? [[0,'030817',.68],[.045,'263246',.5],[.05,'f5fbff',.62],[.16,'cad8eb',.15],[.5,'1c2837',.18],[.84,'eff6ff',.23],[.95,'ffffff',.46],[.96,'112033',.46],[1,'020913',.8]]
+      : [[0,'030817',.86],[.028,'0a1626',.4],[.056,'b5d7ff',.24],[.078,'f6fcff',.6],[.103,'bddfff',.25],[.16,'15294c',.19],[.24,'06172b',.09],[.43,'e4f2ff',.08],[.65,'2c5070',.03],[.82,'071327',.24],[.884,'bbd9ff',.07],[.919,'f5fbff',.42],[.951,'6e90ba',.16],[1,'020816',.88]],1,0) +
+    linear('coat', [[0,'061120',.64],[.018,'eff8ff',.68],[.039,'b1d6ff',.29],[.1,'9ec8ff',.03],[.214,'052043',.04],[.29,'000716',.5],[.33,'a5d0ff',.15],[.53,'010915',.2],[.76,'cee7ff',.23],[.83,'131b2b',.14],[.908,'020715',.43],[.954,'f3faff',.38],[.974,'85b4e9',.08],[1,'030813',.82]]) +
+    linear('screen', [[0,'7892ac'],[.12,'465f7c'],[.48,'1e3249'],[.9,'0a141f'],[1,'060d16']]) +
+    linear('canopy', [[0,'223040'],[.22,'111e30'],[.64,'070e19'],[.95,'26394e'],[1,'101b2c']]) +
+    linear('sky', [[0,'020814',.52],[.055,'98c4eb',.25],[.17,'d6ebff',.16],[.35,'bbdcff',.04],[.76,'02142c',.12],[.91,'a3c6ec',.17],[1,'010716',.6]],1,0) +
+    linear('gleam', [[0,'ffffff',.56],[.46,'c3e3ff',.13],[1,'aecdf1',0]]) +
+    (t.chrome ? linear('lip', [[0,'617387'],[.13,'d1e4f9'],[.48,'64748a'],[.75,'9aafc9'],[1,'405165']]) : '') + '</defs>';
+}
+
 export function topPicture(m, colour) {
-  const c = CARS[m], t = TOPS[m], half = t.w * 47, id = 'top' + ++count, y = v => n(4 + (v - (c.x ?? 0)) / c.len * 94), x = (part, side) => n(30 + side * part * half);
-  const edges = t.p.split('|').map(e => e.split(' ').map(q => q.split(':').map(Number))), all = edges.flat();
-  const wide = a => { const i = Math.max(1, all.findIndex(([b]) => b >= a)), [p, v] = all[i - 1], [r, w] = all[i]; return v + (w - v) * (a - p) / (r - p || 1); };
-  const line = (from, to, k, side) => [0, .33, .67, 1].map(v => from + (to - from) * v).map(a => `${x(wide(a) * k, side)},${n(4 + a * 94)}`);
+  const c = CARS[m], t = TOPS[m], half = t.w * 47, id = 'top' + ++count;
+  const y = v => n(4 + (v - (c.x ?? 0)) / c.len * 94), x = (part, side) => n(30 + side * part * half);
+  const edges = t.p.split('|').map(e => e.split(' ').map(q => q.split(':').map(Number)));
   const right = edges.map(e => e.map(([a, w]) => `${x(w, 1)},${n(4 + a * 94)}`).join(' ')), left = edges.map(e => e.map(([a, w]) => `${x(w, -1)},${n(4 + a * 94)}`).reverse().join(' ')).reverse();
-  const body = path([...right, ...left].join('|')) + 'Z', soft = !t.bed, q = (a, b, w0, w1, sag = 0) => `M${x(w0, -1)} ${y(a)}Q30 ${n(y(a) - sag)} ${x(w0, 1)} ${y(a)}L${x(w1, 1)} ${y(b)}Q30 ${n(y(b) - sag)} ${x(w1, -1)} ${y(b)}Z`;
-  const dark = d => `<path fill="#0b1015" d="${d}"/>`, thin = (d, w = .6) => `<path fill="none" stroke="#0b1015" stroke-opacity=".55" stroke-width="${w}" d="${d}"/>`, both = f => f(-1) + f(1);
-  const sag = soft ? y(t.f[1]) - y(t.f[0]) : 0, end = t.b?.[1] ?? t.r.at(-1)[1], [da, db, dc] = t.d.map(y);
-  const lamp = (from, to, colour, w) => t.bed ? '' : both(s => `<path fill="none" stroke="${colour}" stroke-width="${w}" stroke-linecap="round" d="${path(line(from, to, .9, s).join(' '))}"/>`);
-  const across = (at, w, colour) => `<path fill="none" stroke="${colour}" stroke-width="1.3" stroke-linecap="round" d="${at < 50 ? `M${x(w, -1)} ${n(at + (soft ? 1.6 : 2.2))}Q30 ${n(at - (soft ? 1 : 2))} ${x(w, 1)} ${n(at + (soft ? 1.6 : 2.2))}` : `M${x(w, -1)} ${at}H${x(w, 1)}`}"/>`;
+  const outline = path([...right, ...left].join('|'));
+  const body = t.bed ? outline + 'Z' : outline.replace('L', 'Q30 99.3 ') + `Q30 2.4 ${x(edges[0][0][1],1)} 4Z`;
+  const sidesOf = f => [-1, 1].map(s => f((a, b) => `${x(a, s)} ${n(b)}`));
+  const both = f => sidesOf(f).join('');
+  const ink = k => k.startsWith('#') ? k : `url(#${id}${k})`;
+  const fill = (d, k) => `<path fill="${ink(k)}" d="${d}"/>`;
+  const line = (d, k = '#030c19', w = .45, a = .66) => `<path fill="none" stroke="${ink(k)}" stroke-width="${w}" stroke-opacity="${a}" stroke-linecap="round" stroke-linejoin="round" d="${d}"/>`;
+  const [hood, a, b] = t.f.map(y), [da, db, dc] = t.d.map(y), end = y(dcEnd(c));
   const mirror = y(c.mirror.split(/[| ]/).reduce((a, v, i, l) => a + parseFloat(v) / l.length, 0));
-  // The side windows lie between the body and the painted edge of the roof.
-  const side = s => dark(`M${x(.84, s)} ${n(y(t.f[1]) + 1.5)}L${x(.7, s)} ${n(y(t.f[2]) + .5)}L${x(.7, s)} ${n(y(dcEnd(c)) - 5)}L${x(.8, s)} ${y(dcEnd(c))}L${x(.87, s)} ${n(y(dcEnd(c)) - 9)}L${x(.87, s)} ${n(y(t.f[1]) + 7)}Z`);
-  return `<g stroke="none" style="--paint:${colour}"><defs><linearGradient id="${id}" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#000" stop-opacity=".34"/><stop offset=".24" stop-color="#fff" stop-opacity=".12"/><stop offset=".76" stop-color="#fff" stop-opacity=".12"/><stop offset="1" stop-color="#000" stop-opacity=".34"/></linearGradient></defs>
-    ${c.w.map(v => both(s => `<path class="wheel" d="M${n(30 + s * (half + 1))} ${n(y(v) - (t.bed ? 5.5 : 5))}v${t.bed ? 11 : 10}"/>`)).join('')}
-    ${both(s => `<path class="car" d="M${x(.9, s)} ${n(mirror - 1)}L${x(1.17, s)} ${n(mirror - .4)}V${n(mirror + 2)}L${x(.9, s)} ${n(mirror + 2.6)}Z"/>`)}
-    <path class="car" d="${body}"/><path fill="url(#${id})" d="${body}"/>
-    ${soft ? thin(both(s => `M${x(.62, s)} ${n(8 + (m === 's0' ? 1 : 0))}Q${x(.86, s)} ${n((8 + y(t.f[0])) / 2)} ${x(.8, s)} ${n(y(t.f[1]) - .6)}`)) : thin(`M${x(.92, -1)} ${y(40)}L30 ${y(34)}L${x(.92, 1)} ${y(40)}`)}
-    ${both(side)}${dark(q(t.f[1], t.f[2], .8, .62, sag))}${(t.r ?? []).map(([a, b], i) => dark(q(a, b, .62, i || !t.deck || t.r.length < 2 || t.b ? .6 : .62, i ? .4 : 1))).join('')}
-    ${t.wings ? both(s => dark(`M${x(.1, s)} ${y(t.wings[0])}L${x(.6, s)} ${y(t.wings[0])}L${x(.58, s)} ${y(t.wings[1])}L${x(.1, s)} ${y(t.wings[1])}Z`)) + thin(both(s => `M${x(.05, s)} ${n(y(t.wings[0]) - 1)}V${n(y(t.wings[1]) + 1)}`)) : ''}
-    ${t.b ? dark(q(t.b[0], t.b[1], .58, .68, -.8)) : ''}${t.deck ? thin(`M${x(.74, -1)} ${y(t.deck)}Q30 ${n(y(t.deck) + 1.6)} ${x(.74, 1)} ${y(t.deck)}`) : ''}
-    ${t.bed ? `<path fill="#0b1015" fill-opacity=".28" d="${q(t.bed[0], t.bed[1], .78, .84)}"/>` + thin(Array.from({ length: 9 }, (_, i) => `M${x(.79, -1)} ${n(y(t.bed[0]) + 3 + i * 3.2)}H${x(.79, 1)}`).join(''), .8) : ''}
-    ${t.chrome ? both(s => `<path fill="none" stroke="#c9ced2" stroke-width=".7" d="M${x(.86, s)} ${n(y(t.f[1]) + 6)}V${n(y(dcEnd(c)) - 9)}"/>`) : ''}
-    ${thin(both(s => [da, db, dc].map(v => `M${x(.99, s)} ${v}L${x(.87, s)} ${v}`).join('')), .8)}
-    ${lamp(.014, .06, '#eef5fa', 1.7)}${lamp(.95, .99, '#e0323b', 1.7)}${t.bar ? across(4.6, soft ? .6 : .82, '#eef5fa') + across(97, soft ? .55 : .9, '#e0323b') : ''}</g>`;
+  const mirrors = sidesOf(p => t.bed
+    ? `M${p(.93,mirror-1)}L${p(1.17,mirror-1.6)}L${p(1.2,mirror+1.6)}L${p(.93,mirror+2)}Z`
+    : `M${p(.94,mirror-1.7)}Q${p(1.2,mirror-1.4)} ${p(1.18,mirror+1.5)}Q${p(1.18,mirror+2.6)} ${p(.94,mirror+1.8)}Z`);
+  const paint = d => `<path class="car" d="${d}"/>`;
+  const wheels = c.w.map(v => both(p => `<path class="wheel" d="M${p(.966,y(v)-4.5)}v9"/>`)).join('');
+  const shell = wheels + mirrors.map(paint).join('') + paint(body) +
+    fill(mirrors.join(''), 'mirror') + fill(body, 'flanks') + fill(body, 'coat');
+
+  // A pair of creases runs from the light housings to the base of the windscreen.
+  const strip = (at, width, sag) => `M${x(width,-1)} ${at}Q30 ${n(at - 2*sag)} ${x(width,1)} ${at}`;
+  const bonnet = t.bed ? line(`M${x(.92,-1)} ${y(40)}L30 ${y(34)}L${x(.92,1)} ${y(40)}`) : both(p =>
+    line(`M${p(.51,7.3)}Q${p(.75,13)} ${p(.79,a)}`) +
+    fill(`M${p(.5,7.7)}Q${p(.73,14)} ${p(.77,a)}L${p(.54,hood)}Q${p(.65,20)} ${p(.5,7.7)}Z`, 'gleam')) + line(strip(7.4,.48,1.2),'#041326',.32,.52);
+  const lights = both(p => {
+    const front = `M${p(.49,6.6)}Q${p(.72,7.3)} ${p(.84,13.7)}Q${p(.64,11.4)} ${p(.49,6.6)}Z`;
+    const tail = `M${p(.47,96.4)}Q${p(.78,96.6)} ${p(.89,90.8)}Q${p(.78,93.6)} ${p(.47,94.6)}Z`;
+    return (t.bar ? '' : fill(front, 'lamp') + line(front,'#071728',.42) + line(`M${p(.56,7.3)}Q${p(.74,8.5)} ${p(.8,12.5)}`,'#f3fcff',.7,1)) +
+      (t.bed ? '' : fill(tail,'tail') + line(tail,'#410717',.35) + line(`M${p(.51,95.3)}Q${p(.74,94.3)} ${p(.84,92.1)}`,'#ff746d',.54,1));
+  }) + (t.bar ? line(strip(t.bed ? 7.6 : 8.3, .81, 2.4),'#172336',2,1) + line(strip(t.bed ? 7.6 : 8.3, .81, 2.4),'#e7f7ff',1,1) +
+    line(strip(96,t.bed ? .9 : .57,-.2),'#530718',1.8,1) + line(strip(96,t.bed ? .9 : .57,-.2),'#ff3a40',.82,1) : '');
+
+  // Give the windscreen, roof and rear glass a common sky, with a separate
+  // reflection at each change of angle. Keep the centre of the canopy dark.
+  const glass = (d, k = 'canopy') => fill(d, k) + fill(d, 'sky') + line(d,'#060c14',.68,1);
+  const panel = (u, v, w0, w1, rise, fall) => strip(u,w0,rise) +
+    `L${x(w1,1)} ${v}Q30 ${n(v+2*fall)} ${x(w1,-1)} ${v}Z`;
+  const windshield = glass(panel(a,b,.8,.62,t.bed ? 0 : a-hood,t.bed ? 0 : -1),'screen') +
+    fill(`M${x(.76,-1)} ${a}Q30 ${n(t.bed ? a : 2*hood-a+1)} ${x(.56,1)} ${n(t.bed ? a : a-1)}L${x(.44,-1)} ${n(b-1.6)}Z`,'gleam');
+  const sides = both(p => {
+    const d = `M${p(.85,a+1)}L${p(.69,b)}L${p(.68,end-8)}L${p(.8,end)}Q${p(.94,end-16)} ${p(.85,a+1)}Z`;
+    return glass(d,'screen') + line(`M${p(.68,db)}L${p(.88,db)}`, '#050a12',1.45,1) +
+      line(`M${p(.83,a+1)}L${p(.66,b)}L${p(.65,end-8)}L${p(.78,end)}`,t.chrome ? 'lip' : '#f1f8ff',.55,t.chrome ? 1 : .55) +
+      line([da,db,dc].map(v => `M${p(.95,v)}L${p(.87,v)}`).join('')) +
+      line([db,dc].map(v => `M${p(.92,v-2)}L${p(.92,v-5)}`).join(''),'#0d1621',.64,.86);
+  });
+  const skylight = ([u,v], i) => {
+    const start = y(u), bottom = y(v), rise = t.bed ? 0 : i ? .2 : .9;
+    const d = panel(start,bottom,.62,i || t.r.length === 1 ? .6 : .62,rise,t.bed ? 0 : .32);
+    const shine = `M${x(.58,-1)} ${n(start+.4)}Q30 ${n(start+.4-2*rise)} ${x(.36,1)} ${n(start+.4)}L${x(.57,-1)} ${n(start+(bottom-start)*.68)}Z`;
+    return glass(d) + `<path fill="${ink('gleam')}" fill-opacity=".42" d="${shine}"/>`;
+  };
+  const roof = t.wings ? both(p => {
+    const [u,v] = t.wings.map(y);
+    return glass(`M${p(.09,u)}L${p(.6,u)}L${p(.57,v)}L${p(.09,v)}Z`) +
+      line(`M${p(.045,u-1.2)}L${p(.045,v+1.2)}`);
+  }) : t.r.map(skylight).join('');
+  const rear = t.b ? glass(panel(y(t.b[0]),y(t.b[1])-.7,.6,.645,-.36,.75)) : '';
+  const deck = t.bed ? fill(panel(y(t.bed[0]),y(t.bed[1]),.78,.84,0,0),'canopy') +
+    line(Array.from({ length: 10 }, (_, i) => strip(n(y(t.bed[0])+2+i*3),.77+i*.006,0)).join(''),'#a3b2c8',.8,.46)
+    : t.deck ? line(strip(y(t.deck),.74,-.9)) : '';
+  return `<g stroke="none" style="--paint:${colour}">${topDefs(id,t)}${shell}${bonnet}${sides}${windshield}${roof}${rear}${deck}${lights}</g>`;
 }
 const dcEnd = c => Math.max(...c.glass.split(/[| ]/).map(parseFloat));
 export const carTop = () => { const l = look(); return topPicture(l.model, l.colour); };

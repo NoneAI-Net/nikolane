@@ -66,7 +66,7 @@ function charge(t, target, dc) {
   if (done || t + 10 * MIN > now) return; let k = 0, add = 0, first = true; const volts = dc ? 382 : 231; let tt = Math.max(t, last + 2000); if (!dc && tt > last + 30 * MIN) { park(last + 1000, tt - 60 * SEC); }
   while (E / CAP < target && tt < now - 6 * MIN) {
     const s = E / CAP, kw = dc ? (s < .12 ? 120 + s * 400 : s < .3 ? 172 - (s - .12) * 120 : Math.max(38, 150 - (s - .3) * 190)) : 11; const st = dc ? 15 : 60; // st: seconds until the next values
-    tell(tt, { ...(first && { state: 'charging', charging_state: 'Charging', plugged_in: true, charger_phases: dc ? null : 3 }), charger_voltage: volts, charger_actual_current: dc ? Math.round(kw * 1000 / volts) : 16, charger_power: Math.round(kw), charge_energy_added: +add.toFixed(2), ...warmth(tt, dc), ...en() }); first = false;
+    tell(tt, { ...(first && { state: 'charging', charging_state: 'Charging', plugged_in: true, charger_phases: dc ? null : 3, supercharger: at === 'super' }), charger_voltage: volts, charger_actual_current: dc ? Math.round(kw * 1000 / volts) : 16, charger_power: Math.round(kw), charge_energy_added: +add.toFixed(2), ...warmth(tt, dc), ...en() }); first = false;
     const d = kw * (dc ? .97 : .92) * st / 3600; add += d; E += d; tt += st * 1000;
   }
   tell(tt, { charge_energy_added: +add.toFixed(2), ...en(), charger_power: 0, charger_actual_current: 0 }); tell(tt + 4000, { state: 'online', charging_state: 'Complete' }); last = tt + 6000;
@@ -99,7 +99,7 @@ if (now - last > 4 * MIN) park(last + 1000, now - MIN); tell(now - 30 * SEC, { s
 /* the accounts, and the state for car.mjs */
 const accounts = await createAuth('/data/auth.db'), night = JSON.parse(fs.readFileSync(new URL('cockpit.json', import.meta.url))); // night: a Cockpit layout of the demo's own
 await accounts.addUser({ name: 'demo', password: process.env.DEMO_PASS, role: 'user' }); await accounts.addUser({ name: 'admin', password: process.env.ADMIN_PASS, role: 'admin' });
-accounts.setOptions({ price: .45, capacity: CAP }); accounts.setPace({ drive: 1, charge: 1 }); for (const u of accounts.users()) { accounts.saveCockpit(u, null, night); accounts.chooseCockpit(u, 0); }
+accounts.setOptions({ price: .45, capacity: CAP }); accounts.setPace({ drive: 1, charge: 1, pause: 0 }); /* the car only stands for half a minute between two drives: with pause they would become a single endless one */ for (const u of accounts.users()) { accounts.saveCockpit(u, null, night); accounts.chooseCockpit(u, 0); }
 const sum = k => rec.all(`select count(*) n,round(sum(${k})) s from ${k === 'km' ? 'drives' : 'charges'}`)[0];
 console.log('past:', JSON.stringify({ drives: sum('km').n, km: sum('km').s, charges: sum('kwh').n, kwh: sum('kwh').s, points: rec.all('select count(*) n from points')[0].n, at, level: Math.round(E / CAP * 100) }));
 fs.writeFileSync('/data/car.json', JSON.stringify({ at, odo, E, FULL, sent })); process.exit(0);

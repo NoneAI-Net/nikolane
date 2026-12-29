@@ -3,6 +3,7 @@
 import U from './units.js';
 import { RAD } from './geo.js';
 import curve from './curve.js';
+import { openingSizes } from './textwidth.js';
 import { carSide, carTop, topMarks } from './cars.js';
 import { mapHtml, initMap } from './carmap.js';
 
@@ -95,8 +96,164 @@ const tyre = k => `<b class="n" data-tone-of="${k}"><span data-r="${k}">–</spa
 const thermo = (label, f, key) => `<div class="th"><div class="tube"><i data-h="${f}"></i></div><div class="c"><span>${label}</span>${n(key, U.tempU)}</div></div>`;
 
 /* parts of the widgets about the parked car */
-const SHIELD = '<path class="plate" d="M50 4l42 14v34q0 38-42 56Q8 90 8 52V18z"/><circle class="eye" cx="50" cy="52" r="17"/><circle class="pupil" cx="50" cy="52" r="6"/>';
+const SHIELD = `<svg class="guard-art" viewBox="0 0 100 112" aria-hidden="true" data-tone-of="sentry">
+  <path class="plate" d="M50 5 Q66 14 90 18V51Q90 88 50 107Q10 88 10 51V18Q34 14 50 5Z"/>
+  <path fill="currentColor" fill-opacity=".09" stroke="none" d="M50 12 Q67 20 84 23V49L16 65Q15 58 16 23Q33 20 50 12Z"/>
+  <path d="M17 25Q36 21 50 13Q64 21 83 25" stroke="#fff" stroke-opacity=".38" stroke-width="2"/>
+  <circle cx="50" cy="53" r="25" stroke="currentColor" stroke-opacity=".22" stroke-width="3"/>
+  <circle cx="50" cy="53" r="17" stroke="currentColor" stroke-width="4" fill="#101620"/>
+  <circle cx="50" cy="53" r="9" stroke="none" fill="currentColor"/>
+  <circle cx="47" cy="50" r="2.6" fill="#fff" fill-opacity=".8" stroke="none"/>
+</svg>`;
+const equipmentIcons = {
+  climate: 'M2 7h8a2.5 2.5 0 1 0-2.5-2.5M2 10.5h14a2 2 0 1 0-2-2M4 14h6a2 2 0 1 1-2 2',
+  cabin: 'M5 2h2v4H4V3a1 1 0 0 1 1-1ZM4 8l2 7q.5 2 3 2h8v-2q0-2-2-2h-5L8 9Q7 7 4 8Z',
+  sentry: 'M1 10Q10-3 19 10Q10 23 1 10ZM13 10a3 3 0 1 1-6 0a3 3 0 1 1 6 0',
+};
+const equipmentTitle = (T, type) => {
+  const watch = type === 'sentry';
+  const state = watch ? 'data-tone-of="sentry"' : '';
+  return `<h2><svg aria-hidden="true" viewBox="0 0 20 20"><path d="${equipmentIcons[type]}"/></svg><span>${type === 'climate' ? T.climate : T.W.type[type]}</span>
+    <small ${state}>${watch ? T.x.sentryNow : T.lamp.climate} <b data-r="${watch ? 'snNow' : 'climate'}">–</b>${watch ? '' : '<i data-lamp="climate"></i>'}</small></h2>`;
+};
+const temperatures = T => c(T.inside, 'inside', U.tempU) + c(T.outside, 'outside', U.tempU);
+const climateView = T => d(17, 9.6, 'inspection equipment', `${equipmentTitle(T, 'climate')}
+  <div class="metric-pair">${temperatures(T)}</div><div class="meter-foot">${c(T.odo, 'odo', U.distU)}</div>`, 20);
+const cabinView = T => d(17, 9.6, 'inspection equipment', `${equipmentTitle(T, 'cabin')}
+  <div class="equipment-body"><svg class="cabin-car" viewBox="0 -2 148 56" aria-hidden="true">${carSide()}</svg>${c(T.x.someone, 'someone')}</div>
+  <div class="meter-foot">${temperatures(T)}</div>`, 20);
+const sentryView = T => d(17, 9.6, 'inspection equipment', `${equipmentTitle(T, 'sentry')}
+  <div class="equipment-body" data-tone-of="sentry">${SHIELD}${c(T.x.since, 'snFor')}${n('snText', '', 'standby')}</div>
+  <div class="meter-foot durations">${c(T.x.today, 'snToday')}${c(T.x.thisStay, 'snPark')}</div>`, 20);
+
+const navigation = T => d(21, 6.4, 'inspection equipment navigation', `
+  <h2><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M17 8c0 5-7 11-7 11S3 13 3 8a7 7 0 1 1 14 0Z"/><circle cx="10" cy="8" r="2.4"/></svg>
+    ${dest}<small data-if="route" data-tone-of="eta" data-title="delay">${T.arrival} <b data-r="eta">–</b></small>
+  </h2>
+  <div class="level-track" data-if="route" aria-hidden="true"><i data-w="way"></i></div>
+  <div class="metric-pair" data-if="route">${c(T.toGo, 'toGo', U.distU)}${c(T.timeLeft, 'timeLeft')}${c(T.atArrival, 'atArrival')}</div>`, 22);
+
+const terrain = {
+  html: T => d(18, 8.6, 'inspection equipment terrain', `
+    <h2><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M1 17 9 3l8 14ZM12 8l2-3 5 9M6 9l2 1 2-2 2 1"/></svg><span data-r="profCap">–</span></h2>
+    <div class="relief">${PLOT}<i aria-hidden="true"></i></div>
+    <div class="meter-foot">${c(T.elevation, 'ele', U.heightU)}${c(T.gradient, 'grd')}</div>`, 20),
+  init(el) {
+    const trace = profile(el), area = el.querySelector('.relief'), dot = area.querySelector('i');
+    return { update(m) {
+      trace.update(m);
+      area.hidden = !m.prof;
+      if (m.prof) {
+        const [x, y] = m.prof.pts.at(-1);
+        dot.style.left = x * 100 + '%';
+        dot.style.top = (1 - y * .9) * 100 + '%';
+      }
+    } };
+  },
+};
+
+const compass = T => svg('0 0 200 200', `
+  <circle class="face" cx="100" cy="100" r="97"/><circle class="hub" cx="100" cy="100" r="49"/>
+  ${times(72, i => line(100, 100, 92, i % 9 ? 87 : 80, i * 5, i % 9 ? '' : 'strong'))}
+  ${[0, 2, 4, 6].map(i => {
+    const [x, y] = pt(100, 100, 65, i * 45).split(' ');
+    return `<text class="${i ? 'cardinal' : 'north'}" x="${x}" y="${y}" dy=".35em" text-anchor="middle">${T.points[i]}</text>`;
+  }).join('')}
+  <g data-if="bearing"><g data-rot="hdg" data-c="100 100">
+    <path class="halo" d="${arc(100, 100, 86, -21, 21)}"/><path class="pointer" d="M100 3 111 25 100 21 89 25Z"/>
+  </g>${tx(100, 127, '<tspan data-r="pt">–</tspan>', 'direction')}</g>
+  ${tx(100, 103, '<tspan data-r="deg">–</tspan>', 'degrees')}`, 'compass');
+
+const sessionIcons = {
+  charging: 'M12 1 3.5 11H9L8 19 16.5 9H11Z',
+  parking: 'M5 2h10q3 0 3 3v10q0 3-3 3H5q-3 0-3-3V5q0-3 3-3ZM8 14V6h3a2.6 2.6 0 0 1 0 5.2H8',
+  lastcharge: 'M2 9a8 8 0 1 1 2 6M2 4v5h5M10 6v4l3 2',
+  today: 'M6 4a2 2 0 1 1-4 0a2 2 0 1 1 4 0ZM6 4h9a3 3 0 0 1 0 6H5a3 3 0 0 0 0 6h9M18 16a2 2 0 1 1-4 0a2 2 0 1 1 4 0Z',
+  software: 'M6 4h8q2 0 2 2v8q0 2-2 2H6q-2 0-2-2V6q0-2 2-2ZM8 8h4v4H8ZM8 2v2M12 2v2M8 16v2M12 16v2M2 8h2M2 12h2M16 8h2M16 12h2',
+  health: 'M6 6V4q0-1 1-1h6q1 0 1 1v2M8 3V1h4v2M6 14v3q0 1 1 1h6q1 0 1-1v-3M2 10h5l2-4 2 8 2-4h5',
+};
+const summaryView = (type, title, badge, main, left, right) => d(18, 10.6, 'inspection equipment session', `
+  <h2><svg aria-hidden="true" viewBox="0 0 20 20"><path d="${sessionIcons[type]}"/></svg>${title}${badge}</h2>
+  ${main}
+  <div class="meter-foot durations">${c(...left)}${c(...right)}</div>`, 20);
+
+// The percentages in the header and the bar refer to the same point in time.
+const sessionView = (type, fields) => {
+  const live = type === 'charging', park = type === 'parking', key = live ? 'socP' : park ? 'pkSpan' : 'lcSpan';
+  return {
+    html(T) {
+      const [a, b, x, y] = fields(T);
+      const name = live ? `<span><b hidden>${T.W.type.charging} </b><strong data-r="cState">–</strong></span>` : park ? '<span data-r="pkCap">–</span>' : `<span>${T.x.lastCharge}</span>`;
+      return summaryView(type, name,
+        `<small><svg aria-hidden="true" viewBox="0 0 22 14"><rect x="1" y="2" width="17" height="10" rx="2"/><path d="M21 5v4"/></svg><b data-r="${key}">–</b></small>`,
+        `<div class="level-track" aria-hidden="true">${live ? '<i data-w="soc" data-tone-of="soc"></i>' : '<i></i><i></i>'}</div>
+        <div class="metric-pair">${c(...a)}${c(...b)}</div>`, x, y);
+    },
+    init(host) {
+      const track = host.querySelector('.level-track');
+      if (live) {
+        const fallback = host.querySelector('h2 b');
+        return { update(m) {
+          track.classList.toggle('energized', !!m.s.charging);
+          fallback.hidden = !!m.t.cState && m.t.cState !== '–';
+        } };
+      }
+      const [base, change] = track.children;
+      return { update({ f }) {
+        const to = park ? f.pkB : f.lcB, from = park ? f.pkA : f.lcA;
+        const known = from != null && to != null;
+        base.style.width = known ? Math.min(from, to) * 100 + '%' : '0';
+        change.style.width = known ? Math.abs(to - from) * 100 + '%' : '0';
+        change.classList.toggle('loss', known && to < from);
+      } };
+    },
+  };
+};
+
+const todayView = T => summaryView('today', `<span>${T.x.today}</span>`, `<small>${T.x.drives} <b data-r="tdN">–</b></small>`,
+  `<div class="metric-pair">${c(T.distance, 'tdKm', U.distU)}${c(T.duration, 'tdTime')}</div>`,
+  [T.used, 'tdKwh', 'kWh'], [T.useTrip, 'tdUse', U.useU]);
+
+const softwareView = T => summaryView('software', `<span>${T.x.version}</span>`, `<small data-tone-of="update"><b data-r="swUpdate">–</b></small>`,
+  `<div class="equipment-body release">
+    <svg class="cabin-car" viewBox="0 -2 148 56" aria-hidden="true">${carSide()}</svg>
+    <div class="col">${n('swVersion')}<span class="k">${T.x.installed} <span data-r="swSince">–</span></span></div>
+  </div>`, [T.x.model, 'swModel'], [T.odo, 'odo', U.distU]);
+
+const healthView = T => summaryView('health', `<span>${T.W.type.health}</span>`, '<small><b data-r="hShare">–</b></small>',
+  `<div class="level-track" aria-hidden="true"><i data-w="health"></i></div>
+  <div class="metric-pair">${c(T.x.full, 'hFull', U.distU)}${c(T.x.capacity, 'hKwh', 'kWh')}</div>`,
+  [T.x.vsNew, 'hNew'], [T.x.cycles, 'hCycles']);
+
 const OPENINGS = ['dfl', 'dfr', 'drl', 'drr', 'wfl', 'wfr', 'wrl', 'wrr', 'frunk', 'trunk', 'port'];
+const vehicleTitle = (label, unit = '') => {
+  const shape = unit ? 'M4 16a8 8 0 1 1 12 0H4ZM10 12l4-7M4 10h1M10 4v1M15 10h1'
+    : 'M3 16V9l5-6h9v13H3ZM3 9h14M12 12h2';
+  return `<h2><svg aria-hidden="true" viewBox="0 0 20 20"><path d="${shape}"/></svg><span>${label}</span>${unit ? `<small>${unit}</small>` : ''}</h2>`;
+};
+const pressureView = T => d(14.8, 10.4, 'inspection', `${vehicleTitle(T.tyres, U.pressU)}
+  <div class="axles"><svg viewBox="0 0 60 104" aria-hidden="true">${carTop()}</svg>
+  ${wheels.map(k => `<div class="${k}" data-tone-of="${k}"><b data-r="${k}">–</b><i></i></div>`).join('')}</div>`, 20);
+
+const openingsView = {
+  html: T => d(17, 10.4, 'inspection', `${vehicleTitle(T.W.type.doors)}
+    <div class="carbox"><svg viewBox="-12 0 84 104" aria-hidden="true">${carTop()}${doorMarks()}</svg>
+    <ul class="openings"><li data-if="shut"><span>${T.x.allShut}</span></li>${OPENINGS.map(k => `<li data-lamp="${k}"><span>${T.lamp[k]}</span></li>`).join('')}</ul></div>`, 20),
+  init(host) {
+    const list = host.querySelector('.openings');
+    const [shut, ...names] = [...list.querySelectorAll('span')].map(x => x.textContent);
+    let last;
+    return { update(m) {
+      // The charge port can be open even when all doors and windows are shut.
+      const shown = [...m.s.shut ? [shut] : [], ...names.filter((_, i) => m.lamps[OPENINGS[i]])];
+      if (shown.join() === last) return;
+      last = shown.join();
+      const { dense, ...sizes } = openingSizes(shown);
+      for (const [k, v] of Object.entries(sizes)) list.style.setProperty('--' + k, +v.toFixed(2));
+      list.classList.toggle('dense', dense);
+    } };
+  },
+};
 // Closed doors lie along the body, open ones stand out; windows are the short lines inside.
 export const doorMarks = m => {
   const t = topMarks(m), r = v => +v.toFixed(1);
@@ -179,21 +336,21 @@ export const TYPES = {
     speed: { html: T => `${mapHtml(T)}<div class="chip"><b data-r="spd">–</b><small>${U.speedU}</small></div><div class="strip" data-if="route"><b data-r="eta">–</b><span><span data-r="toGo">–</span> ${U.distU}</span><span data-r="timeLeft">–</span></div>`, init: initMap },
   } },
   route: { styles: {
-    classic: T => d(24, 6, 'stack', `<div><span class="k">${T.destination}</span>${dest}</div><div class="line" data-if="route">${routeCells(T)}</div>`, 22),
+    classic: navigation,
     progress: T => d(20, 6.5, 'stack', `${dest}<div class="way" data-if="route"><i data-w="way"></i><u data-l="way"></u></div><div class="rowline" data-if="route"><span class="k"><span data-r="toGo">–</span> ${U.distU} · <span data-r="timeLeft">–</span></span>${n('eta')}</div>`),
     arrival: T => d(13, 7, 'mid', `<span class="k">${T.arrival}</span>${n('eta', '', 'x4')}${dest}`, 40),
     rows: T => d(14, 10, 'rows', `${dest}<div class="rowsin" data-if="route">${routeCells(T)}</div>`, 22),
     banner: T => d(26, 2.6, 'rowline', `${dest}<span data-if="route">${n('toGo', U.distU)}</span><span data-if="route">${n('eta')}</span>`),
   } },
   height: { styles: {
-    classic: { html: T => d(18, 7, 'stack', `<span class="k" data-r="profCap">–</span>${PLOT}<div class="rowline">${c(T.elevation, 'ele', U.heightU)}${c(T.gradient, 'grd')}</div>`), init: profile },
+    classic: terrain,
     bars: { html: T => d(18, 7, 'stack', `<div class="rowline"><span class="k">${T.elevation}</span>${n('ele', U.heightU, 'x1')}</div>${PLOT}`), init: profileBars },
     line: { html: T => d(18, 6, 'lineonly', `${PLOT}<div class="rowline over">${n('ele', U.heightU, 'x1')}${n('grd')}</div>`), init: profile },
     slope: T => d(13, 8, 'mid', `<svg class="pic" viewBox="-10 -14 168 88" aria-hidden="true"><g data-rot="slope" data-c="74 50"><path class="road" d="M-60 51H210"/>${carSide()}</g></svg><div class="line">${n('grd', '', 'x1')}${n('ele', U.heightU)}</div>`),
     digital: T => d(10, 6, 'mid', `<span class="k">${T.elevation}</span>${n('ele', U.heightU, 'x3')}${n('grd', '', 'dimmed')}`, 40),
   } },
   heading: { live: true, styles: {
-    dial: T => svg('0 0 200 200', `<circle class="face" cx="100" cy="100" r="92"/>${times(24, i => line(100, 100, 86, i % 6 ? 80 : 76, i * 15))}${[0, 2, 4, 6].map(i => { const [x, y] = pt(100, 100, 62, i * 45).split(' '); return `<text class="${i ? '' : 'north'}" x="${x}" y="${y}" dy=".35em" text-anchor="middle">${T.points[i]}</text>`; }).join('')}<g data-rot="hdg" data-c="100 100"><path class="arrow" d="M100 34l15 38-15-9-15 9z"/></g>${tx(100, 112, '<tspan data-r="deg">–</tspan>', 'charge-now')}`),
+    dial: compass,
     arrow: () => svg('0 0 200 200', `<g data-rot="hdg" data-c="100 78"><path class="arrow" d="M100 18l36 104-36-24-36 24z"/></g>${tx(100, 182, '<tspan data-r="hdg">–</tspan>', 'pnow')}`),
     letter: T => d(7, 5.5, 'mid', `${n('pt', '', 'x4')}<span class="k" data-r="deg">–</span>`, 60),
     dots: () => svg('0 0 200 200', `${times(8, i => { const [x, y] = pt(100, 100, 78, i * 45).split(' '); return `<circle class="pdot" data-pt="${i}" cx="${x}" cy="${y}" r="${i % 2 ? 7 : 11}"/>`; })}${tx(100, 106, '<tspan data-r="pt">–</tspan>', 'big mid2')}${tx(100, 132, '<tspan data-r="deg">–</tspan>', 'cap')}`),
@@ -208,7 +365,7 @@ export const TYPES = {
     banner: T => d(26, 2.6, 'rowline', `<span class="k" data-r="tripCap">–</span>${n('km', U.distU)}<b data-r="time">–</b>${n('avg', U.speedU)}`),
   } },
   climate: { styles: {
-    classic: T => d(17, 8.6, 'head', `${title('', T.climate)}<div class="cells2">${c(T.inside, 'inside', U.tempU)}${c(T.outside, 'outside', U.tempU)}${c(T.lamp.climate, 'climate')}${c(T.odo, 'odo', U.distU)}</div>`, 20),
+    classic: climateView,
     duo: T => d(16, 5.5, 'duo', `<div class="col"><span class="k">${T.inside}</span>${n('inside', '°', 'x3')}</div><div class="col"><span class="k">${T.outside}</span>${n('outside', '°', 'x3')}</div>`, 34),
     thermo: T => d(15, 8, 'duo', `${thermo(T.inside, 'inT', 'inside')}${thermo(T.outside, 'outT', 'outside')}`),
     bars: T => d(16, 7, 'stack', `${title('', T.climate)}<div class="cmp"><span>${T.inside}</span>${bar('inT', 'amber')}${n('inside', '°')}<span>${T.outside}</span>${bar('outT')}${n('outside', '°')}</div>`),
@@ -216,7 +373,7 @@ export const TYPES = {
     banner: T => d(22, 2.6, 'rowline', `<span class="k">${T.inside}</span>${n('inside', U.tempU)}<span class="k">${T.outside}</span>${n('outside', U.tempU)}`),
   } },
   tyres: { styles: {
-    classic: T => d(15, 10.6, 'head', `<h2>${T.tyres} <small>${U.pressU}</small></h2><div class="axles"><svg viewBox="0 0 60 104" aria-hidden="true">${carTop()}</svg>${wheels.map(k => `<span class="${k}" data-tone-of="${k}" data-r="${k}">–</span>`).join('')}</div>`, 20),
+    classic: pressureView,
     grid: () => d(12, 7, 'tiles two', wheels.map(k => `<div class="c mid" data-tone-of="${k}">${n(k, U.pressU, 'x1')}</div>`).join(''), 30),
     rings: () => svg('0 0 240 200', wheels.map((k, i) => { const x = i % 2 ? 180 : 60, y = i < 2 ? 54 : 150; return `<g data-tone-of="${k}">${gauge(x, y, 38, -135, 135, 'p' + k)}${tx(x, y + 8, `<tspan data-r="${k}">–</tspan>`, 'pnow')}</g>`; }).join('') + tx(120, 106, U.pressU, 'cap')),
     rows: T => d(15, 6, 'rows', `<div class="rowsin"><div class="c"><span>${T.front}</span><span class="pairn">${tyre('fl')}${tyre('fr')}</span></div><div class="c"><span>${T.rear}</span><span class="pairn">${tyre('rl')}${tyre('rr')}</span></div></div><span class="k">${T.tyres} · ${U.pressU}</span>`),
@@ -240,18 +397,20 @@ export const TYPES = {
   } },
   sentry: { styles: {
     ...family(T => T.W.type.sentry, T => [[T.x.sentryNow, 'snNow'], [T.x.since, 'snFor'], [T.x.today, 'snToday'], [T.x.thisStay, 'snPark']]),
-    shield: T => d(11, 9.5, 'mid', `<svg class="pic shield" viewBox="0 0 100 112" aria-hidden="true" data-tone-of="sentry">${SHIELD}</svg><b data-r="snText" data-tone-of="sentry">–</b><span class="k" data-r="snFor">–</span>`, 34),
+    classic: sentryView,
+    shield: T => d(11, 9.5, 'mid', `${SHIELD}<b data-r="snText" data-tone-of="sentry">–</b><span class="k" data-r="snFor">–</span>`, 34),
     ring: T => svg('0 0 240 206', `${gauge(120, 116, 98, -120, 120, 'snShare')}${tx(120, 118, '<tspan data-r="snPark">–</tspan>', 'charge-now')}${tx(120, 144, T.x.thisStay, 'cap')}${tx(120, 196, T.W.type.sentry, 'cap')}`),
     digital: T => d(11, 6, 'mid', `<span class="k">${T.W.type.sentry}</span><b class="n x3" data-r="snNow" data-tone-of="sentry">–</b><span class="k">${T.x.today} <b data-r="snToday">–</b></span>`, 40),
   } },
   charging: { styles: {
     ...family(T => T.W.type.charging, T => [[T.chargePower, 'cKw', 'kW'], [T.supply, 'cSupply'], [T.added, 'cKwh', 'kWh'], [T.untilFull, 'cLeft'], [T.x.phases, 'cPhases'], [T.limit, 'cLimit']], 'cState'),
+    classic: sessionView('charging', T => [[T.chargePower, 'cKw', 'kW'], [T.added, 'cKwh', 'kWh'], [T.supply, 'cSupply'], [T.untilFull, 'cLeft']]),
     ring: T => svg('0 0 240 206', `<path class="track" d="${arc(120, 116, 98, -120, 120)}"/><path class="val charge" d="${arc(120, 116, 98, -120, 120)}" pathLength="100" data-arc="cPower"/>${tx(120, 124, ts('cKw', 'kW'), 'big mid2')}${tx(120, 152, '<tspan data-r="cSupply">–</tspan>', 'cap')}${tx(120, 196, '<tspan data-r="cState">–</tspan>', 'cap')}`),
     bars: T => d(17, 8, 'stack', `<div class="rowline"><span class="k" data-r="cState">–</span>${n('cLeft')}</div><div class="cmp"><span>${T.battery}</span>${bar('soc', 'cells')}${n('soc', '%')}<span>${T.power}</span>${bar('cPower')}${n('cKw', 'kW')}<span>${T.x.current}</span>${bar('cAmps', 'amber')}${n('cAmpText', 'A')}</div>`),
     plug: T => d(16, 9, 'rows', `<div class="rowsin">${c(T.x.port, 'cPort')}${c(T.x.plug, 'cPlug')}${c(T.x.limitA, 'cMax', 'A')}${c(T.limit, 'cLimit')}${c(T.x.sched, 'cSched')}</div>`, 22),
   } },
   doors: { styles: {
-    classic: T => d(20.5, 10.6, 'head', `${title('', T.W.type.doors)}<div class="carbox"><svg class="pic" viewBox="-14 -6 88 116" aria-hidden="true">${carTop()}${doorMarks()}</svg><div class="col"><span class="k ok" data-if="shut">${T.x.allShut}</span>${lamps(T, [], OPENINGS)}</div></div>`, 20),
+    classic: openingsView,
     top: () => '<svg class="dash cartop" viewBox="-18 -8 96 120" role="presentation">' + carTop() + doorMarks() + '</svg>',
     list: T => d(17, 15, 'checks', OPENINGS.map(k => `<div data-lamp="${k}">${T.lamp[k]}<i></i></div>`).join(''), 20),
     grid: T => d(26, 7.4, 'lampgrid', OPENINGS.map(k => `<div data-lamp="${k}">${T.lamp[k]}</div>`).join(''), 20),
@@ -259,35 +418,41 @@ export const TYPES = {
   } },
   cabin: { styles: {
     ...family(T => T.W.type.cabin, T => [[T.inside, 'inside', U.tempU], [T.outside, 'outside', U.tempU], [T.x.someone, 'someone'], [T.lamp.climate, 'climate'], [T.x.keeper, 'keeper'], [T.x.pre, 'pre']]),
+    classic: cabinView,
     seats: T => d(17, 8, 'duo', `<div class="col"><span class="k">${T.inside}</span>${n('inside', '°', 'x3')}</div><div class="col"><span class="k">${T.x.keeper}</span><b data-r="keeper">–</b></div><div class="col"><span class="k">${T.outside}</span>${n('outside', '°', 'x3')}</div>`, 30),
     bars: T => d(17, 9, 'stack', `<div class="cmp"><span>${T.inside}</span>${bar('inT', 'amber')}${n('inside', '°')}<span>${T.outside}</span>${bar('outT')}${n('outside', '°')}</div><span class="k">${T.lamp.climate} <b data-r="climate">–</b> · ${T.x.keeper} <b data-r="keeper">–</b></span>`),
     comfort: T => d(16, 10, 'rows', `<div class="rowsin">${c(T.lamp.climate, 'climate')}${c(T.x.keeper, 'keeper')}${c(T.x.someone, 'someone')}${c(T.x.pre, 'pre')}</div>`, 22),
   } },
   parking: { styles: {
     ...family(null, T => [[T.duration, 'pkFor'], [T.x.lost, 'pkLoss'], [T.W.type.sentry, 'snPark'], [T.battery, 'pkSpan'], [T.x.st.asleep, 'pkAsleep'], [T.x.lostRange, 'pkRange', U.distU]], 'pkCap'),
+    classic: sessionView('parking', T => [[T.duration, 'pkFor'], [T.x.lost, 'pkLoss'], [T.W.type.sentry, 'snPark'], [T.x.st.asleep, 'pkAsleep']]),
     place: T => d(20, 7.4, 'stack', `<div><span class="k" data-r="pkCap">–</span><b class="dest" data-r="pkPlace">–</b></div><div class="line">${c(T.duration, 'pkFor')}${c(T.x.lost, 'pkLoss')}${c(T.W.type.sentry, 'snPark')}</div>`, 22),
     focus: T => d(15, 7.5, 'mid', `<span class="k" data-r="pkCap">–</span>${n('pkFor', '', 'x2')}<div class="line">${n('pkLoss')}<b data-r="pkSpan">–</b></div>`, 34),
     shares: T => d(18, 8.4, 'stack', `<div class="rowline"><span class="k" data-r="pkCap">–</span>${n('pkFor')}</div><div class="cmp"><span>${T.x.st.asleep}</span>${bar('pkNap')}${n('pkAsleep')}<span>${T.W.type.sentry}</span>${bar('snShare', 'red')}${n('snPark')}</div>`),
   } },
   today: { styles: {
     ...family(T => T.x.today, T => [[T.distance, 'tdKm', U.distU], [T.duration, 'tdTime'], [T.used, 'tdKwh', 'kWh'], [T.useTrip, 'tdUse', U.useU], [T.x.drives, 'tdN'], [T.x.week, 'wkKm', U.distU]]),
+    classic: todayView,
     week: { html: T => d(18, 9, 'stack', `<div class="rowline"><span class="k">${T.x.week}</span>${n('wkKm', U.distU, 'x1')}</div>${PLOT}<div class="days">${times(7, i => `<span data-r="day${i}">–</span>`)}</div>`), init: weekBars },
     focus: T => d(14, 7.5, 'mid', `<span class="k">${T.x.today}</span>${n('tdKm', U.distU, 'x4')}<div class="line"><b data-r="tdTime">–</b>${n('tdKwh', 'kWh')}</div>`, 40),
     compare: T => d(20, 9, 'versus', `<span></span><span class="k">${T.x.today}</span><span class="k">${T.x.week}</span><span class="k">${T.distance}</span>${n('tdKm', U.distU)}${n('wkKm', U.distU)}<span class="k">${T.duration}</span>${n('tdTime')}${n('wkTime')}<span class="k">${T.used}</span>${n('tdKwh', 'kWh')}${n('wkKwh', 'kWh')}<span class="k">${T.useTrip}</span>${n('tdUse')}${n('wkUse')}`, 22),
   } },
   software: { styles: {
     ...family(T => T.W.type.software, T => [[T.x.version, 'swVersion'], [T.x.update, 'swUpdate'], [T.x.model, 'swModel'], [T.odo, 'odo', U.distU], [T.x.installed, 'swSince'], [T.x.screen, 'swScreen']]),
+    classic: softwareView,
     focus: T => d(13, 6.4, 'mid', `<span class="k">${T.x.version}</span>${n('swVersion', '', 'x2')}<span class="k" data-r="swUpdate" data-tone-of="update">–</span>`, 40),
     odo: T => d(13, 6, 'mid', `<span class="k">${T.odo}</span>${n('odo', U.distU, 'x3')}<span class="k" data-r="swModel">–</span>`, 40),
   } },
   health: { styles: {
     ...family(T => T.W.type.health, T => [[T.x.full, 'hFull', U.distU], [T.x.vsNew, 'hNew'], [T.x.capacity, 'hKwh', 'kWh'], [T.x.cycles, 'hCycles'], [T.x.usable, 'hUsable', '%']]),
+    classic: healthView,
     ring: T => svg('0 0 240 206', `<path class="track" d="${arc(120, 116, 98, -120, 120)}"/><path class="val charge" d="${arc(120, 116, 98, -120, 120)}" pathLength="100" data-arc="health"/>${tx(120, 124, '<tspan data-r="hShare">–</tspan>', 'big mid2')}${tx(120, 152, ts('hKwh', 'kWh'), 'charge-now')}${tx(120, 196, T.W.type.health, 'cap')}`),
     cell: T => d(15, 7.4, 'mid', `<div class="bigcell"><i data-w="health"></i><b class="n x2" data-r="hShare">–</b></div><span class="k">${T.x.full} <b data-r="hFull">–</b> ${U.distU}</span>`),
     focus: T => d(13, 6.6, 'mid', `<span class="k">${T.x.full}</span>${n('hFull', U.distU, 'x4')}<span class="k">${T.x.vsNew} <b data-r="hNew">–</b></span>`, 40),
   } },
   lastcharge: { styles: {
     ...family(T => T.x.lastCharge, T => [[T.added, 'lcKwh', 'kWh'], [T.x.cost, 'lcCost'], [T.battery, 'lcSpan'], [T.duration, 'lcTime'], [T.x.peak, 'lcPeak', 'kW'], [T.x.when, 'lcWhen']]),
+    classic: sessionView('lastcharge', T => [[T.added, 'lcKwh', 'kWh'], [T.x.cost, 'lcCost'], [T.duration, 'lcTime'], [T.x.peak, 'lcPeak', 'kW']]),
     place: T => d(20, 7.4, 'stack', `<div><span class="k">${T.x.lastCharge} · <span data-r="lcWhen">–</span></span><b class="dest" data-r="lcPlace">–</b></div><div class="line">${c(T.added, 'lcKwh', 'kWh')}${c(T.battery, 'lcSpan')}${c(T.x.cost, 'lcCost')}</div>`, 22),
     battery: T => d(16, 7.5, 'stack', `<div class="rowline"><span class="k">${T.x.lastCharge}</span>${n('lcKwh', 'kWh')}</div><div class="span green"><i data-l="lcA" data-w="lcD"></i></div><div class="rowline">${n('lcFrom', '', 'x1')}<span class="k" data-r="lcTime">–</span>${n('lcTo', '', 'x1')}</div>`),
     focus: T => d(14, 7.5, 'mid', `<span class="k">${T.x.lastCharge}</span>${n('lcKwh', 'kWh', 'x4')}<div class="line"><b data-r="lcSpan">–</b><b data-r="lcCost">–</b></div>`, 40),
@@ -364,7 +529,12 @@ export function mount(host, w, env) {
   }
   const sized = new ResizeObserver(() => { fit(); more.resize?.(); }); sized.observe(host.firstElementChild);
   return {
-    update(m) { if (b.update(m)) fit(); more.update?.(m); },
+    update(m) {
+      const changed = b.update(m);
+      more.update?.(m);
+      // Measure the current layout, including any change to the number of visible alerts.
+      if (changed) fit();
+    },
     frame(F) { b.values(F); more.frame?.(F); },
     close() { sized.disconnect(); more.close?.(); },
   };

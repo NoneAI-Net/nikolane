@@ -52,7 +52,8 @@ The interface to Tesla is Nikolane's own code, written from scratch.
 
 - Times are stored in UTC milliseconds. Days begin in the time zone the user has chosen (`prefs` in `auth.db`), otherwise in the one the browser sends with each question (`X-Time-Zone`), otherwise in `TZ`; `server/zone.js` works out midnight from the zone's name, so summer time is right. Names of backup files follow `TZ`. A drive or charge belongs to the day on which it began.
 - Parking across the edge of the chosen dates counts only for the time inside; its loss is shared out by time. Energy charged while parked is not counted as loss.
-- A drive begins and ends with the state `driving`. If the car or the source is silent for 15 minutes, it ends with the last values received. What changed while the app was not listening becomes one "incomplete" entry.
+- `drives` has one line for every time the car was in D, R or N. `queries.js` puts lines together to one drive when the car stood no longer than `pause` minutes between them (`accounts.pace()`, 5 at first, 0 = never), without a charge in between and without an incomplete entry. Nothing in the file changes, so the choice also counts for the past. The drive has the number of its first line, belongs to the day on which that began, and can be asked for by the number of any of its lines; `stops` tells the stops. Its duration and energy are the sums of the lines. A stay has the number of the last line before it. Database page, backups, import and export show the single lines.
+- A line of `drives` begins and ends with the state `driving`. If the car or the source is silent for 15 minutes, it ends with the last values received. What changed while the app was not listening becomes one "incomplete" entry.
 - The car's efficiency (kWh per km of range) is the median of the charges that added 20 km or more and ended at 95 % or less; at least two are needed. Until then energy used comes from the measured power, and losses in kWh are estimated and marked ≈.
 - The cost of a charge is worked out when it ends: energy drawn from the plug × the place's price + the fixed fee. Outside all places the default price counts (0 = free, empty = no cost); if a place with a price is added there later, its price replaces the default one. A place without a price has no cost. A price entered later also counts for earlier charges there without a cost. During a charge the cost shown is an estimate. An administrator can enter the cost of a charge by hand.
 - The line of 100 % efficiency in the consumption curve is that same value per kilometre; the curve itself comes from the measured power.
@@ -111,7 +112,7 @@ Inside the app, everything is in km, km/h, kW, kWh, °C and bar; the pages chang
 
 - A new or changed address under `/api/v1`: `server/api.js` and its description in `contract/openapi.js`; then `node contract/build.js`.
 - Texts and translations: `web/src/i18n.js`. All three languages need the same keys.
-- Colours, corners and sizes: `web/src/tokens.css`, used by `style.css` and `docs.css`. `cockpit.css` is loaded together with it, so do not use a class name twice.
+- Colours, corners and sizes: `web/src/tokens.css`, used by `style.css`, `docs.css` and `help.css`. `cover.css` is the head with the picture that `/docs` and `/help` share; `looks.js` and `looks.css` are the choice of appearance and language there and on the sign-in page. `cockpit.css` is loaded together with it, so do not use a class name twice.
 - Curves over time: `chart.js`; which ones a page shows is in `CURVES` in `main.js`.
 - Dates are chosen with one shared control: `datepicker.js`.
 - Car drawings: `cars.js`. A new model must also be added to the list in `server/auth.js`.

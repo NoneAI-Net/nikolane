@@ -18,6 +18,7 @@
 - Database page for administrators: tables and sizes, read-only SQL, integrity check, backup and restore, import and export
 - A drive can be opened in Google Maps as a route, and its recorded track saved as KML or GPX
 - Recording interval for drives and charging, 1 to 60 seconds (at first 10 for drives and 30 for charging), chosen on the database page
+- Short stops, such as picking somebody up, no longer split a drive: parts with at most 5 minutes in between are shown as one, also for earlier drives; the database page offers 2, 5, 10 or 15 minutes or none. The API names the stops in `stops`, and `duration_min` is the time at the wheel
 - Places with names and electricity prices, a default price for charging elsewhere (0 = free), costs by hand, optional address lookup
 - New pages for a single drive, stay and charge: the main figures first, all curves in one card with a moment that stays, the battery as a bar, charges of a stay that open their bill
 - Car status, drives, parking with losses and Sentry Mode, charging, statistics with all routes
@@ -25,6 +26,7 @@
 - Drives, parking, charging and statistics choose their period in the same way: 7 days, week, month or own dates; day, year and everything stand beside them on a wide screen and in the calendar on a narrow one
 - Drives, parking, charging and statistics can be saved as an Excel file with everything in the chosen period, in the language, units and time zone of the pages
 - **All charging places of a period on one map** in the statistics, with energy, cost and details of each place
+- Charges have different icons for AC, DC and Tesla Superchargers; the API tells them apart with `dc` and `supercharger`. Older records without this value go by the name of the place
 - The charging page has a map of all charging places, like the parking page; every charge and every stay shows its position on a map of its own
 - Parking and charging have the same pages: the map with all places beside the list, the same rows and the same details. Choosing an entry again, *All places* or an empty spot on the map takes the choice back, and the map shows all places again
 - Curves of consumption (with the line of 100 % efficiency), elevation and temperature for drives, of battery level and temperature for charges, and of temperature for stays; the axis shows minutes and time of day
@@ -42,5 +44,6 @@
 - Feature guide with pictures and instructions in three languages: `docs/features.md`
 - The same guide as a page of the app at `/help`, in the language of the app and readable without signing in; the sign-in page, the menu and the car page on a phone link to it
 - Guide to setting up a server of one's own in three languages, from installing Docker to access from outside, backups and solving problems: `docs/server.md`, in the app at `/help?guide=server`
+- API documentation, feature guide and server guide begin with the road of the sign-in page, by day or by night as the theme is. The first installation lies on the same picture
 - Demo with an invented car, three months of data and live driving, with a link to the source code on GitHub: `demo/`
 - API documentation for developers at `/docs`, with an OpenAPI file and a sandbox in which an invented car drives; each address has a reference, a "Try it" tab and example code; JSON is coloured, and its levels fold one by one or all at once

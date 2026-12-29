@@ -112,7 +112,7 @@ test('an Excel file: numbers and times stay values, texts are never formulas', a
 });
 
 test('an export has every entry of the period, in all languages', async () => {
-  const day = 864e5, a = Date.UTC(2026, 5, 1), drive = i => ({ id: 200 - i, start_date: new Date(a - i * day).toISOString(), end_date: new Date(a - i * day + 18e5).toISOString(), distance: 20, duration_min: 30, speed_max: 90, outside_temp_avg: 12, from_place: 'A', to_place: null, from_lat: 48.1, from_lon: 11.5, to_lat: 0, to_lon: null, start_level: 80, end_level: 75, kwh: 3, partial: false });
+  const day = 864e5, a = Date.UTC(2026, 5, 1), drive = i => ({ id: 200 - i, start_date: new Date(a - i * day).toISOString(), end_date: new Date(a - i * day + 18e5).toISOString(), distance: 20, duration_min: 30, speed_max: 90, outside_temp_avg: 12, from_place: 'A', to_place: null, from_lat: 48.1, from_lon: 11.5, to_lat: 0, to_lon: null, start_level: 80, end_level: 75, kwh: 3, partial: false, stops: i ? [] : [{ min: 3 }, { min: 1.5 }] });
   const every = Array.from({ length: 120 }, (_, i) => drive(i)), asked = [];
   const sum = { n: 120, km: 2400, min: 3600, max_speed: 90, longest: 20, used: 360, whkm: 150, measured: false };
   const l = await whole(async p => { asked.push(p); const before = Number(new URLSearchParams(p.split('?')[1]).get('before')), i = before ? every.findIndex(d => d.id === before) + 1 : 0; return { from: '2026-02-02', to: '2026-06-01', sum: before ? null : sum, items: every.slice(i, i + 50), more: i + 50 < 120 }; }, 'drives', 'period=all');
@@ -123,7 +123,7 @@ test('an export has every entry of the period, in all languages', async () => {
   const paid = { n: 1, kwh: 10, cost: 4, min: 30, price: .4, peak: 50, dc: 10, efficiency: 92, paid: 1 }, range = { from: l.from, to: l.to };
   for (const T of Object.values(texts)) {
     const c = { T, tz: 'Europe/Paris', currency: 'EUR', now: a }, f = await unzip(await xlsx(listBook('drives', l, c))), xml = f['xl/worksheets/sheet2.xml'];
-    assert.equal(xml.match(/<row /g).length, 121); assert.equal(cellOf(xml, 'D2'), T.unknown); assert.equal(cellOf(xml, 'H2'), '150'); assert.equal(cellOf(xml, 'F2'), '30'); assert.deepEqual(['N2', 'O2', 'P2', 'Q2'].map(k => cellOf(xml, k)), ['48.1', '11.5', '0', null]);
+    assert.equal(xml.match(/<row /g).length, 121); assert.equal(cellOf(xml, 'D2'), T.unknown); assert.equal(cellOf(xml, 'H2'), '150'); assert.equal(cellOf(xml, 'F2'), '30'); assert.deepEqual(['N2', 'O2', 'P2', 'Q2'].map(k => cellOf(xml, k)), ['48.1', '11.5', '0', null]); assert.deepEqual(['R2', 'R3'].map(k => cellOf(xml, k)), ['4.5', null]);
     const books = [listBook('charges', { ...range, sum: paid, completed: paid, items: [charge] }, c), listBook('parking', { ...range, sum: parked, items: [stay] }, c),
       statBook({ ...range, km: 2400, drives: 120, min: 3600, used: 360, whkm: 150, kwh: 10, cost: 4, charges: 1, paid: 1, chargeMin: 30, bars: [1, 2], battery: { fullKm: 400, vsNew: -3 }, parked, spots: [{ ...paid, place: 'B', lat: 48, lon: 11 }], spotsTotal: 1, stays: [{ ...parked, place: null, lat: null, lon: null }], staysTotal: 1 }, ['x', 'y'], every, c)];
     for (const b of [listBook('drives', l, c), ...books]) for (const s of b) {

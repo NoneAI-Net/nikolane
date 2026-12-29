@@ -2,6 +2,7 @@
 // in the sandbox with an invented car or, only reading, on this server.
 import './docs.css';
 import L10N from './i18n.js';
+import { looks, nextLook } from './looks.js';
 import { SITE } from './site.js';
 import { folds, inside, pathOf, tree } from './json.js';
 import LOCKUP from './brand/lockup-light.svg?raw';
@@ -222,10 +223,10 @@ function mark(op) { for (const a of document.querySelectorAll('nav a')) if (a.da
 /* the page */
 function draw() {
   const group = t => ops.filter(x => x.o.tags[0] === t.name), badge = m => `<span class="m ${m}">${m === 'delete' ? 'DEL' : m.toUpperCase()}</span>`;
-  document.body.innerHTML = `<header class="top"><a class="logo" href="${SITE}" target="_blank" rel="noopener noreferrer" aria-label="Nikolane">${LOCKUP}</a><b>API</b><span class="version">${esc(spec.info.version)}</span><div class="seg pick"><button data-target="sandbox" aria-pressed="true">${T.sandbox}</button><button data-target="server" aria-pressed="false">${T.server}</button></div><div class="who"></div><a class="home" href="/">${T.back}</a><select data-look aria-label="${L.theme}">${[['auto', L.auto], ['light', L.light], ['dark', L.dark]].map(([k, t]) => `<option value="${k}" ${k === window.theme.get() ? 'selected' : ''}>${t}</option>`).join('')}</select><select data-lang aria-label="${T.language}">${Object.keys(L10N).map(k => `<option value="${k}" ${k === lang ? 'selected' : ''}>${({ zh: '中文', de: 'Deutsch', en: 'English' })[k] ?? k}</option>`).join('')}</select></header>
+  document.body.innerHTML = `<header class="top"><a class="logo" href="${SITE}" target="_blank" rel="noopener noreferrer" aria-label="Nikolane">${LOCKUP}</a><b>API</b><span class="version">${esc(spec.info.version)}</span><div class="seg pick"><button data-target="sandbox" aria-pressed="true">${T.sandbox}</button><button data-target="server" aria-pressed="false">${T.server}</button></div><div class="who"></div><a class="home" href="/">${T.back}</a>${looks(L, Object.keys(L10N).map(k => [k, L10N[k].name, true]), lang)}</header>
+  <header class="cover"><div class="cover-text"><h1>${T.title}</h1><p>${T.lead}</p></div></header>
   <div class="page"><aside><details class="index" ${wide.matches ? 'open' : ''}><summary>${T.list}</summary><input type="search" placeholder="${T.search}" aria-label="${T.search}"><nav>${spec.tags.map(t => `<section><h3>${esc(t['x-title'])}</h3>${group(t).map(x => `<a href="#${x.id}" data-for="${x.id}">${badge(x.method)}<span>${esc(x.o.summary)}</span></a>`).join('')}</section>`).join('')}<p class="note" hidden>${T.none}</p></nav></details></aside>
-  <main><h1>${T.title}</h1>
-  <section class="start"><h2>${T.start}</h2><ol><li>${T.step1}</li><li>${T.step2}</li><li>${T.step3}</li></ol><div class="where"><p class="note"></p></div>
+  <main><section class="start"><h2>${T.start}</h2><ol><li>${T.step1}</li><li>${T.step2}</li><li>${T.step3}</li></ol><div class="where"><p class="note"></p></div>
   <div class="quick">${['getStatus', 'getDrives', 'getStats', 'getLive'].map(id => ops.find(x => x.id === id)).map(x => `<a class="btn" href="#${x.id}" data-for="${x.id}">${esc(x.o.summary)}</a>`).join('')}</div>
   <details class="more login"><summary>${T.login}</summary><div class="seg small"><button data-login="js" aria-pressed="true">JavaScript</button><button data-login="py" aria-pressed="false">Python</button></div>${codeBox(colour('js', LOGIN.js()))}</details>
   <details class="more"><summary>${T.rules}</summary><p>${rich(spec.info.description)}</p></details>
@@ -242,6 +243,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button,[data-for]'); if (!b) return; const d = b.dataset;
   if (d.for) { e.preventDefault(); jump(d.for); if (!wide.matches) $('.index').open = false; }
   else if (d.target) { halt(); target = d.target; press(b, 'target'); if (canEnter()) who[target] = undefined; showWho(); for (const x of ops) { if (x.el.open) { $('.out', x.el).innerHTML = ''; } refresh(x); } (canEnter() ? prepare() : lookWho()).catch(() => {}).then(() => { for (const x of ops) if (x.el.open) begin(x); }); }
+  else if ('nextlook' in d) nextLook(L);
   else if ('enter' in d) { b.disabled = true; enter().catch(() => { b.disabled = false; }); }
   else if ('run' in d) run(opOf(b)); else if ('stop' in d) halt();
   else if (d.tab) choose(opOf(b), d.tab);
@@ -257,8 +259,7 @@ document.addEventListener('input', e => {
     const words = e.target.value.toLowerCase().split(/\s+/).filter(Boolean); let any = false;
     for (const s of document.querySelectorAll('nav section')) { let some = false; for (const a of s.querySelectorAll('a')) { const x = ops.find(x => x.id === a.dataset.for), text = `${x.method} ${x.path} ${x.o.summary}`.toLowerCase(); x.el.hidden = a.hidden = !words.every(w => text.includes(w)); some ||= !a.hidden; } s.hidden = !some; any ||= some; }
     $('nav .note').hidden = any; for (const g of document.querySelectorAll('[data-group]')) g.hidden = !$('.op:not([hidden])', g); $('.start').hidden = words.length > 0;
-  } else if (e.target.matches('[data-look]')) window.theme.set(e.target.value);
-  else if (e.target.matches('[data-lang]')) { keep('docsLang', e.target.value); location.reload(); } else if (e.target.closest('.op')) { e.target.typed = true; refresh(opOf(e.target)); }
+  } else if (e.target.matches('[data-picklang]')) { keep('docsLang', e.target.value); location.reload(); } else if (e.target.closest('.op')) { e.target.typed = true; refresh(opOf(e.target)); }
 });
 const jump = (id = location.hash.slice(1)) => { const x = ops.find(x => x.id === id); if (x) { x.el.open = true; x.el.scrollIntoView(); } };
 addEventListener('hashchange', () => jump());

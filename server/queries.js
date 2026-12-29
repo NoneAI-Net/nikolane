@@ -2,7 +2,7 @@
 // Times are ms; days are days of the time zone `tz` that comes with a question (zone.js).
 // The columns are explained at the tables in recorder.js. Short names mean the same everywhere in this file:
 //   c  the car            r  its rate (kWh per km of range, see rate())     a, b  beginning and end of a time, b not included
-//   d  a drive            h  a charge                                       l     a list      p  the recorded lines of one entry
+//   d  a drive or trip    h  a charge                                       l     a list      p  the recorded lines of one entry
 // The functions at the end of the file (`return {...}`) are the questions api.js can ask, one for each address.
 import { covered } from './sentry.js';
 import { energyUsed, measured } from './recorder.js';
@@ -22,9 +22,11 @@ const startOf = (l, test) => { let lo = 0, hi = l.length; while (lo < hi) { cons
 // many years do not fit into the memory of the container, and a map with more of them cannot be read.
 export const MOST = { routes: 1000, places: 500 };
 const DRIVE = 'id, a, b, km, km_a, km_b, speed_max, outside, level_a, level_b, coalesce(rated_a, ideal_a) AS range_a, coalesce(rated_b, ideal_b) AS range_b, place_a, place_b, lat_a, lon_a, lat_b, lon_b, kwh, kwh_km, partial';
-const CHARGE = 'id, a, b, kwh, used, peak, dc, cost, lat, lon, place, level_a, level_b, coalesce(rated_a, ideal_a) AS range_a, coalesce(rated_b, ideal_b) AS range_b, partial, standard';
+const CHARGE = 'id, a, b, kwh, used, peak, dc, supercharger, cost, lat, lon, place, level_a, level_b, coalesce(rated_a, ideal_a) AS range_a, coalesce(rated_b, ideal_b) AS range_b, partial, standard';
+const SUPERCHARGER = /supercharger|特斯拉.*(超充|超级充)/i;
 
-// `options` gives the usable capacity of the new battery, if it was entered, `chosen` the car the source is connected to.
+// `options` gives the usable capacity of the new battery, if it was entered, and `pause`, the minutes a stop may last
+// without ending a trip (0: every stop ends it); `chosen` the car the source is connected to.
 export default function queries(rec, sentry, places, options, chosen = () => null, clock = Date.now) {
   const { all, one } = rec;
   // The app shows one car: the one the source is connected to, otherwise the first one on record.
@@ -43,24 +45,70 @@ export default function queries(rec, sentry, places, options, chosen = () => nul
     return { value: fits(capacity && full ? capacity / full : km >= 20 ? sum(l, x => x.kwh) / km : null), estimated: true };
   }
 
+  /* trips: drives with only a short stop between them, shown as one */
+  // The recorder ends a drive whenever the car leaves D, R and N, also for picking somebody up. Its lines stay as they are;
+  // they are put together here, so another choice of `pause` also counts for the past. A charge in between always
+  // separates, and so does an incomplete drive, because nobody knows what happened during it.
+  function joined(c, x, y) {
+    const pause = (options().pause ?? 0) * MIN;
+    return pause > 0 && !x.partial && !y.partial && x.b !== null && y.a - x.b <= pause && !one('SELECT 1 FROM charges WHERE car = ? AND a >= ? AND a < ? LIMIT 1', c.id, x.a, y.a);
+  }
+  // A trip looks like a drive with the number of its first part; `parts` are the drives it is made of.
+  // While its last part goes on, the values only known at the end are empty, as for a single drive.
+  function tripOf(parts) {
+    if (parts.length === 1) return { ...parts[0], parts };
+    const d = parts[0], e = parts.at(-1), open = e.b === null, warm = parts.filter(x => x.outside !== null && x.km > 0), warmKm = sum(warm, x => x.km), known = parts.filter(x => x.kwh !== null);
+    return { ...d, b: e.b, km: open ? null : sum(parts, x => x.km), km_b: e.km_b, speed_max: most(parts, x => x.speed_max), outside: warmKm ? sum(warm, x => x.outside * x.km) / warmKm : null, level_b: e.level_b, range_b: e.range_b,
+      place_b: e.place_b, lat_b: e.lat_b, lon_b: e.lon_b, kwh: known.length ? sum(known, x => x.kwh) : null, kwh_km: sum(known, x => x.kwh_km), parts };
+  }
+  // All trips that have a drive beginning from a to b, whole, also where they reach beyond these times; oldest first.
+  function tripsAround(c, a, b) {
+    const l = all(`SELECT ${DRIVE} FROM drives WHERE car = ? AND a >= ? AND a < ? ORDER BY a, id`, c.id, a, b); if (!l.length) return [];
+    for (let x; (x = one(`SELECT ${DRIVE} FROM drives WHERE car = ?1 AND (a < ?2 OR a = ?2 AND id < ?3) ORDER BY a DESC, id DESC LIMIT 1`, c.id, l[0].a, l[0].id)) && joined(c, x, l[0]);) l.unshift(x);
+    for (let x; (x = one(`SELECT ${DRIVE} FROM drives WHERE car = ?1 AND (a > ?2 OR a = ?2 AND id > ?3) ORDER BY a, id LIMIT 1`, c.id, l.at(-1).a, l.at(-1).id)) && joined(c, l.at(-1), x);) l.push(x);
+    const found = []; for (const x of l) if (found.length && joined(c, found.at(-1).at(-1), x)) found.at(-1).push(x); else found.push([x]);
+    return found.map(tripOf);
+  }
+  // The trip a drive belongs to, whichever of its parts is asked for: older links may name a later one.
+  function tripWith(c, id) {
+    const x = one('SELECT a FROM drives WHERE car = ? AND id = ?', c.id, id);
+    return x ? tripsAround(c, x.a, x.a + 1).find(d => d.parts.some(p => p.id === id)) : null;
+  }
+  const newestTrip = c => { const x = one('SELECT id FROM drives WHERE car = ? ORDER BY a DESC, id DESC LIMIT 1', c.id); return x && tripWith(c, x.id); };
+
   /* drives */
   // Energy of a drive: from the range used once the car's rate is known, until then from the measured power.
   const lost = d => d.range_a !== null && d.range_b !== null ? d.range_a - d.range_b : null;
-  const use = (d, r) => r.estimated ? { kwh: d.kwh, km: d.kwh === null ? 0 : d.kwh_km } : lost(d) >= .1 && d.km !== null ? { kwh: lost(d) * r.value, km: d.km } : { kwh: null, km: 0 };
+  const useOf = (d, r) => r.estimated ? { kwh: d.kwh, km: d.kwh === null ? 0 : d.kwh_km } : lost(d) >= .1 && d.km !== null ? { kwh: lost(d) * r.value, km: d.km } : { kwh: null, km: 0 };
+  // Of a trip the sum of its parts, so what the car needs while it stands is not counted as driving.
+  function use(d, r) {
+    const l = (d.parts ?? [d]).map(x => useOf(x, r)), known = l.filter(x => x.kwh !== null);
+    return { kwh: known.length ? sum(known, x => x.kwh) : null, km: sum(known, x => x.km) };
+  }
   const minutes = x => x.partial || x.b === null ? null : Math.round((x.b - x.a) / MIN);
-  const driveOut = (d, r) => ({ id: d.id, start_date: iso(d.a), end_date: iso(d.b), distance: d.km, duration_min: minutes(d), speed_max: d.speed_max, outside_temp_avg: d.outside,
-    from_place: places.name(d.lat_a, d.lon_a, d.place_a), to_place: places.name(d.lat_b, d.lon_b, d.place_b), from_lat: d.lat_a, from_lon: d.lon_a, to_lat: d.lat_b, to_lon: d.lon_b, start_level: d.level_a, end_level: d.level_b, kwh: use(d, r).kwh, partial: !!d.partial });
-  const finished = (c, a, b) => all(`SELECT ${DRIVE} FROM drives WHERE car = ? AND b IS NOT NULL AND a >= ? AND a < ? ORDER BY a, id`, c.id, a, b);
-  const points = id => all('SELECT * FROM points WHERE drive = ? ORDER BY at', id);
+  // The time at the wheel, without the stops of a trip.
+  const driven = d => d.partial || d.b === null ? null : Math.round(sum(d.parts, x => x.b - x.a) / MIN);
+  // The short stops of a trip, with the energy lost in the meantime.
+  const stopsOf = (d, r) => d.parts.slice(1).map((y, i) => {
+    const x = d.parts[i], km = x.range_b !== null && y.range_a !== null ? Math.max(0, x.range_b - y.range_a) : null;
+    return { start_date: iso(x.b), end_date: iso(y.a), min: Math.max(0, y.a - x.b) / MIN, lat: x.lat_b, lon: x.lon_b, place: places.name(x.lat_b, x.lon_b, x.place_b), kwh: km !== null && r.value ? km * r.value : null };
+  });
+  const driveOut = (d, r) => ({ id: d.id, start_date: iso(d.a), end_date: iso(d.b), distance: d.km, duration_min: driven(d), speed_max: d.speed_max, outside_temp_avg: d.outside,
+    from_place: places.name(d.lat_a, d.lon_a, d.place_a), to_place: places.name(d.lat_b, d.lon_b, d.place_b), from_lat: d.lat_a, from_lon: d.lon_a, to_lat: d.lat_b, to_lon: d.lon_b, start_level: d.level_a, end_level: d.level_b, kwh: use(d, r).kwh, partial: !!d.partial, stops: stopsOf(d, r) });
+  // A trip belongs to the time in which it began.
+  const finished = (c, a, b) => tripsAround(c, a, b).filter(d => d.b !== null && d.a >= a);
+  const points = id => all('SELECT * FROM points WHERE drive = ? ORDER BY at', id), pointsOf = d => d.parts.flatMap(x => points(x.id));
   function driveSum(l, r) {
     const u = l.map(d => use(d, r)), kwh = u.some(x => x.kwh !== null) ? sum(u, x => x.kwh) : null, km = sum(u, x => x.km), warm = l.filter(d => d.outside !== null && d.km), warmKm = sum(warm, d => d.km);
-    return { n: l.length, km: sum(l, d => d.km), min: sum(l, minutes), max_speed: most(l, d => d.speed_max), longest: most(l, d => d.km), outside: warmKm > 0 ? sum(warm, d => d.outside * d.km) / warmKm : null,
+    return { n: l.length, km: sum(l, d => d.km), min: sum(l, driven), max_speed: most(l, d => d.speed_max), longest: most(l, d => d.km), outside: warmKm > 0 ? sum(warm, d => d.outside * d.km) / warmKm : null,
       used: kwh, whkm: km > 0 && kwh !== null ? kwh / km * 1000 : null, measured: r.estimated };
   }
 
   /* charges */
   const costOf = c => c.b === null ? places.estimate(c) : { cost: c.cost, standard: !!c.standard }; // during a charge an estimate
-  const chargeOut = c => ({ id: c.id, start_date: iso(c.a), end_date: iso(c.b), kwh: c.kwh, ...costOf(c), start_level: c.level_a, end_level: c.level_b, duration_min: minutes(c), lat: c.lat, lon: c.lon, place: places.name(c.lat, c.lon, c.place), peak_kw: c.peak, dc: !!c.dc, partial: !!c.partial });
+  // What kind of charger it was. Records from before the car was asked for it, and those it did not name, go by the name of the place.
+  const charger = c => { const dc = !!c.dc; return { dc, supercharger: dc && (c.supercharger === null ? SUPERCHARGER.test(places.name(c.lat, c.lon, c.place) ?? '') : !!c.supercharger) }; };
+  const chargeOut = c => ({ id: c.id, start_date: iso(c.a), end_date: iso(c.b), kwh: c.kwh, ...costOf(c), start_level: c.level_a, end_level: c.level_b, duration_min: minutes(c), lat: c.lat, lon: c.lon, place: places.name(c.lat, c.lon, c.place), peak_kw: c.peak, ...charger(c), partial: !!c.partial });
   const lastOf = id => one('SELECT * FROM charge_points WHERE charge = ? ORDER BY at DESC LIMIT 1', id);
   // A charge that is still going on gets its values from the lines written so far.
   function filled(c) {
@@ -108,7 +156,7 @@ export default function queries(rec, sentry, places, options, chosen = () => nul
   }
   // One part of a list: a page by its number, the page that contains the entry `at`, or what follows the entry `before`.
   function part(l, { before, at, page = 1, size = 20 }) {
-    const pages = Math.max(1, Math.ceil(l.length / size)), place = id => l.findIndex(x => x.id === id), where = { pages, total: l.length };
+    const pages = Math.max(1, Math.ceil(l.length / size)), place = id => l.findIndex(x => x.id === id || x.parts?.some(p => p.id === id)), where = { pages, total: l.length };
     if (before) { const i = place(before), rest = i < 0 ? [] : l.slice(i + 1); return { list: rest.slice(0, size), where: { ...where, more: rest.length > size } }; }
     const n = Math.min(pages, at !== undefined ? Math.floor(Math.max(0, place(at)) / size) + 1 : page);
     return { list: l.slice((n - 1) * size, n * size), where: { ...where, page: n, more: n < pages } };
@@ -130,8 +178,8 @@ export default function queries(rec, sentry, places, options, chosen = () => nul
     return { from, to, today, sum: before ? null : driveSum(l, r), items: list.map(d => ({ ...driveOut(d, r), ...daily.get(day(d)) })), ...where };
   }
   function drive(id) {
-    const c = car(), d = c && one(`SELECT ${DRIVE} FROM drives WHERE car = ? AND id = ?`, c.id, id); if (!d) return null;
-    const p = points(id), r = rate(c), km = most(p, x => x.km) - (p.find(x => x.km !== null)?.km ?? 0);
+    const c = car(), d = c && tripWith(c, id); if (!d) return null;
+    const p = pointsOf(d), r = rate(c), km = most(p, x => x.km) - (p.find(x => x.km !== null)?.km ?? 0);
     // `best`: consumption at which a kilometre costs exactly one kilometre of range, so 100 % efficiency.
     // The odometer at both ends; during a drive what is known so far.
     const odometer = [d.km_a ?? p.find(x => x.km !== null)?.km ?? null, d.km_b ?? p.findLast(x => x.km !== null)?.km ?? null];
@@ -140,15 +188,15 @@ export default function queries(rec, sentry, places, options, chosen = () => nul
   }
   // Every recorded position of a drive, for a file.
   function track(id, tz) {
-    const c = car(), d = c && one(`SELECT ${DRIVE} FROM drives WHERE car = ? AND id = ?`, c.id, id), p = d ? points(id).filter(x => x.lat !== null && x.lon !== null) : []; if (p.length < 2) return null;
+    const c = car(), d = c && tripWith(c, id), p = d ? pointsOf(d).filter(x => x.lat !== null && x.lon !== null) : []; if (p.length < 2) return null;
     const { from_place: from, to_place: to } = driveOut(d, rate(c)), { day, h, min } = wall(d.a, tz), clock = pad(h) + pad(min);
     return { name: [day, from && to ? `${from} → ${to}` : from ?? to].filter(Boolean).join(' '), file: `nikolane-${day}-${clock}`, from, to, points: p };
   }
   // The finished drives of a period with their routes, oldest first. Of too many only the newest; `total` tells how many there are.
   function routes(choice) {
     const c = car(); if (!c) return { items: [] };
-    const { from, to, a, b } = dates(c, choice), r = rate(c), every = finished(c, a, b), l = every.slice(-MOST.routes), saved = new Map(all('SELECT id, track FROM drives WHERE car = ? AND a >= ? AND a < ?', c.id, l[0]?.a ?? b, b).map(x => [x.id, x.track]));
-    let own = l.map(d => JSON.parse(saved.get(d.id) ?? '[]'));
+    const { from, to, a, b } = dates(c, choice), r = rate(c), every = finished(c, a, b), l = every.slice(-MOST.routes), saved = new Map(all('SELECT id, track FROM drives WHERE car = ? AND a >= ? AND a <= ?', c.id, l[0]?.a ?? b, l.at(-1)?.b ?? b).map(x => [x.id, x.track]));
+    let own = l.map(d => d.parts.flatMap(x => JSON.parse(saved.get(x.id) ?? '[]')));
     // Very long periods get coarser lines, so that a phone can still draw them.
     for (let m = 20; m <= 640 && own.reduce((n, t) => n + t.length, 0) > 20000; m *= 2) own = own.map(t => simplify(t, m));
     return { from, to, total: every.length, items: l.map((d, i) => ({ ...driveOut(d, r), track: own[i] })) };
@@ -183,19 +231,19 @@ export default function queries(rec, sentry, places, options, chosen = () => nul
   // Temperatures and tyres: the live value, or the last one written down. A source does not send all of them every time.
   const kept = (c, live, k) => rec.values(c.id)[live] ?? one(`SELECT ${k} AS v FROM readings WHERE car = ? AND ${k} IS NOT NULL ORDER BY at DESC LIMIT 1`, c.id)?.v ?? null;
   const cabin = c => ({ inside: kept(c, 'inside_temp', 'inside'), ...Object.fromEntries(['fl', 'fr', 'rl', 'rr'].map(k => [k, kept(c, 'tpms_pressure_' + k, k)])) });
-  const lastDrive = c => one(`SELECT ${DRIVE} FROM drives WHERE car = ? ORDER BY a DESC, id DESC LIMIT 1`, c.id), lastCharge = c => filled(one(`SELECT ${CHARGE} FROM charges WHERE car = ? ORDER BY a DESC, id DESC LIMIT 1`, c.id));
+  const lastCharge = c => filled(one(`SELECT ${CHARGE} FROM charges WHERE car = ? ORDER BY a DESC, id DESC LIMIT 1`, c.id));
   const endOf = id => one('SELECT * FROM points WHERE drive = ? ORDER BY at DESC LIMIT 1', id);
   // Two lines per version may exist; when the first one was installed is not known.
   function software(c) { const l = all('SELECT * FROM versions WHERE car = ? ORDER BY at DESC LIMIT 2', c.id); return l[0] ? { version: l[0].version, since: l[1] ? l[0].at : null } : null; }
 
   function status() {
     const c = car(); if (!c) return { car: null };
-    const now = clock(), n = current(c), k = cabin(c), st = one('SELECT state FROM states WHERE car = ? ORDER BY a DESC, id DESC LIMIT 1', c.id)?.state ?? null, d = lastDrive(c), h = lastCharge(c);
+    const now = clock(), n = current(c), k = cabin(c), st = one('SELECT state FROM states WHERE car = ? ORDER BY a DESC, id DESC LIMIT 1', c.id)?.state ?? null, d = newestTrip(c), h = lastCharge(c);
     const out = { car: { name: c.name, model: c.model, badge: badge(c) }, state: 'parked', connection: st === 'driving' || st === 'charging' ? 'online' : st, updated: iso(n?.at ?? null), level: n?.level ?? null, rangeKm: n?.range ?? null, lat: n?.lat ?? null, lon: n?.lon ?? null,
       inside: k.inside, outside: n?.outside ?? kept(c, 'outside_temp', 'outside'), odometer: n?.km ?? null, version: software(c)?.version ?? null, tyres: [k.fl, k.fr, k.rl, k.rr], place: null, since: null, charge: null, drive: null, lastDrive: null };
     if (d && d.b === null) {
-      const p = endOf(d.id), first = one('SELECT km FROM points WHERE drive = ? AND km IS NOT NULL ORDER BY at LIMIT 1', d.id);
-      if (p && now - p.at < 10 * MIN) return { ...out, state: 'driving', since: iso(d.a), drive: { id: d.id, speed: p.speed, kw: p.power, km: p.km !== null && first ? p.km - first.km : null } };
+      const leg = d.parts.at(-1), p = endOf(leg.id), first = one('SELECT km FROM points WHERE drive = ? AND km IS NOT NULL ORDER BY at LIMIT 1', leg.id), before = sum(d.parts.slice(0, -1), x => x.km);
+      if (p && now - p.at < 10 * MIN) return { ...out, state: 'driving', since: iso(d.a), drive: { id: d.id, speed: p.speed, kw: p.power, km: p.km !== null && first ? before + p.km - first.km : null } };
     }
     if (h && h.b === null) {
       const p = lastOf(h.id);
@@ -214,13 +262,15 @@ export default function queries(rec, sentry, places, options, chosen = () => nul
   // The stored part of the Cockpit: the last known values, and the current trip (or the last one). Live values are added by live.js.
   function cockpit() {
     const c = car(); if (!c) return { car: null };
-    const time = clock(), n = current(c), r = rate(c), d = one(`SELECT ${DRIVE} FROM drives WHERE car = ? AND partial = 0 ORDER BY a DESC, id DESC LIMIT 1`, c.id), age = n?.at ? time - n.at : null, p = d ? points(d.id) : [], end = p.at(-1), driving = !!end && d.b === null && time - end.at < 10 * MIN;
+    const time = clock(), n = current(c), r = rate(c), newest = one('SELECT id FROM drives WHERE car = ? AND partial = 0 ORDER BY a DESC, id DESC LIMIT 1', c.id), d = newest && tripWith(c, newest.id), age = n?.at ? time - n.at : null, parts = d ? d.parts.map(x => points(x.id)).filter(l => l.length) : [], p = parts.flat(), end = p.at(-1), driving = !!end && d.b === null && time - end.at < 10 * MIN;
     let trip = null;
     if (end) {
-      const first = k => p.find(x => x[k] !== null)?.[k] ?? null, last = k => p.findLast(x => x[k] !== null)?.[k] ?? null, km = first('km') === null ? null : last('km') - first('km');
-      const curve = km > 0 ? useCurve(p, km) : null, x = { km, kwh: curve?.kwh ?? null, kwh_km: km, range_a: first('rated') ?? first('ideal'), range_b: last('rated') ?? last('ideal') }, kwh = use(x, r).kwh;
-      const old = all(`SELECT ${DRIVE} FROM drives WHERE car = ? AND b IS NOT NULL`, c.id).map(y => use(y, r)), withThis = driving && kwh !== null && km > 0, allKm = sum(old, y => y.km) + (withThis ? km : 0), allKwh = sum(old, y => y.kwh) + (withThis ? kwh : 0);
-      trip = { id: d.id, live: driving, min: ((driving ? time : end.at) - p[0].at) / MIN, km, maxSpeed: most(p, y => y.speed), levelA: first('level'), levelB: last('level'), kwh, use: kwh !== null && km >= 1 ? kwh / km * 1000 : null, useAll: allKm >= 1 ? allKwh / allKm * 1000 : null,
+      const first = (k, l = p) => l.find(x => x[k] !== null)?.[k] ?? null, last = (k, l = p) => l.findLast(x => x[k] !== null)?.[k] ?? null, kmOf = l => first('km', l) === null ? null : last('km', l) - first('km', l);
+      // Added up part by part, so that the stops of a trip count neither as time nor as energy.
+      const each = parts.map(l => { const km = kmOf(l); return { km, kwh: km > 0 ? sum(measured(l), x => x.kwh) : null, kwh_km: km, range_a: first('rated', l) ?? first('ideal', l), range_b: last('rated', l) ?? last('ideal', l) }; });
+      const km = first('km') === null ? null : sum(each, x => x.km), curve = km > 0 ? useCurve(p, km) : null, { kwh } = use({ parts: each }, r), ms = sum(parts, l => (driving && l === parts.at(-1) ? time : l.at(-1).at) - l[0].at);
+      const old = finished(c, 0, Infinity).map(y => use(y, r)), withThis = driving && kwh !== null && km > 0, allKm = sum(old, y => y.km) + (withThis ? km : 0), allKwh = sum(old, y => y.kwh) + (withThis ? kwh : 0);
+      trip = { id: d.id, live: driving, min: ms / MIN, km, maxSpeed: most(p, y => y.speed), levelA: first('level'), levelB: last('level'), kwh, use: kwh !== null && km >= 1 ? kwh / km * 1000 : null, useAll: allKm >= 1 ? allKwh / allKm * 1000 : null,
         curve: curve && { step: curve.step, points: curve.points.map(x => x.slice(0, 2)) }, track: thin(p.filter(y => y.lat !== null), 300).map(y => [Number(y.lat.toFixed(5)), Number(y.lon.toFixed(5)), y.elevation]) };
     }
     const now = n && { lat: n.lat, lon: n.lon, speed: driving ? end.speed : null, power: driving ? end.power : null, elevation: end?.elevation ?? null, odometer: n.km, level: n.level, range_km: n.range, outside: n.outside ?? kept(c, 'outside_temp', 'outside'), climate: rec.values(c.id).is_climate_on ?? null, ...cabin(c) };
@@ -257,12 +307,12 @@ export default function queries(rec, sentry, places, options, chosen = () => nul
   // Everything that reaches into the time from a to b, newest first.
   function parkings(c, a, b) {
     const now = clock(); if (a >= now) return [];
-    const end = Math.min(b, now), l = all(`SELECT ${DRIVE} FROM drives WHERE car = ? ORDER BY a, id`, c.id), first = one('SELECT at, lat, lon, level, coalesce(rated, ideal) AS range FROM readings WHERE car = ? AND level IS NOT NULL ORDER BY at LIMIT 1', c.id), found = [];
+    const end = Math.min(b, now), l = tripsAround(c, 0, Infinity), first = one('SELECT at, lat, lon, level, coalesce(rated, ideal) AS range FROM readings WHERE car = ? AND level IS NOT NULL ORDER BY at LIMIT 1', c.id), found = [];
     // Before the first drive it is only known since when this app has been listening. A drive that has just begun has its values in its first line.
-    const start = d => { if (!d || d.b !== null) return d; const p = one('SELECT level, coalesce(rated, ideal) AS range, lat, lon FROM points WHERE drive = ? ORDER BY at LIMIT 1', d.id); return { ...d, level_a: p?.level ?? null, range_a: p?.range ?? null, lat_a: p?.lat ?? null, lon_a: p?.lon ?? null }; };
+    const start = d => { if (!d || d.b !== null || d.parts.length > 1) return d; const p = one('SELECT level, coalesce(rated, ideal) AS range, lat, lon FROM points WHERE drive = ? ORDER BY at LIMIT 1', d.id); return { ...d, level_a: p?.level ?? null, range_a: p?.range ?? null, lat_a: p?.lat ?? null, lon_a: p?.lon ?? null }; };
     const add = (id, from, next, x) => { const n = start(next); if (from < end && (!n || n.a > a) && (n?.a ?? now) - from >= MIN) found.push({ id, a: from, b: n?.a ?? null, ...x, range_b: n?.range_a ?? null, level_b: n?.level_a ?? null }); };
     if (first && (!l[0] || first.at < l[0].a)) add(0, first.at, l[0], { range_a: first.range, level_a: first.level, lat: first.lat, lon: first.lon, fence: l[0]?.place_a ?? null });
-    l.forEach((d, i) => { if (d.b !== null) add(d.id, d.b, l[i + 1], { range_a: d.range_b, level_a: d.level_b, lat: d.lat_b, lon: d.lon_b, fence: d.place_b }); });
+    l.forEach((d, i) => { if (d.b !== null) add(d.parts.at(-1).id, d.b, l[i + 1], { range_a: d.range_b, level_a: d.level_b, lat: d.lat_b, lon: d.lon_b, fence: d.place_b }); });
     if (!found.length) return [];
     const from = found[0].a, plugged = chargesIn(c, from, now + 1), naps = all("SELECT a, b FROM states WHERE car = ? AND state = 'asleep' AND (b IS NULL OR b > ?) ORDER BY a", c.id, from).map(x => [x.a, x.b ?? now]), watch = sentry.between(c.id, from, now), loads = plugged.map(x => [x.a, x.b ?? now]), r = rate(c), latest = newest(c);
     return found.reverse().map(p => {
@@ -271,7 +321,7 @@ export default function queries(rec, sentry, places, options, chosen = () => nul
       const loss = (k, to) => { let t = 0, at = p[k + '_a']; for (const x of here) { if (at === null || x[k + '_a'] === null) return null; t += at - x[k + '_a']; if (x.b === null) return t; at = x[k + '_b']; } return at === null || to === null ? null : t + at - to; };
       const km = loss('range', open ? last?.range ?? null : p.range_b), level = loss('level', open ? last?.level ?? null : p.level_b), lost = v => v === null ? null : Math.max(0, v); // a warmer battery can show a little more
       return { id: p.id, from: s, to: p.b, min: (e - s) / MIN, lat: p.lat, lon: p.lon, place: places.name(p.lat, p.lon, p.fence), levelA: p.level_a, levelB: open ? last?.level ?? null : p.level_b, km: lost(km), level: lost(level), kwh: km !== null && r.value ? lost(km) * r.value : null, estimated: r.estimated,
-        charges: here.map(x => ({ id: x.id, kwh: x.kwh, from: x.a, to: x.b })), chargeMin: covered(loads, s, e) / MIN, asleep: covered(naps, s, e) / MIN, sentry: covered(watch.on, s, e) / MIN, known: covered(watch.known, s, e) / MIN, watch: watch.on.slice(startOf(watch.on, x => x[1] > s), startOf(watch.on, x => x[0] >= e)).slice(0, 50).map(x => [Math.max(x[0], s), Math.min(x[1], e)]) };
+        charges: here.map(x => ({ id: x.id, kwh: x.kwh, from: x.a, to: x.b, ...charger(x) })), chargeMin: covered(loads, s, e) / MIN, asleep: covered(naps, s, e) / MIN, sentry: covered(watch.on, s, e) / MIN, known: covered(watch.known, s, e) / MIN, watch: watch.on.slice(startOf(watch.on, x => x[1] > s), startOf(watch.on, x => x[0] >= e)).slice(0, 50).map(x => [Math.max(x[0], s), Math.min(x[1], e)]) };
     });
   }
   // Totals count only the part inside the range. For a stay that reaches beyond it, losses are shared out by time.
@@ -321,7 +371,7 @@ export default function queries(rec, sentry, places, options, chosen = () => nul
   // What the Cockpit's other widgets show; changes slowly, so it is asked for once a minute.
   function extras(tz) {
     const c = car(); if (!c) return {};
-    const now = clock(), w = dates(c, { period: '7d', tz }), r = rate(c), week = finished(c, w.a, w.b), zero = midnight(w.to, tz), ago = now - DAY, d = lastDrive(c), h = lastCharge(c), health = battery(c, r), soft = software(c), watch = sentry.between(c.id, zero, now), km = Array(7).fill(0);
+    const now = clock(), w = dates(c, { period: '7d', tz }), r = rate(c), week = finished(c, w.a, w.b), zero = midnight(w.to, tz), ago = now - DAY, d = newestTrip(c), h = lastCharge(c), health = battery(c, r), soft = software(c), watch = sentry.between(c.id, zero, now), km = Array(7).fill(0);
     for (const x of week) km[gapDays(w.from, dayOf(x.a, tz))] += x.km ?? 0;
     const total = sum(all('SELECT kwh FROM charges WHERE car = ?', c.id), x => x.kwh), cut = (kind, l) => l.map(x => [kind ?? x.state, Math.max(x.a, ago), x.b ?? now]);
     return {

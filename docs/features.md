@@ -98,6 +98,8 @@ Every trip is recorded without pressing a button. The top sums up the chosen dat
 
 Open a drive for distance, consumption, duration, energy, average speed, battery levels and odometer before and after, then the route on a map and the curves of consumption, speed, elevation and temperature (inside and outside). The dashed line in the consumption curve is **100% efficiency**: one kilometre driven uses exactly one kilometre of the displayed range.
 
+**Short stops do not end a drive.** If you shift to P to pick somebody up or drop something off and drive on within 5 minutes, both parts count as one drive. Its distance and energy are added up, the duration is the time at the wheel, and the stops stand separately, with a **P** on the map. If the car was charged in between, there are always two drives. A quick there-and-back with a short stop therefore appears as one drive from home to home. An administrator can choose 2, 5, 10 or 15 minutes or turn this off under **Database → Recording**.
+
 **How to use it**
 
 1. Choose **Drives** in the menu and the dates at the top.
@@ -132,7 +134,7 @@ The parking and charging pages work the same way. On a large screen, choose an e
 
 ![The charging page: list, cost, price and map](images/en/charging.jpg)
 
-Every charge shows its cost, energy added, price, duration, peak power, battery levels, **the charging curve**, and the curves of battery level and temperature, with AC and DC marked. The top sums up the known cost, energy added, average price and charging time; **All figures** adds the number of charges, peak power, share of DC charging and charging efficiency. A charge that is still going on stands first in the list, and its figures keep up.
+Every charge shows its cost, energy added, price, duration, peak power, battery levels, **the charging curve**, and the curves of battery level and temperature, with AC and DC marked. The icon tells the charger: a plug for AC, a fast bolt for DC and a charging post for a Tesla Supercharger. The top sums up the known cost, energy added, average price and charging time; **All figures** adds the number of charges, peak power, share of DC charging and charging efficiency. A charge that is still going on stands first in the list, and its figures keep up.
 
 A map shows every place where the car was charged. Tap a number or a name for the total of that place and the charges there, just as on the [parking](#parking-where-did-the-energy-go) page.
 
@@ -262,6 +264,7 @@ At first Nikolane writes a record every 10 seconds while driving and every 30 se
 - It applies at once and only to new data. Records that exist are never thinned out.
 - Distance, top speed, energy added and peak power stay exact. The energy used on a drive is worked out from the average power of each interval.
 - The longer the interval, the coarser the route on the map and the curves.
+- **Short stops** on the same page sets how long the car may stand in P without ending a drive: off, 2, 5 (the usual choice), 10 or 15 minutes. This choice also changes how earlier drives are shown; the records themselves stay as they are.
 - How often Tesla is asked is a separate choice under **Settings → Tesla connection**: *Saving* (the usual one) or *Standard*. Only when Tesla sends no live stream during a drive do the questions follow the interval chosen here, with at least 5 seconds between them.
 
 ## Phone, tablet and desktop

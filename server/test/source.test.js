@@ -171,6 +171,10 @@ test('a source from outside is used as it is; one that was stopped has no say an
   const b = box(), got = []; let say, status; const only = { id: 'x', create: o => { ({ say, status } = o); return { start() { status('ok'); }, stop() {} }; } }, live = createLive({ onValue: (...x) => got.push(x) }), m = createSource({ vault: b.vault, live, carId: () => null, version: '0', only });
   m.start(); say({ power: 5, vin: 'X', state: 'online' }); assert.deepEqual(got, [[1, 'power', 5], [1, 'state', 'online']]); await assert.rejects(m.connect({ agree: true }), { message: 'source_fixed' }); m.close(); say({ power: 6 }); status('login'); assert.equal(got.length, 2); assert.equal(m.state(), 'ok'); live.close(); b.end();
 });
+test('a Supercharger is known by its brand; another fast charger without a brand stays open', () => {
+  const at = c => values({ charge_state: c }).supercharger;
+  assert.deepEqual([at({ fast_charger_present: true, fast_charger_brand: 'Tesla', fast_charger_type: 'Combo' }), at({ fast_charger_present: true, fast_charger_brand: '<invalid>', fast_charger_type: 'Tesla' }), at({ fast_charger_present: true, fast_charger_brand: '', fast_charger_type: 'Combo' }), at({ fast_charger_present: false, fast_charger_brand: '<invalid>', fast_charger_type: '<invalid>' }), at({})], [true, true, null, false, null]);
+});
 test('from the Owner API to the pages: a drive and a charge are recorded', async () => {
   const w = tesla(), rec = createRecorder(':memory:'), sentry = createSentry(':memory:'), places = createPlaces(rec, { allowed: () => false }), q = queries(rec, sentry, places, () => ({ capacity: 75, price: .3 }), () => 1, () => w.t), c = await car(w), D = w.data; let told = 0;
   const run = async (ms, each = () => {}) => { for (const end = w.t + ms; w.t < end;) { each(); const at = w.t; await c.step(); for (; told < c.got.length; told++) for (const [k, v] of Object.entries(c.got[told])) { const x = clean(k, v); if (x !== undefined) rec.feed(1, k, x, at); } for (let t = at + 500; t <= w.t; t += 500) rec.tick(t); } };

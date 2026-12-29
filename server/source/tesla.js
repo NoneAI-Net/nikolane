@@ -18,6 +18,9 @@ export function route(d, now) {
   return { name: d.active_route_destination, km: km(d.active_route_miles_to_arrival), min, eta: min === null ? null : now + min * 60e3, level: num(d.active_route_energy_at_arrival), delay: num(d.active_route_traffic_minutes_delay), lat: num(d.active_route_latitude), lon: num(d.active_route_longitude) };
 }
 
+// Whether the car hangs on a Tesla Supercharger; null when it does not say. Other fast chargers often come without a brand.
+const supercharger = c => [c.fast_charger_brand, c.fast_charger_type].some(x => /^(tesla|supercharger)$/i.test(x)) ? true : c.fast_charger_present === false ? false : null;
+
 // Parts that are missing in an answer are left out, so they do not wipe what is known.
 export function values(data, now = Date.now()) {
   const { drive_state: d, charge_state: c, climate_state: k, vehicle_state: s, vehicle_config: g } = data, out = {};
@@ -29,7 +32,7 @@ export function values(data, now = Date.now()) {
     battery_level: num(c.battery_level), usable_battery_level: num(c.usable_battery_level), rated_battery_range_km: km(c.battery_range), ideal_battery_range_km: km(c.ideal_battery_range), est_battery_range_km: km(c.est_battery_range),
     charging_state: c.charging_state ?? null, plugged_in: c.charging_state ? c.charging_state !== 'Disconnected' : null, charge_energy_added: num(c.charge_energy_added), charge_limit_soc: num(c.charge_limit_soc), charger_power: num(c.charger_power), charger_voltage: num(c.charger_voltage),
     charger_actual_current: num(c.charger_actual_current), charger_phases: num(c.charger_phases), charge_current_request: num(c.charge_current_request), charge_current_request_max: num(c.charge_current_request_max), time_to_full_charge: num(c.time_to_full_charge),
-    charge_port_door_open: c.charge_port_door_open ?? null, scheduled_charging_start_time: num(c.scheduled_charging_start_time) ? new Date(c.scheduled_charging_start_time * 1000).toISOString() : null,
+    charge_port_door_open: c.charge_port_door_open ?? null, supercharger: supercharger(c), scheduled_charging_start_time: num(c.scheduled_charging_start_time) ? new Date(c.scheduled_charging_start_time * 1000).toISOString() : null,
   });
   if (k) Object.assign(out, { inside_temp: num(k.inside_temp), outside_temp: num(k.outside_temp), is_climate_on: k.is_climate_on ?? null, is_preconditioning: k.is_preconditioning ?? null, climate_keeper_mode: k.climate_keeper_mode ?? null });
   if (s) {

@@ -27,9 +27,9 @@ export function driveSheet(items, { T, tz }) {
   return { name: T.drives, filter: true,
     columns: [col(X.start, 'time'), col(X.end, 'time'), place(X.fromPlace), place(X.toPlace), col(unit(T.distance, U.distU), 'n1'), col(unit(T.duration, T.min), 'int'), col(unit(T.used, 'kWh'), 'n2'), col(unit(T.avgUse, U.useU), 'int'),
       col(unit(T.avgSpeed, U.speedU), 'int'), col(unit(T.ck.maxSpeed, U.speedU), 'int'), col(X.startLevel, 'pct'), col(X.endLevel, 'pct'), col(unit(T.outside, U.tempU), temp()),
-      col(X.fromLat, 'geo'), col(X.fromLon, 'geo'), col(X.toLat, 'geo'), col(X.toLon, 'geo'), col(X.note, 'text', 20)],
+      col(X.fromLat, 'geo'), col(X.fromLon, 'geo'), col(X.toLat, 'geo'), col(X.toLon, 'geo'), col(unit(T.rec.stops, T.min), 'int'), col(X.note, 'text', 20)],
     rows: items.map(d => [t(d.start_date), t(d.end_date), d.from_place ?? T.unknown, d.to_place ?? T.unknown, U.dist(d.distance), d.duration_min, d.kwh, has(d.kwh) && d.distance > 0 ? U.use(d.kwh / d.distance * 1000) : null,
-      d.duration_min > 0 && has(d.distance) ? U.speed(d.distance / d.duration_min * 60) : null, U.speed(d.speed_max), share(d.start_level), share(d.end_level), U.temp(d.outside_temp_avg), d.from_lat, d.from_lon, d.to_lat, d.to_lon, d.partial ? T.pl.partial : null]) };
+      d.duration_min > 0 && has(d.distance) ? U.speed(d.distance / d.duration_min * 60) : null, U.speed(d.speed_max), share(d.start_level), share(d.end_level), U.temp(d.outside_temp_avg), d.from_lat, d.from_lon, d.to_lat, d.to_lon, d.stops?.length ? d.stops.reduce((s, x) => s + x.min, 0) : null, d.partial ? T.pl.partial : null]) };
 }
 export function chargeSheet(items, { T, tz, currency }) {
   const X = T.xl, t = s => s ? serial(s, tz) : null;
