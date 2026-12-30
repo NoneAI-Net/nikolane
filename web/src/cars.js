@@ -204,6 +204,42 @@ export function setLook(own, car) { saved = own; if (car !== undefined) found = 
 
 // For the Cockpit: the car facing right, 148 x 52 with the wheels on the line y = 51, and the car from above.
 export const carSide = () => { const l = look(); return `<g transform="matrix(-1 0 0 1 148 1)">${carPicture(l.model, l.colour, 'side').replace('<svg', '<svg width="148" height="52"')}</g>`; };
+// The solid side view hides the sill behind the tyres. In the outline, follow the wheel
+// arches instead, so no line cuts across a transparent wheel. The truck has its own arches.
+function outlineBody(c) {
+  if (c.steel) return path(c.body);
+  const edges = c.body.split('|'), [f, r] = c.w, a = c.a - 1;
+  const arch = x => `L${x + a} ${c.cy}A${a} ${a} 0 0 0 ${x - a} ${c.cy}`;
+  // The four ends of the wheel openings precede the front bumper.
+  const [rear, , , front, bumper] = edges.splice(-5);
+  const lip = (x, end) => `${x},${Math.max(c.cy, +end.split(',')[1])}`;
+  return path([...edges, lip(r + a, rear)].join('|')) + arch(r) + `V${c.s}H${f + a}` + arch(f) + 'L' + path(lip(f - a, front) + '|' + bumper).slice(1);
+}
+
+function outlineWheel(x, c) {
+  const ring = (r, width, opacity) => `<circle cx="${x}" cy="${c.cy}" r="${n(r * c.r)}" stroke-width="${width}" stroke-opacity="${opacity}"/>`;
+  const spokes = Array.from({ length: 5 }, (_, i) => {
+    const a = i * 2 * Math.PI / 5 - Math.PI / 2;
+    const at = (r, t) => `${n(x + Math.cos(a + t) * c.r * r)} ${n(c.cy + Math.sin(a + t) * c.r * r)}`;
+    return `M${at(.7, -.16)}L${at(.16, 0)}L${at(.7, .16)}`;
+  }).join('');
+  return ring(1, 2, .82) + ring(.7, 1.4, .58) + ring(.16, 1.6, .75) + `<path d="${spokes}" stroke-width="1.25" stroke-opacity=".5"/>`;
+}
+
+// Web mirrors the same unfilled lines as the native assets. The battery and port are in
+// the right-facing coordinate system of the charging scene, 540 × 190.
+export function glassCar(m = look().model) {
+  const c = CARS[m], k = c.k, [f, r] = c.w, room = Math.max(c.a, c.r + 8), left = 270 - c.len * k / 2 - (c.x ?? 0) * k, top = 182 - (c.g ?? c.cy + c.r) * k, high = 40;
+  const at = (x, y) => [n(540 - left - x * k), n(top + y * k)], [x, y] = at(r - room - 5, c.s - 5 - high);
+  const line = (d, opacity, width = 1) => d ? `<path d="${path(d)}" stroke-opacity="${opacity}" stroke-width="${width}"/>` : '';
+  const outline = `<g transform="translate(${n(left)} ${n(top)}) scale(${k})" fill="none" stroke="#d2eaff" stroke-linecap="round" stroke-linejoin="round">
+    <path d="${outlineBody(c)}" stroke-width="2.1" stroke-opacity=".92"/>
+    ${line(c.glass, .62, 1.5)}${c.win.map(w => line(w, .34)).join('')}${line(c.seam, .3)}${line(c.mirror, .68, 1.4)}
+    ${line(c.lamp, .95, 1.8)}${line(c.tail, .85, 1.8)}${c.w.map(v => outlineWheel(v, c)).join('')}</g>`;
+  return { pack: { x, y, w: n((r - f - 2 * room - 10) * k), h: n(high * k) }, port: at(r + c.r * .8, c.cy - room - 14),
+    outline, html: `<g transform="translate(540 0) scale(-1 1)">${outline}</g>` };
+}
+
 // From above. Lengthwise everything uses the measures of the side view, so both pictures fit together.
 // w: width in relation to the length; p: half the width along the car (part of the length : part of the half width);
 // f: windscreen at the centre line, its lower corner at the side, its upper edge; r: glass roof; b: rear window; d: seams before the front door, between the doors, behind the rear door.

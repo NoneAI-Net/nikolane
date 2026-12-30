@@ -3,9 +3,11 @@
 import U from './units.js';
 import { RAD } from './geo.js';
 import curve from './curve.js';
+import { STATES } from './day.js';
 import { openingSizes } from './textwidth.js';
 import { carSide, carTop, topMarks } from './cars.js';
 import { mapHtml, initMap } from './carmap.js';
+import scene from './chargescene.js';
 
 /* scales: the speed ring covers 240 degrees; power grows outwards from zero, and the square root keeps
    everyday values readable */
@@ -46,30 +48,38 @@ const wheels = ['fl', 'fr', 'rl', 'rr'];
 const ringSpeed = (big = 92) => { const { top, tick, label } = speedScale(); return svg('86 20 308 244', `${gauge(240, 176, 146, -120, 120, 'spd')}
   ${times(top / tick + 1, i => { const v = i * tick, a = v / top * SWEEP - 120, major = v % label === 0, [x, y] = pt(240, 176, 110, a).split(' '); return `${line(240, 176, 134, major ? 125 : 129, a, major ? 'strong' : '')}${major ? `<text x="${x}" y="${y}" dy=".35em" text-anchor="middle">${v}</text>` : ''}`; })}
   <text class="big" style="font-size:${big}px" x="240" y="198" text-anchor="middle" data-r="spd">–</text>${tx(240, 224, U.speedU, 'cap')}`); };
-const ringPower = T => svg('86 20 308 244', `<path class="track trackR" d="${arc(240, 176, 146, -4, -120)}"/><path class="track trackU" d="${arc(240, 176, 146, 4, 120)}"/><path class="val regen" d="${arc(240, 176, 146, -4, -120)}" pathLength="100" data-arc="regen"/><path class="val use" d="${arc(240, 176, 146, 4, 120)}" pathLength="100" data-arc="out"/>
+const scaleMarks = (x, y, radius, end = 120) => times(end / 3 + 1, i => {
+  const angle = i * 6 - end, major = angle % 30 === 0;
+  return line(x, y, radius, radius - (major ? 8 : 4), angle, major ? 'mark major' : 'mark');
+});
+const sportMarks = () => times(11, i => {
+  const t = i / 10, x = 64 - 112 * t * (1 - t), y = 19 + t * 156, w = i % 5 ? 5 : 10;
+  return `<rect x="${x + 14}" y="${y}" width="${w}" height="2" rx="1"/><rect x="${386 - x - w}" y="${y}" width="${w}" height="2" rx="1"/>`;
+});
+const ringPower = T => svg('86 20 308 244', `${scaleMarks(240, 176, 133)}<path class="track trackR" d="${arc(240, 176, 146, -4, -120)}"/><path class="track trackU" d="${arc(240, 176, 146, 4, 120)}"/><path class="val regen" d="${arc(240, 176, 146, -4, -120)}" pathLength="100" data-arc="regen"/><path class="val use" d="${arc(240, 176, 146, 4, 120)}" pathLength="100" data-arc="out"/>
   ${tx(240, 190, `<tspan data-r="pwr">–</tspan>`, 'big mid')}${tx(240, 216, 'kW', 'cap')}${tx(142, 262, T.regen, 'cap regen', 'start')}${tx(338, 262, T.drivePower, 'cap use', 'end')}`);
 const battery = (x, y, dx) => `<g transform="translate(${x} ${y})"><rect class="shell" x="0" y="0" width="30" height="15" rx="4"/><rect class="shell tip" x="32" y="4.500" width="3" height="6" rx="1"/><rect data-cell="25" x="2.500" y="2.500" width="0" height="10" rx="2"/><text class="charge-now" x="41" y="13"><tspan data-r="socP">–</tspan><tspan class="rng" dx="${dx}" data-r="rangeU">–</tspan></text></g>`;
 const splitSvg = (px, half, y, h) => `<rect class="trackR" x="${px - half}" y="${y}" width="${half}" height="${h}" rx="3"/><rect class="trackU" x="${px}" y="${y}" width="${half}" height="${h}" rx="3"/><rect data-power="${px},${half}" y="${y}" height="${h}" rx="3"/><line class="zero" x1="${px}" x2="${px}" y1="${y - 4}" y2="${y + h + 4}"/>`;
 
 /* the two whole instruments of the standard layout */
-function classicDrive(T) {
-  const { top, tick, label } = speedScale(), CX = 240, CY = 176, R = 146, half = 190;
-  const readout = (x, text, key, unit) => `${tx(x, 382, text, 'cap')}${tx(x, 406, ts(key, unit), 'read')}`;
-  return `<svg class="dash" viewBox="16 18 448 394" role="img" aria-label="${T.instruments}">${gauge(CX, CY, R, -120, 120, 'spd')}<line class="rule" x1="50" y1="362" x2="430" y2="362"/>
-  ${times(top / tick + 1, i => { const v = i * tick, a = v / top * SWEEP - 120, major = v % label === 0, [x, y] = pt(CX, CY, R - 36, a).split(' '); return `${line(CX, CY, R - 12, major ? R - 21 : R - 17, a, major ? 'strong' : '')}${major ? `<text x="${x}" y="${y}" dy=".35em" text-anchor="middle">${v}</text>` : ''}`; })}
-  ${tx(CX, CY + 22, '<tspan data-r="spd">–</tspan>', 'big')}${tx(CX, CY + 48, U.speedU, 'cap')}${battery(CX - 74, 254, 8)}
-  ${tx(CX - half, 306, T.regen, 'cap regen', 'start')}${tx(CX, 308, ts('pwr', 'kW'), 'pnow')}${tx(CX + half, 306, T.drivePower, 'cap use', 'end')}${splitSvg(CX, half, 318, 12)}
-  ${[-100, -50, -10, 10, 50, 100, 300].map(v => tx(pwrX(v, CX, half).toFixed(1), 349, Math.abs(v), 'scale', v === -100 ? 'start' : v === 300 ? 'end' : 'middle')).join('')}
-  ${readout(80, T.instant, 'inst', U.useU)}${readout(196, T.heading, 'hdg')}${readout(302, T.elevation, 'ele', U.heightU)}${readout(404, T.gradient, 'grd')}</svg>`;
-}
-function compactDrive(T) {
-  const { top, tick } = speedScale(), cx = 84, cy = 84, r = 72, px = 264, half = 88, left = px - half, right = px + half;
-  const small = (x, y, text, key, unit) => `${tx(x, y, text, 'cap', 'start')}${tx(x, y + 20, ts(key, unit), 'read', 'start')}`;
-  return `<svg class="dash mini" viewBox="0 4 356 160" role="img" aria-label="${T.instruments}">${gauge(cx, cy, r, -120, 120, 'spd')}${times(top / tick + 1, i => line(cx, cy, r - 8, i % 2 ? r - 12 : r - 15, i * tick / top * SWEEP - 120, i % 2 ? '' : 'strong'))}
-    <line class="rule" x1="166" y1="14" x2="166" y2="155"/><line class="rule" x1="176" y1="66" x2="352" y2="66"/>
-  ${tx(cx, cy + 17, '<tspan data-r="spd">–</tspan>', 'big')}${tx(cx, cy + 36, U.speedU, 'cap')}${battery(cx - 65, 143, 6)}
-  ${tx(px, 22, ts('pwr', 'kW'), 'pnow')}${splitSvg(px, half, 31, 11)}${tx(left, 57, T.regen, 'cap regen', 'start')}${tx(right, 57, T.drivePower, 'cap use', 'end')}
-  ${small(left, 84, T.instant, 'inst', U.useU)}${small(left + 98, 84, T.heading, 'hdg')}${small(left, 132, T.elevation, 'ele', U.heightU)}${small(left + 98, 132, T.gradient, 'grd')}</svg>`;
+function instruments(T, compact) {
+  const x = compact ? 282 : 224, half = compact ? 96 : 218, y = compact ? 56 : 298;
+  const fields = [[T.instant, 'inst', U.useU], [T.heading, 'hdg'], [T.elevation, 'ele', U.heightU], [T.gradient, 'grd']];
+  const tiles = fields.map(([name, key, unit], i) => {
+    const left = compact ? [184, 293, 184, 293][i] : [2, 130, 236, 342][i];
+    const width = compact ? (i % 2 ? 86 : 104) : (i ? 100 : 122), top = compact ? (i < 2 ? 65 : 120) : 352;
+    return `<g class="drive-stat"><rect x="${left}" y="${top}" width="${width}" height="${compact ? 49 : 60}" rx="10"/>
+      ${tx(left + width / 2, top + (compact ? 17 : 21), name, 'cap')}
+      ${tx(left + width / 2, top + (compact ? 39 : 48), ts(key, unit), 'read')}</g>`;
+  }).join('');
+  return `<svg class="dash instruments${compact ? ' mini' : ''}" viewBox="0 0 ${compact ? '380 170' : '448 414'}" role="img" aria-label="${T.instruments}">
+    <g class="speed-dial" transform="${compact ? 'scale(.55)' : 'translate(64 0)'}">${speedFace()}</g>
+    <rect class="battery-back" x="${compact ? 3 : 126}" y="${compact ? 137 : 234}" width="${compact ? 170 : 196}" height="${compact ? 30 : 34}" rx="17"/>
+    ${compact ? battery(19, 144, 6) : battery(145, 243, 8)}
+    ${tx(x - half, y, '← ' + T.regen, 'cap regen', 'start')}${tx(x + half, y, T.drivePower + ' →', 'cap use', 'end')}
+    ${tx(x, compact ? 22 : 299, ts('pwr', 'kW'), 'pnow')}${splitSvg(x, half, compact ? 30 : 310, compact ? 10 : 12)}
+    ${compact ? '' : [-100, -50, -10, 10, 50, 100, 300].map(v => tx(pwrX(v, x, half).toFixed(1), 341, Math.abs(v), 'scale', v === -100 ? 'start' : v === 300 ? 'end' : 'middle')).join('')}
+    <g>${tiles}</g></svg>`;
 }
 
 /* styles that draw themselves */
@@ -126,6 +136,55 @@ const sentryView = T => d(17, 9.6, 'inspection equipment', `${equipmentTitle(T, 
   <div class="equipment-body" data-tone-of="sentry">${SHIELD}${c(T.x.since, 'snFor')}${n('snText', '', 'standby')}</div>
   <div class="meter-foot durations">${c(T.x.today, 'snToday')}${c(T.x.thisStay, 'snPark')}</div>`, 20);
 
+function describeDial(el, { T }) {
+  const dial = el.querySelector('.dash');
+  dial.removeAttribute('aria-hidden');
+  dial.setAttribute('role', 'img');
+  const instruments = dial.classList.contains('instruments');
+  return { update({ t }) {
+    let label = `${T.speed} ${t.spd ?? '–'} ${U.speedU}, ${T.gear} ${t.gear ?? '–'}`;
+    if (instruments) label += `, ${t.pwr ?? '–'} kW, ${T.battery} ${t.socP ?? '–'}, ${t.rangeU ?? '–'}, ${T.instant} ${t.inst ?? '–'} ${U.useU}, ${T.heading} ${t.hdg ?? '–'}, ${T.elevation} ${t.ele ?? '–'} ${U.heightU}, ${T.gradient} ${t.grd ?? '–'}`;
+    if (dial.getAttribute('aria-label') !== label) dial.setAttribute('aria-label', label);
+  } };
+}
+
+const speedDial = () => svg('0 0 320 246', speedFace(), 'speed-dial');
+function speedFace() {
+  const { top, tick, label } = speedScale();
+  const ticks = times(top / tick * 4 + 1, i => {
+    const v = i * tick / 4, a = v / top * SWEEP - 120, major = v % label === 0;
+    const mark = line(160, 159, 135, major ? 122 : i % 4 ? 131 : 127, a, major ? 'strong' : '');
+    if (!major) return mark;
+    const [x, y] = pt(160, 159, 104, a).split(' ');
+    return mark + `<text x="${x}" y="${y}" dy=".35em" text-anchor="middle">${v}</text>`;
+  });
+  return `
+    <path class="rim" d="${arc(160, 159, 127, -120, 120)}"/>
+    ${gauge(160, 159, 148, -120, 120, 'spd')}${ticks}
+    <rect x="139" y="77" width="42" height="32" rx="10"/>
+    ${tx(160, 101, ts('gear'), 'shift')}
+    ${tx(160, 189, ts('spd'), 'velocity')}
+    ${tx(160, 221, U.speedU, 'speed-unit')}`;
+}
+
+const powerMeter = T => d(19, 6, 'power-meter', `
+  <div class="power-readout">
+    <span class="recovery"><i aria-hidden="true">←</i> ${T.regen}</span>
+    ${n('pwr', 'kW')}
+    <span class="output">${T.drivePower} <i aria-hidden="true">→</i></span>
+  </div>
+  ${split()}`, 32);
+
+const energyCard = T => d(18, 9.2, 'inspection equipment energy-card', `
+  <h2><svg aria-hidden="true" viewBox="0 0 22 14"><rect x="1" y="2" width="17" height="10" rx="2"/><path d="M21 5v4"/><rect x="3" y="4" width="0" height="6" rx="1" data-cell="13"/></svg>
+    <span>${T.W.type.energy}</span>
+    <small data-if="limit">${T.limit} <b data-r="cLimit">–</b></small>
+  </h2>
+  <div class="rowline base">${n('soc', '%')}<div class="c"><span>${T.range}</span>${n('range', U.distU)}</div></div>
+  ${soc()}
+  <div class="metric-pair" data-if="!charging">${c(T.used, 'kwh', 'kWh')}${c(T.battery, 'socSpan')}</div>
+  <div class="charging-grid" data-if="charging">${chargeCells(T)}</div>`, 21);
+
 const navigation = T => d(21, 6.4, 'inspection equipment navigation', `
   <h2><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M17 8c0 5-7 11-7 11S3 13 3 8a7 7 0 1 1 14 0Z"/><circle cx="10" cy="8" r="2.4"/></svg>
     ${dest}<small data-if="route" data-tone-of="eta" data-title="delay">${T.arrival} <b data-r="eta">–</b></small>
@@ -172,6 +231,21 @@ const sessionIcons = {
   software: 'M6 4h8q2 0 2 2v8q0 2-2 2H6q-2 0-2-2V6q0-2 2-2ZM8 8h4v4H8ZM8 2v2M12 2v2M8 16v2M12 16v2M2 8h2M2 12h2M16 8h2M16 12h2',
   health: 'M6 6V4q0-1 1-1h6q1 0 1 1v2M8 3V1h4v2M6 14v3q0 1 1 1h6q1 0 1-1v-3M2 10h5l2-4 2 8 2-4h5',
 };
+const variantIcons = {
+  ...sessionIcons, trip: sessionIcons.today, figures: sessionIcons.today, power: sessionIcons.charging,
+  speed: 'M3 16a8 8 0 1 1 14 0H3ZM10 12l4-6M5 10h1M10 5v1M14 10h1',
+  energy: 'M2 5h14v10H2ZM19 8v4M5 8v4M8 8v4',
+  use: 'M3 13Q1 3 18 2Q17 19 6 16M2 18 12 8',
+  route: 'M17 8c0 5-7 11-7 11S3 13 3 8a7 7 0 1 1 14 0ZM12.4 8a2.4 2.4 0 1 1-4.8 0a2.4 2.4 0 1 1 4.8 0Z',
+  height: 'M1 17 9 3l8 14ZM12 8l2-3 5 9M6 9l2 1 2-2 2 1',
+  heading: 'M2 9 18 2 11 18 9 11Z',
+  climate: 'M8 11V4a2 2 0 0 1 4 0v7a4 4 0 1 1-4 0ZM10 9v6M15 5h2M15 8h1',
+  tyres: 'M5 2Q0 12 5 17H15Q20 12 15 2M10 6v5M10 14v.1',
+  sentry: 'M10 2 3 5v4q0 6 7 9 7-3 7-9V5Z',
+  status: 'M3 9 5 4H15L17 9V16H3ZM3 9H17M6 12h1M13 12h1',
+};
+const sharedIcon = { drive: 'speed', cabin: 'climate', doors: 'sentry' };
+const markedStyles = new Set(['digital', 'focus', 'range', 'arrival', 'odo', 'letter', 'minimal', 'banner', 'place', 'alerts', 'cabin']);
 const summaryView = (type, title, badge, main, left, right) => d(18, 10.6, 'inspection equipment session', `
   <h2><svg aria-hidden="true" viewBox="0 0 20 20"><path d="${sessionIcons[type]}"/></svg>${title}${badge}</h2>
   ${main}
@@ -265,11 +339,46 @@ export const doorMarks = m => {
   return door('dfl', -1, t.front) + door('drl', -1, t.rear, t.wings) + door('dfr', 1, t.front) + door('drr', 1, t.rear, t.wings)
     + `<path class="leaf" data-lamp="frunk" d="M${r(30 - t.half * .55)} ${t.frunk}q${r(t.half * .55)} -4 ${r(t.half * 1.1)} 0"/><path class="leaf" data-lamp="trunk" d="M${r(30 - t.half * .6)} ${t.trunk}h${r(t.half * 1.2)}"/><circle class="portdot" data-lamp="port" cx="${r(30 - t.half * .94)}" cy="${r(t.port)}" r="2.800"/>`;
 };
-const STATES = ['driving', 'charging', 'online', 'asleep', 'offline'];
-const HOURS = '<div class="hours"><span data-r="h0">–</span><span data-r="h1">–</span><span data-r="h2">–</span><span data-r="h3">–</span><span data-r="h4">–</span></div>';
-const dayLine = drawn('.dayline', m => m.day.key, m => m.day.list.map(([k, a, b]) => `<i class="${k}" style="left:${(a * 100).toFixed(2)}%;width:${((b - a) * 100).toFixed(2)}%"></i>`).join(''));
-const dayRing = drawn('.dayring', m => m.day.key, m => m.day.clock.map(([k, a, b]) => `<path class="${k}" d="${arc(100, 100, 80, a * 360, Math.min(b, a + .9999) * 360)}"/>`).join(''));
-const dayShares = drawn('.dayshare', m => m.day.key, m => STATES.filter(k => m.day.sum[k] > 0).map(k => `<i class="${k}" style="flex:${m.day.sum[k].toFixed(3)}"></i>`).join(''));
+const dayLine = drawn('.dayline', m => m.day.key, m => m.day.list.map(([k, a, b]) => `<i class="${k}" style="left:${(a * 100).toFixed(3)}%;width:${((b - a) * 100).toFixed(3)}%"></i>`).join(''));
+const dayShares = drawn('.dayshare', m => m.day.key, m => STATES.filter(k => m.day.sum[k] > 0).map(k => `<i class="${k}" style="flex:${m.day.sum[k]}"></i>`).join(''));
+const dayLabel = (T, k) => `<span>${T.x.st[k]}</span><b data-r="d_${k}">–</b>`;
+const daySummary = shares => ({
+  html: T => d(26, shares ? 6.7 : 8, 'inspection day-summary', `
+    <h2><svg aria-hidden="true" viewBox="0 0 20 20"><path d="${sessionIcons.lastcharge}"/></svg><span>${T.x.day24}</span>
+      <strong class="mode" data-r="mode" data-tone-of="mode">–</strong></h2>
+    ${shares ? '<div class="dayshare"></div>' : `<div class="dayline"></div><div class="hours">${times(5, i => `<span data-r="h${i}" style="left:${25 * i}%">–</span>`)}</div>`}
+    <div class="day-stats">${STATES.map(k => `<div class="${k}">${dayLabel(T, k)}</div>`).join('')}</div>`, 20),
+  init(el) {
+    const chart = (shares ? dayShares : dayLine)(el);
+    const tiles = [...el.querySelectorAll('.day-stats>div')];
+    return { update(m) {
+      chart.update(m);
+      // Fit long durations locally so the labels and time axis keep their size.
+      tiles.forEach((tile, i) => tile.classList.toggle('long', m.t['d_' + STATES[i]].length > 7));
+    } };
+  },
+});
+const dayClock = () => svg('0 0 200 200', `<circle class="face" cx="100" cy="100" r="97"/><circle class="day-track" cx="100" cy="100" r="84"/><g class="dayring"></g>
+  ${times(24, h => {
+    const major = h % 6 === 0, [x, y] = pt(100, 100, 53, h * 15).split(' ');
+    return line(100, 100, 72, major ? 63 : 68, h * 15, major ? 'strong' : '') + (major ? tx(x, +y + 4.5, h, 'cap') : '');
+  })}${tx(100, 91, ts('h4'), 'now')}${tx(100, 118, ts('dayTime'), 'day-time')}`, 'day-clock');
+const dayRing = drawn('.dayring', m => m.day.key, ({ day }) => {
+  if (!day.list.length) return '';
+  const [x, y] = pt(100, 100, 84, day.at * 360).split(' ');
+  return day.clock.map(([k, a, b]) => `<path class="${k}" d="${arc(100, 100, 84, a * 360, Math.min(b, a + .9999) * 360)}"/>`).join('')
+    + `<circle cx="${x}" cy="${y}" r="5"/>`;
+});
+const describeDay = init => (el, env) => {
+  const view = init(el, env), box = el.firstElementChild, { T } = env;
+  box.removeAttribute('aria-hidden');
+  box.setAttribute('role', 'img');
+  return { update(m) {
+    view.update(m);
+    const label = [T.x.day24, m.t.dayTime, ...STATES.map(k => `${T.x.st[k]} ${m.t['d_' + k]}`)].join(', ');
+    if (box.getAttribute('aria-label') !== label) box.setAttribute('aria-label', label);
+  } };
+};
 const weekBars = drawn('.plotbox', m => m.week.join(), m => { const top = Math.max(1, ...m.week); return m.week.map((v, i) => { const h = v > 0 ? Math.max(3, v / top * 96) : 1; return `<rect x="${(i * 300 / 7 + 7).toFixed(1)}" y="${(100 - h).toFixed(1)}" width="${(300 / 7 - 14).toFixed(1)}" height="${h.toFixed(1)}"/>`; }).join(''); });
 // The plain styles every list of values can have. caption is a text, or key a text that changes.
 const family = (caption, cells, key) => {
@@ -285,26 +394,29 @@ const family = (caption, cells, key) => {
 /* { type: { styles: { name: html(T) or { html(T), init(el, env) } } } }; the first style is the default */
 export const TYPES = {
   drive: { styles: {
-    classic: classicDrive,
-    compact: compactDrive,
+    classic: { html: T => instruments(T, false), init: describeDial },
+    compact: { html: T => instruments(T, true), init: describeDial },
     twin: T => d(26, 14, 'twin', `<div class="pair">${ringSpeed()}${ringPower(T)}</div><div class="line">${c(T.battery, 'socP')}${c(T.range, 'range', U.distU)}${c(T.instant, 'inst', U.useU)}${c(T.heading, 'hdg')}</div>`),
-    sport: T => svg('0 0 400 196', `<path class="track trackR" d="M64 176Q8 98 64 20"/><path class="val regen" d="M64 176Q8 98 64 20" pathLength="100" data-arc="regen"/><path class="track trackU" d="M336 176Q392 98 336 20"/><path class="val use" d="M336 176Q392 98 336 20" pathLength="100" data-arc="out"/>
+    sport: T => svg('0 0 400 196', `<g fill="#666d78">${sportMarks()}</g><path class="track trackR" d="M64 176Q8 98 64 20"/><path class="val regen" d="M64 176Q8 98 64 20" pathLength="100" data-arc="regen"/><path class="track trackU" d="M336 176Q392 98 336 20"/><path class="val use" d="M336 176Q392 98 336 20" pathLength="100" data-arc="out"/>
       ${tx(200, 108, '<tspan data-r="spd">–</tspan>', 'big huge')}${tx(200, 130, U.speedU, 'cap')}${tx(200, 160, ts('pwr', 'kW'), 'pnow')}${battery(128, 174, 8)}${tx(78, 16, T.regen, 'cap regen', 'start')}${tx(322, 16, T.drivePower, 'cap use', 'end')}`, 'sport'),
     bars: T => d(20, 14, 'stack', `<div class="rowline">${n('spd', U.speedU, 'x3')}${n('socP', '', 'x1')}</div>${bar('spd', 'thick')}<div class="rowline"><span class="k regen">${T.regen}</span>${n('pwr', 'kW', 'x1')}<span class="k use">${T.drivePower}</span></div>${split(false)}<div class="rowline"><span class="k">${T.battery}</span><span class="k" data-r="rangeU">–</span></div>${soc()}`),
     minimal: T => d(18, 11, 'mid', `${n('spd', U.speedU, 'x5')}<div class="line">${n('pwr', 'kW')}${n('socP')}${n('range', U.distU)}</div>`),
   } },
   speed: { live: true, styles: {
-    ring: () => ringSpeed(),
-    needle: () => { const { top, tick, label } = speedScale(); return svg('0 4 300 284', `<circle class="face" cx="150" cy="146" r="140"/>${times(top / tick * 2 + 1, i => { const v = i * tick / 2, a = v / top * SWEEP - 120, big = v % label === 0, [x, y] = pt(150, 146, 98, a).split(' '); return `${line(150, 146, 132, big ? 116 : v % tick === 0 ? 121 : 126, a, big ? 'strong' : '')}${big ? `<text x="${x}" y="${y}" dy=".35em" text-anchor="middle">${v}</text>` : ''}`; })}
+    ring: {
+      html: speedDial,
+      init: describeDial,
+    },
+    needle: () => { const { top, tick, label } = speedScale(); return svg('0 4 300 284', `<circle class="face" cx="150" cy="146" r="140"/><path class="val ac sweep" d="${arc(150, 146, 136, -120, 120)}" pathLength="100" data-arc="spd"/>${times(top / tick * 2 + 1, i => { const v = i * tick / 2, a = v / top * SWEEP - 120, big = v % label === 0, [x, y] = pt(150, 146, 98, a).split(' '); return `${line(150, 146, 132, big ? 116 : v % tick === 0 ? 121 : 126, a, big ? 'strong' : '')}${big ? `<text x="${x}" y="${y}" dy=".35em" text-anchor="middle">${v}</text>` : ''}`; })}
       ${tx(150, 212, '<tspan data-r="spd">–</tspan>', 'big low')}${tx(150, 232, U.speedU, 'cap')}<g data-rot="spdDeg" data-c="150 146"><path class="hand" d="M146.500 160L149 32h2l2.500 128z"/></g><circle class="hub" cx="150" cy="146" r="11"/>`); },
-    half: () => svg('0 0 240 134', `${gauge(120, 118, 98, -90, 90, 'spd', 'ac wide')}${tx(120, 112, '<tspan data-r="spd">–</tspan>', 'big half')}${tx(120, 130, U.speedU, 'cap')}`, 'fat'),
-    dots: () => svg('0 0 240 206', `<g data-seg="spd">${times(41, i => line(120, 116, 106, 88, i * 6 - 120, 'led'))}</g>${tx(120, 138, '<tspan data-r="spd">–</tspan>', 'big half')}${tx(120, 160, U.speedU, 'cap')}`),
+    half: () => svg('0 0 240 134', `${scaleMarks(120, 118, 83, 90)}${gauge(120, 118, 98, -90, 90, 'spd', 'ac wide')}${tx(120, 112, '<tspan data-r="spd">–</tspan>', 'big half')}${tx(120, 130, U.speedU, 'cap')}`, 'fat'),
+    dots: () => svg('0 0 240 206', `<path class="inner" d="${arc(120, 116, 81, -120, 120)}"/><g data-seg="spd">${times(41, i => line(120, 116, 106, 88, i * 6 - 120, 'led'))}</g>${tx(120, 138, '<tspan data-r="spd">–</tspan>', 'big half')}${tx(120, 160, U.speedU, 'cap')}`),
     bar: () => { const { top, label } = speedScale(); return d(14, 7.5, 'stack', `<div class="rowline">${n('spd', '', 'x4')}<span class="k">${U.speedU}</span></div>${bar('spd', 'thick')}<div class="scale">${times(top / label + 1, i => `<span style="left:${i * label / top * 100}%">${i * label}</span>`)}</div>`); },
     ramp: () => d(14, 8, 'stack', `<div class="rowline">${n('spd', '', 'x3')}<span class="k">${U.speedU}</span></div>${seg('spd', 24, 'rampy')}`),
     digital: () => d(7, 5, 'mid', `${n('spd', '', 'x4')}<span class="k">${U.speedU}</span>`, 60),
   } },
   power: { live: true, styles: {
-    bar: T => d(16, 6.5, 'stack', `<div class="rowline"><span class="k regen">${T.regen}</span>${n('pwr', 'kW', 'x2')}<span class="k use">${T.drivePower}</span></div>${split()}`),
+    bar: powerMeter,
     ring: T => ringPower(T),
     columns: T => d(11, 9, 'side', `<div class="updown"><div class="use"><i data-h="out"></i></div><div class="regen"><i data-h="regen"></i></div></div><div class="col"><span class="k use">${T.drivePower}</span>${n('pwr', 'kW', 'x3')}<span class="k regen">${T.regen}</span></div>`),
     segments: T => d(16, 6, 'stack', `<div class="rowline"><span class="k regen">${T.regen}</span>${n('pwr', 'kW', 'x2')}<span class="k use">${T.drivePower}</span></div><div class="pairseg">${seg('regen', 12, 'regen rev')}${seg('out', 12, 'use')}</div>`),
@@ -312,8 +424,8 @@ export const TYPES = {
     digital: T => d(8, 5, 'mid', `${n('pwr', '', 'x3 tone')}<span class="k">kW</span>`, 60),
   } },
   energy: { styles: {
-    classic: T => d(17, 11.4, 'head', `${title('', T.energy)}<div class="rowline base">${n('soc', '%', 'x3')}<b><span data-r="range">–</span> ${U.distU}</b></div>${soc()}<div class="cells2" data-if="charging">${chargeCells(T)}</div><div class="cells2" data-if="!charging">${c(T.used, 'kwh', 'kWh')}${c(T.battery, 'socSpan')}</div>`, 20),
-    ring: T => svg('0 0 240 206', `<path class="track" d="${arc(120, 116, 98, -120, 120)}"/><path class="val charge" d="${arc(120, 116, 98, -120, 120)}" pathLength="100" data-arc="soc" data-tone-of="soc"/>${tx(120, 124, ts('soc', '%'), 'big half')}${tx(120, 152, '<tspan data-r="rangeU">–</tspan>', 'charge-now')}${tx(120, 196, T.battery, 'cap')}`),
+    classic: energyCard,
+    ring: T => svg('0 0 240 206', `${scaleMarks(120, 116, 86)}<path class="track" d="${arc(120, 116, 98, -120, 120)}"/><path class="val charge" d="${arc(120, 116, 98, -120, 120)}" pathLength="100" data-arc="soc" data-tone-of="soc"/>${tx(120, 124, ts('soc', '%'), 'big half')}${tx(120, 152, '<tspan data-r="rangeU">–</tspan>', 'charge-now')}${tx(120, 196, T.battery, 'cap')}`),
     cell: () => d(14, 7, 'mid', `<div class="bigcell" data-tone-of="soc"><i data-w="soc"></i><b class="n x2"><span data-r="soc">–</span><small>%</small></b></div>${n('range', U.distU)}`),
     segments: T => d(16, 6.5, 'stack', `<div class="rowline">${n('soc', '%', 'x2')}${n('range', U.distU, 'x1')}</div>${seg('soc', 20, 'charge')}<span class="k" data-if="charging">${T.chargePower} <b data-r="cKw">–</b> kW</span>`),
     column: T => d(10, 9, 'side', `<div class="tank" data-tone-of="soc"><i data-h="soc"></i></div><div class="col"><span class="k">${T.battery}</span>${n('soc', '%', 'x3')}${n('range', U.distU)}</div>`),
@@ -324,7 +436,7 @@ export const TYPES = {
     curve: { html: () => '<div class="curve"></div>', init: useCurve(false) },
     bars: { html: T => d(26, 9, 'usebox', `${useHead(T)}<div class="curve"></div>`, 16), init: useCurve(true) },
     compare: T => d(16, 7, 'stack', `${title('useCap')}<div class="cmp"><span>${T.useTrip}</span>${bar('useTrip')}${n('useTrip')}<span>${T.useAll}</span>${bar('useAll', 'amber')}${n('useAll')}</div><div class="rowline"><span class="k">${U.useU}</span><span class="k">${T.used} <b data-r="kwh">–</b> kWh</span></div>`),
-    ring: T => svg('0 0 240 206', `${gauge(120, 116, 98, -120, 120, 'inst')}${tx(120, 126, '<tspan data-r="inst">–</tspan>', 'big half')}${tx(120, 150, U.useU, 'cap')}${tx(120, 172, T.instant, 'cap')}${tx(120, 196, '<tspan data-r="tripCap">–</tspan> <tspan data-r="kwh">–</tspan> kWh', 'cap')}`),
+    ring: T => svg('0 0 240 206', `${scaleMarks(120, 116, 86)}${gauge(120, 116, 98, -120, 120, 'inst')}${tx(120, 126, '<tspan data-r="inst">–</tspan>', 'big half')}${tx(120, 150, U.useU, 'cap')}${tx(120, 172, T.instant, 'cap')}${tx(120, 196, '<tspan data-r="tripCap">–</tspan> <tspan data-r="kwh">–</tspan> kWh', 'cap')}`),
     digital: T => d(12, 8.3, 'mid', `<span class="k">${T.useTrip}</span>${n('useTrip', U.useU, 'x3')}<span class="k">${T.useAll} <b data-r="useAll">–</b></span><span class="k">${T.used} <b data-r="kwh">–</b> kWh</span>`, 40),
   } },
   map: { styles: {
@@ -351,9 +463,9 @@ export const TYPES = {
   } },
   heading: { live: true, styles: {
     dial: compass,
-    arrow: () => svg('0 0 200 200', `<g data-rot="hdg" data-c="100 78"><path class="arrow" d="M100 18l36 104-36-24-36 24z"/></g>${tx(100, 182, '<tspan data-r="hdg">–</tspan>', 'pnow')}`),
+    arrow: () => svg('0 0 200 200', `<circle class="well inner" cx="100" cy="78" r="74"/>${times(32, i => line(100, 78, 70, i % 4 ? 67 : 62, i * 11.25, i % 4 ? "" : "strong"))}<g data-rot="hdg" data-c="100 78"><path class="arrow" d="M100 18l36 104-36-24-36 24z"/><path fill="#ffffff52" stroke="none" d="M100 18v80l-36 24Z"/></g>${tx(100, 182, '<tspan data-r="hdg">–</tspan>', 'pnow')}`),
     letter: T => d(7, 5.5, 'mid', `${n('pt', '', 'x4')}<span class="k" data-r="deg">–</span>`, 60),
-    dots: () => svg('0 0 200 200', `${times(8, i => { const [x, y] = pt(100, 100, 78, i * 45).split(' '); return `<circle class="pdot" data-pt="${i}" cx="${x}" cy="${y}" r="${i % 2 ? 7 : 11}"/>`; })}${tx(100, 106, '<tspan data-r="pt">–</tspan>', 'big mid2')}${tx(100, 132, '<tspan data-r="deg">–</tspan>', 'cap')}`),
+    dots: () => svg('0 0 200 200', `<circle class="well inner" cx="100" cy="100" r="78"/>${times(8, i => { const [x, y] = pt(100, 100, 78, i * 45).split(' '); return `<circle class="pdot" data-pt="${i}" cx="${x}" cy="${y}" r="${i % 2 ? 7 : 11}"/>`; })}${tx(100, 106, '<tspan data-r="pt">–</tspan>', 'big mid2')}${tx(100, 132, '<tspan data-r="deg">–</tspan>', 'cap')}`),
     banner: T => d(13, 2.6, 'rowline', `<span class="k">${T.heading}</span>${n('hdg', '', 'x1')}`),
   } },
   trip: { styles: {
@@ -370,25 +482,25 @@ export const TYPES = {
     thermo: T => d(15, 8, 'duo', `${thermo(T.inside, 'inT', 'inside')}${thermo(T.outside, 'outT', 'outside')}`),
     bars: T => d(16, 7, 'stack', `${title('', T.climate)}<div class="cmp"><span>${T.inside}</span>${bar('inT', 'amber')}${n('inside', '°')}<span>${T.outside}</span>${bar('outT')}${n('outside', '°')}</div>`),
     cabin: T => d(14, 8.5, 'mid', `<div class="cabin"><svg class="pic" viewBox="0 -2 148 56" aria-hidden="true">${carSide()}</svg>${n('inside', U.tempU, 'x1')}</div><div class="line"><span class="k">${T.outside} <b data-r="outside">–</b> ${U.tempU}</span><span class="k">${T.lamp.climate} <b data-r="climate">–</b></span></div>`),
-    banner: T => d(22, 2.6, 'rowline', `<span class="k">${T.inside}</span>${n('inside', U.tempU)}<span class="k">${T.outside}</span>${n('outside', U.tempU)}`),
+    banner: T => d(22, 2.6, 'rowline', `<span><span class="k">${T.inside}</span> ${n('inside', U.tempU)}</span><span><span class="k">${T.outside}</span> ${n('outside', U.tempU)}</span>`),
   } },
   tyres: { styles: {
     classic: pressureView,
     grid: () => d(12, 7, 'tiles two', wheels.map(k => `<div class="c mid" data-tone-of="${k}">${n(k, U.pressU, 'x1')}</div>`).join(''), 30),
-    rings: () => svg('0 0 240 200', wheels.map((k, i) => { const x = i % 2 ? 180 : 60, y = i < 2 ? 54 : 150; return `<g data-tone-of="${k}">${gauge(x, y, 38, -135, 135, 'p' + k)}${tx(x, y + 8, `<tspan data-r="${k}">–</tspan>`, 'pnow')}</g>`; }).join('') + tx(120, 106, U.pressU, 'cap')),
+    rings: () => svg('0 0 240 200', wheels.map((k, i) => { const x = i % 2 ? 180 : 60, y = i < 2 ? 54 : 150; return `<g data-tone-of="${k}"><circle class="well" cx="${x}" cy="${y}" r="27"/>${gauge(x, y, 38, -135, 135, 'p' + k)}${tx(x, y + 8, `<tspan data-r="${k}">–</tspan>`, 'pnow')}</g>`; }).join('') + tx(120, 106, U.pressU, 'cap')),
     rows: T => d(15, 6, 'rows', `<div class="rowsin"><div class="c"><span>${T.front}</span><span class="pairn">${tyre('fl')}${tyre('fr')}</span></div><div class="c"><span>${T.rear}</span><span class="pairn">${tyre('rl')}${tyre('rr')}</span></div></div><span class="k">${T.tyres} · ${U.pressU}</span>`),
     columns: () => d(13, 8, 'cols4', wheels.map(k => `<div class="col" data-tone-of="${k}"><div class="tank small"><i data-h="p${k}"></i></div>${tyre(k)}</div>`).join('')),
     banner: T => d(20, 2.6, 'rowline', `<span class="k">${T.tyres}</span><span class="pairn">${tyre('fl')}${tyre('fr')}<em>/</em>${tyre('rl')}${tyre('rr')}</span><small>${U.pressU}</small>`),
   } },
   status: { styles: {
-    classic: T => d(26, 5.6, 'stack', `<div class="rowline left">${gears()}<strong class="mode" data-r="mode" data-tone-of="mode">–</strong></div>${lamps(T)}`, 20),
+    classic: T => d(26, 6.4, 'vehicle-status', `<div>${gears()}<strong class="mode" data-r="mode" data-tone-of="mode">–</strong></div>${lamps(T, [], LAMPS.slice(0, 5))}${lamps(T, [], LAMPS.slice(5))}`, 20),
     gears: () => d(13, 3.4, 'mid', gears().replace('gears"', 'gears wide"'), 60),
     letter: () => d(8, 5.5, 'mid', '<b class="n x4 gearnow" data-r="gear">–</b><strong class="mode" data-r="mode" data-tone-of="mode">–</strong>', 60),
     rows: T => d(15, 12, 'checks', LAMPS.map(k => `<div data-lamp="${k}">${T.lamp[k]}<i></i></div>`).join(''), 20),
     alerts: T => d(18, 4.2, 'mid alerts', `${lamps(T)}<span class="k ok" data-if="calm">${T.allGood}</span>`, 24),
   } },
   figures: { styles: {
-    classic: T => d(25, 8.2, 'strip4', `<div data-if="charging">${chargeCells(T)}</div><div data-if="!charging">${c(T.distance, 'km', U.distU)}${c(T.duration, 'time')}${c(T.avgSpeed, 'avg', U.speedU)}${c(T.maxSpeed, 'max', U.speedU)}</div>
+    classic: T => d(26, 9.2, 'strip4', `<div data-if="charging">${chargeCells(T)}</div><div data-if="!charging">${c(T.distance, 'km', U.distU)}${c(T.duration, 'time')}${c(T.avgSpeed, 'avg', U.speedU)}${c(T.maxSpeed, 'max', U.speedU)}</div>
       <div>${c(T.used, 'kwh', 'kWh')}${c(T.battery, 'socSpan')}${c(T.inside, 'inside', U.tempU)}${c(T.outside, 'outside', U.tempU)}</div><div>${c(T.odo, 'odo', U.distU)}<div class="c wide2"><span>${T.tyresFR}</span><span class="pairn">${tyre('fl')}${tyre('fr')}<em>/</em>${tyre('rl')}${tyre('rr')}</span></div>${c(T.lamp.climate, 'climate')}</div>`, 20),
     tiles: T => d(26, 9, 'tiles four', `${c(T.distance, 'km', U.distU)}${c(T.duration, 'time')}${c(T.used, 'kwh', 'kWh')}${c(T.useTrip, 'useTrip', U.useU)}${c(T.range, 'range', U.distU)}${c(T.inside, 'inside', U.tempU)}${c(T.outside, 'outside', U.tempU)}${c(T.odo, 'odo', U.distU)}`, 22),
     rows: T => d(16, 15, 'rows', `<div class="rowsin">${c(T.distance, 'km', U.distU)}${c(T.duration, 'time')}${c(T.avgSpeed, 'avg', U.speedU)}${c(T.used, 'kwh', 'kWh')}${c(T.range, 'range', U.distU)}${c(T.inside, 'inside', U.tempU)}${c(T.outside, 'outside', U.tempU)}${c(T.odo, 'odo', U.distU)}</div>`, 22),
@@ -399,15 +511,16 @@ export const TYPES = {
     ...family(T => T.W.type.sentry, T => [[T.x.sentryNow, 'snNow'], [T.x.since, 'snFor'], [T.x.today, 'snToday'], [T.x.thisStay, 'snPark']]),
     classic: sentryView,
     shield: T => d(11, 9.5, 'mid', `${SHIELD}<b data-r="snText" data-tone-of="sentry">–</b><span class="k" data-r="snFor">–</span>`, 34),
-    ring: T => svg('0 0 240 206', `${gauge(120, 116, 98, -120, 120, 'snShare')}${tx(120, 118, '<tspan data-r="snPark">–</tspan>', 'charge-now')}${tx(120, 144, T.x.thisStay, 'cap')}${tx(120, 196, T.W.type.sentry, 'cap')}`),
+    ring: T => svg('0 0 240 206', `${scaleMarks(120, 116, 86)}${gauge(120, 116, 98, -120, 120, 'snShare')}${tx(120, 118, '<tspan data-r="snPark">–</tspan>', 'charge-now')}${tx(120, 144, T.x.thisStay, 'cap')}${tx(120, 196, T.W.type.sentry, 'cap')}`),
     digital: T => d(11, 6, 'mid', `<span class="k">${T.W.type.sentry}</span><b class="n x3" data-r="snNow" data-tone-of="sentry">–</b><span class="k">${T.x.today} <b data-r="snToday">–</b></span>`, 40),
   } },
   charging: { styles: {
     ...family(T => T.W.type.charging, T => [[T.chargePower, 'cKw', 'kW'], [T.supply, 'cSupply'], [T.added, 'cKwh', 'kWh'], [T.untilFull, 'cLeft'], [T.x.phases, 'cPhases'], [T.limit, 'cLimit']], 'cState'),
     classic: sessionView('charging', T => [[T.chargePower, 'cKw', 'kW'], [T.added, 'cKwh', 'kWh'], [T.supply, 'cSupply'], [T.untilFull, 'cLeft']]),
-    ring: T => svg('0 0 240 206', `<path class="track" d="${arc(120, 116, 98, -120, 120)}"/><path class="val charge" d="${arc(120, 116, 98, -120, 120)}" pathLength="100" data-arc="cPower"/>${tx(120, 124, ts('cKw', 'kW'), 'big mid2')}${tx(120, 152, '<tspan data-r="cSupply">–</tspan>', 'cap')}${tx(120, 196, '<tspan data-r="cState">–</tspan>', 'cap')}`),
+    ring: T => svg('0 0 240 206', `${scaleMarks(120, 116, 86)}<path class="track" d="${arc(120, 116, 98, -120, 120)}"/><path class="val charge" d="${arc(120, 116, 98, -120, 120)}" pathLength="100" data-arc="cPower"/>${tx(120, 124, ts('cKw', 'kW'), 'big mid2')}${tx(120, 152, '<tspan data-r="cSupply">–</tspan>', 'cap')}${tx(120, 196, '<tspan data-r="cState">–</tspan>', 'cap')}`),
     bars: T => d(17, 8, 'stack', `<div class="rowline"><span class="k" data-r="cState">–</span>${n('cLeft')}</div><div class="cmp"><span>${T.battery}</span>${bar('soc', 'cells')}${n('soc', '%')}<span>${T.power}</span>${bar('cPower')}${n('cKw', 'kW')}<span>${T.x.current}</span>${bar('cAmps', 'amber')}${n('cAmpText', 'A')}</div>`),
     plug: T => d(16, 9, 'rows', `<div class="rowsin">${c(T.x.port, 'cPort')}${c(T.x.plug, 'cPlug')}${c(T.x.limitA, 'cMax', 'A')}${c(T.limit, 'cLimit')}${c(T.x.sched, 'cSched')}</div>`, 22),
+    scene,
   } },
   doors: { styles: {
     classic: openingsView,
@@ -446,7 +559,7 @@ export const TYPES = {
   health: { styles: {
     ...family(T => T.W.type.health, T => [[T.x.full, 'hFull', U.distU], [T.x.vsNew, 'hNew'], [T.x.capacity, 'hKwh', 'kWh'], [T.x.cycles, 'hCycles'], [T.x.usable, 'hUsable', '%']]),
     classic: healthView,
-    ring: T => svg('0 0 240 206', `<path class="track" d="${arc(120, 116, 98, -120, 120)}"/><path class="val charge" d="${arc(120, 116, 98, -120, 120)}" pathLength="100" data-arc="health"/>${tx(120, 124, '<tspan data-r="hShare">–</tspan>', 'big mid2')}${tx(120, 152, ts('hKwh', 'kWh'), 'charge-now')}${tx(120, 196, T.W.type.health, 'cap')}`),
+    ring: T => svg('0 0 240 206', `${scaleMarks(120, 116, 86)}<path class="track" d="${arc(120, 116, 98, -120, 120)}"/><path class="val charge" d="${arc(120, 116, 98, -120, 120)}" pathLength="100" data-arc="health"/>${tx(120, 124, '<tspan data-r="hShare">–</tspan>', 'big mid2')}${tx(120, 152, ts('hKwh', 'kWh'), 'charge-now')}${tx(120, 196, T.W.type.health, 'cap')}`),
     cell: T => d(15, 7.4, 'mid', `<div class="bigcell"><i data-w="health"></i><b class="n x2" data-r="hShare">–</b></div><span class="k">${T.x.full} <b data-r="hFull">–</b> ${U.distU}</span>`),
     focus: T => d(13, 6.6, 'mid', `<span class="k">${T.x.full}</span>${n('hFull', U.distU, 'x4')}<span class="k">${T.x.vsNew} <b data-r="hNew">–</b></span>`, 40),
   } },
@@ -458,11 +571,11 @@ export const TYPES = {
     focus: T => d(14, 7.5, 'mid', `<span class="k">${T.x.lastCharge}</span>${n('lcKwh', 'kWh', 'x4')}<div class="line"><b data-r="lcSpan">–</b><b data-r="lcCost">–</b></div>`, 40),
   } },
   day: { styles: {
-    timeline: { html: T => d(24, 7, 'stack', `<span class="k">${T.x.day24}</span><div class="dayline"></div>${HOURS}<div class="legend">${STATES.map(k => `<span class="${k}"><i></i>${T.x.st[k]}</span>`).join('')}</div>`, 20), init: dayLine },
-    clock: { html: T => svg('0 0 200 200', `<circle class="face" cx="100" cy="100" r="96"/><g class="dayring"></g>${[0, 6, 12, 18].map(h => { const [x, y] = pt(100, 100, 56, h * 15).split(' '); return tx(x, y, h, 'cap').replace('<text', '<text dy=".35em"'); }).join('')}`), init: dayRing },
-    shares: { html: T => d(20, 5, 'stack', `<span class="k">${T.x.day24}</span><div class="dayshare"></div><div class="legend">${STATES.map(k => `<span class="${k}"><i></i>${T.x.st[k]}</span>`).join('')}</div>`, 20), init: dayShares },
-    rows: T => d(15, 9.5, 'rows', `<div class="rowsin">${STATES.map(k => `<div class="c"><span class="legend"><span class="${k}"><i></i>${T.x.st[k]}</span></span><b data-r="d_${k}">–</b></div>`).join('')}</div>`, 22),
-    banner: { html: () => d(30, 2.6, 'stack', '<div class="dayline"></div>'), init: dayLine },
+    timeline: daySummary(false),
+    clock: { html: dayClock, init: describeDay(dayRing) },
+    shares: daySummary(true),
+    rows: T => d(15, 11, 'day-rows', STATES.map(k => `<div class="${k}">${dayLabel(T, k)}${bar(k)}</div>`).join(''), 22),
+    banner: { html: () => d(24, 2.1, 'day-banner', '<span data-r="h0">–</span><div class="dayline"></div><span data-r="h4">–</span>'), init: describeDay(dayLine) },
   } },
 };
 const both = (...l) => ({ update(m) { for (const x of l) x.update?.(m); }, frame(F) { for (const x of l) x.frame?.(F); }, resize() { for (const x of l) x.resize?.(); }, close() { for (const x of l) x.close?.(); } });
@@ -518,7 +631,11 @@ export function bind(root) {
 /* Puts one widget into its box. env: { T, f, demo } */
 export function mount(host, w, env) {
   const s = styleOf(w.t, w.s), def = TYPES[w.t].styles[s];
-  host.className = `w w-${w.t} st-${s}`; host.innerHTML = `<div class="wb">${(def.html ?? def)(env.T)}</div>`;
+  const alternate = w.t !== 'day' && s !== 'compact' && s !== Object.keys(TYPES[w.t].styles)[0];
+  const icon = alternate && markedStyles.has(s) && variantIcons[sharedIcon[w.t] ?? w.t];
+  const badge = icon ? `<svg class="variant-icon" aria-hidden="true" viewBox="0 0 20 20"><path d="${icon}"/></svg>` : '';
+  host.className = `w w-${w.t} st-${s}${alternate ? ' variant' : ''}${icon ? ' marked' : ''}`;
+  host.innerHTML = `<div class="wb">${badge}${(def.html ?? def)(env.T)}</div>`;
   const b = bind(host), more = def.init?.(host, env) ?? {}, texts = [...host.querySelectorAll('.d')];
   // Long words, other units or an odd shape: make the text smaller until everything is inside.
   function fit() {

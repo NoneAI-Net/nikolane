@@ -40,7 +40,8 @@ The car moves and the picture moves with it: speed, output and regeneration, cur
 - **Two colours for power:** green is regeneration, orange is output.
 - **The consumption curve of this trip** next to your overall average shows at once whether you are driving economically.
 - **The map follows the car** and draws the road already driven. If an administrator allows it under *Settings → Maps → Navigation route*, it also shows the road to the destination; it can differ from the route in the car. This switch is for the web app only; the apps have their own.
-- When parked it shows the last trip; while charging, the charging power and the time left.
+- When parked it shows the last trip.
+- **While charging, the charging panel opens by itself** when a built-in layout is in use: a car of glass, the battery inside filled in green up to its level, and the energy flowing in, faster with more power. Blue is AC, violet DC, red a Tesla Supercharger. With it come power, time left, energy and range added, voltage, current, cost and the curves of power and battery. The lightning button at the top switches between panel and layout, also in a layout of your own, where the panel can be added as a style of the Charging widget.
 
 <img src="images/en/phone-cockpit.jpg" width="32%" alt="Cockpit on a phone, everything on one screen">
 
@@ -50,7 +51,7 @@ On a phone everything fits on one screen, without scrolling.
 
 1. Choose **Cockpit** in the menu. The green dot at the top right means that live data is connected.
 2. Tap the full-screen button at the top right, ideal for a phone or tablet in a holder. In full screen the display stays on (this needs HTTPS, or the app opened on the computer it runs on).
-3. On the map, `+` and `−` zoom, and the layer button switches between dark, standard, satellite and terrain. After dragging the map, the position button brings the car back to the centre and follows it again.
+3. On the map, `+` and `−` zoom, and the layer button switches between dark, standard, satellite and terrain. After dragging the map, the position button brings the car back to the centre and follows it again. The full-screen button on the map enlarges only the map.
 
 > Keep your eyes on the road while driving. Change settings only when parked.
 
@@ -58,13 +59,13 @@ On a phone everything fits on one screen, without scrolling.
 
 There are two built-in layouts; the layouts button at the top right switches between them: **Detailed** has all driving data on one screen, **Simple** only speed, power, battery, destination and map.
 
-You like neither? Make your own. **24 kinds of widgets, 145 styles and 6 colours** make a dashboard that is yours. This is another layout with the same data:
+You like neither? Make your own. **24 kinds of widgets, 146 styles and 6 colours** make a dashboard that is yours. This is another layout with the same data:
 
 ![An own layout: sport instruments, elevation, tyre rings, 24-hour status and battery health](images/en/cockpit-own.jpg)
 
 ![Editing a layout: choose style, colour and size](images/en/editor.jpg)
 
-Besides speed, power and map there are Sentry Mode, charging details, doors and windows, cabin, parking losses, today and this week, car and software, battery health, the last charge, a 24-hour status and more. Each kind has 5 to 7 styles, and you see a preview before adding it.
+Besides speed, power and map there are Sentry Mode, charging details, doors and windows, cabin, parking losses, today and this week, car and software, battery health, the last charge, a 24-hour status and more. Each kind has 5 to 8 styles, and you see a preview before adding it.
 
 ![The widget gallery with a preview of each widget](images/en/widgets.jpg)
 
@@ -84,7 +85,9 @@ You can save several layouts. **The layout you choose or save appears on all dev
 
 ![The car page: battery, range, position, last drive](images/en/car.jpg)
 
-The first page after opening the app: battery, estimated range, where the car is and for how long, the last drive, temperatures, odometer, software version and tyre pressures. While driving it shows speed, power and the distance of this drive; while charging, power, energy so far and the estimated cost.
+The first page after opening the app: battery, estimated range, where the car is and for how long, the last drive, temperatures, odometer, software version and tyre pressures. While driving it shows speed, power and the distance of this drive; while charging, power, energy and range added so far and the estimated cost.
+
+**Last 24 hours** is a line from this time yesterday until now. Its colours show when the car was driving, charging, online, asleep or offline, and below it stands how long each of them was. With a mouse, rest on a part of the line to see its times. Where the line is empty, nothing was recorded. The Cockpit has the same as a widget.
 
 The line **Server** shows when the data was last synced; tap it for the time of the latest reading. A sleeping car sends nothing new, and that is normal.
 
@@ -134,7 +137,7 @@ The parking and charging pages work the same way. On a large screen, choose an e
 
 ![The charging page: list, cost, price and map](images/en/charging.jpg)
 
-Every charge shows its cost, energy added, price, duration, peak power, battery levels, **the charging curve**, and the curves of battery level and temperature, with AC and DC marked. The icon tells the charger: a plug for AC, a fast bolt for DC and a charging post for a Tesla Supercharger. The top sums up the known cost, energy added, average price and charging time; **All figures** adds the number of charges, peak power, share of DC charging and charging efficiency. A charge that is still going on stands first in the list, and its figures keep up.
+Every charge shows its cost, energy added, range added, price, duration, peak power, battery levels, **the charging curve**, and the curves of battery level and temperature, with AC and DC marked. The icon tells the charger: a plug for AC, a fast bolt for DC and a charging post for a Tesla Supercharger. The top sums up the known cost, energy added, range added, average price, charging time and peak power; **All figures** adds the number of charges, share of DC charging and charging efficiency. A charge that is still going on stands first in the list, and its figures keep up.
 
 A map shows every place where the car was charged. Tap a number or a name for the total of that place and the charges there, just as on the [parking](#parking-where-did-the-energy-go) page.
 
@@ -153,7 +156,7 @@ Enter the price at home once, and the cost of every charge is worked out from th
 
 ![The statistics page: distance, energy, cost, chart and battery health](images/en/statistics.jpg)
 
-At first sight: distance, driving time, a bar chart, average consumption and energy used for driving, and beside them the energy and cost of charging. The charging card leads to the charging page; if some charges have no cost, they can be unfolded there and opened. **All figures** adds time and number of charges, time parked and number of stays, energy lost while parked and Sentry Mode. **Battery health** shows the range of a full battery; enter the capacity when new, and after a few charges it also shows the change compared to new.
+At first sight: distance, driving time, a bar chart, average consumption and energy used for driving, and beside them the energy, range and cost of charging. The charging card leads to the charging page; if some charges have no cost, they can be unfolded there and opened. **All figures** adds time and number of charges, time parked and number of stays, energy lost while parked and Sentry Mode. **Battery health** shows the range of a full battery; enter the capacity when new, and after a few charges it also shows the change compared to new.
 
 Further down, **all drives of the chosen dates are on one map**, each with its own number:
 
@@ -168,7 +171,7 @@ Below it a second map shows **all charging places** of the same dates. The large
 1. Choose **Statistics** in the menu. It begins with this week; other periods are described under [Choosing dates](#choosing-dates).
 2. Point at a route, a number or a line in the list to see that drive's details. On a phone, tap it.
 3. **Open drive** leads to the full page of that drive.
-4. On the map of charging places, point at a place or its line to see the energy, cost, average price, time, highest power and share of DC charging there. A click keeps the details open and lists the newest charges, which you can open.
+4. On the map of charging places, point at a place or its line to see the energy, range added, cost, average price, time, highest power and share of DC charging there. A click keeps the details open and lists the newest charges, which you can open.
 5. The **parking map** at the end works the same way: the larger the circle, the longer the car stood there. A click lists the newest stays.
 
 Very long periods: the figures and the bars always count everything, but each map and its list show at most the newest 1,000 drives, the 500 charging places with the most energy and the 500 parking places with the longest time. A note above the map says so. For earlier routes choose a shorter period.
@@ -216,7 +219,7 @@ Turn "Unknown place" into "Home" and "Office". A place has a name, a radius, a p
 - **Time zone:** the one of your browser, or one you choose. All dates and times follow it, also the hour at which a day begins; summer time is taken care of. It is kept in your account, for all your devices.
 - **Units:** metric or imperial distances, bar or psi, °C or °F.
 - **Entries per page:** from 5 to 50 for all lists, 20 to begin with. Every user has their own number, on all their devices.
-- **Maps:** OpenStreetMap (default), Google Maps (with your own key) or Esri (if the administrator allows it). Every map has a layer button.
+- **Maps:** OpenStreetMap (default), Google Maps (with your own key) or Esri (if the administrator allows it). Every map has a layer button, and beside it one that lets the map fill the whole screen. The same button or Escape closes it again.
 - **Account and password:** tap your name at the top to change your password or sign out.
 - **For everyone (administrators):** the connection to Tesla, places and prices, currency, the battery's capacity and the map services apply to all users and have their own group.
 

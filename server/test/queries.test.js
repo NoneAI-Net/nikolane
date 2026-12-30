@@ -70,7 +70,16 @@ test('lists: pages, the page of an entry, and what follows an entry', () => {
 test('charges, their cost, and the battery', () => {
   const c = q.charges({ period: 'all' }); assert.ok(c.sum.n > 5); near(c.sum.efficiency, 90, .5); near(c.sum.price, .3 / .9, .005); assert.equal(c.sum.dc, 0);
   const one = q.charge(c.items[0].id); assert.equal(one.points.at(-1).level, 80); assert.ok(one.peak_kw >= 11); assert.equal(one.place, 'Home');
-  const b = q.stats({ period: 'all' }).battery; near(b.kwh, 75, .5); near(b.vsNew, -3.8, 1); near(b.fullKm, 500, 1);
+  near(one.km, (one.end_level - one.start_level) * 5, 6); near(c.sum.km, sum(q.charges({ period: 'all', size: 50 }).items, x => x.km)); near(q.stats({ period: 'all' }).chargeKm, c.sum.km); // 1 % is 5 km
+  const b = q.stats({ period: 'all' }).battery; near(b.kwh, 75, .5); near(b.vsNew, -3.8, 1); near(b.fullKm, 500, 1); near(b.rate, .15, .002);
+});
+test('after one charge the capacity is not known yet, but the rate for the charging speed is', () => {
+  const w = setUp({ fill: false, capacity: null }), r = w.record; let t = NOW - 9 * 36e5; const say = o => { for (const [k, v] of Object.entries(o)) r.feed(1, k, v, t); for (let i = 0; i < 4; i++) r.tick(t += 1000); };
+  say({ state: 'online', odometer: 100, battery_level: 40, usable_battery_level: 40, rated_battery_range_km: 200, location: { lat: 48.85, lon: 2.3 } });
+  say({ state: 'charging', charger_power: 11, charge_energy_added: 0, charger_phases: 3, charger_voltage: 230, charger_actual_current: 16 });
+  for (let i = 1; i <= 30; i++) { t += 56e3; say({ charge_energy_added: i / 5, battery_level: 40 + Math.floor(i * 8 / 30), usable_battery_level: 40 + Math.floor(i * 8 / 30), rated_battery_range_km: 200 + i * 40 / 30 }); }
+  say({ state: 'online', charger_power: 0 });
+  const h = w.q.extras('UTC').health; assert.equal(h.kwh, null); near(h.rate, .15, .01);
 });
 test('parking: 2 km of range are lost each time, charging is not counted as loss', () => {
   const all = { period: 'all' }, items = []; let r;
@@ -140,8 +149,8 @@ test('while driving and while charging', () => {
   w.places.save(null, HOME); say({ state: 'online', odometer: 100, battery_level: 80, usable_battery_level: 80, rated_battery_range_km: 400, location: { lat: 48.85, lon: 2.3 } });
   say({ state: 'driving', speed: 50, power: 10 }); for (let i = 1; i <= 10; i++) say({ odometer: 100 + i / 10, speed: 50 + i });
   let s = w.q.status(); assert.equal(s.state, 'driving'); assert.equal(s.drive.speed, 60); near(s.drive.km, 1); assert.equal(w.q.cockpit().driving, true); assert.equal(w.q.parking({ period: 'day' }).items[0]?.to !== null, true);
-  say({ state: 'charging', speed: null, power: 0, charger_power: 11, charge_energy_added: 0, charger_phases: 3, charger_voltage: 230, charger_actual_current: 16 }); say({ charge_energy_added: 2 });
-  s = w.q.status(); assert.equal(s.state, 'charging'); assert.equal(s.charge.kw, 11); near(s.charge.kwh, 2); near(s.charge.cost, .6); assert.equal(w.q.drives({ period: 'day' }).items.length, 1);
+  say({ state: 'charging', speed: null, power: 0, charger_power: 11, charge_energy_added: 0, charger_phases: 3, charger_voltage: 230, charger_actual_current: 16 }); const range = w.q.status().rangeKm; say({ charge_energy_added: 2, rated_battery_range_km: range + 12 });
+  s = w.q.status(); assert.equal(s.state, 'charging'); assert.equal(s.charge.kw, 11); near(s.charge.kwh, 2); near(s.charge.km, 12); near(s.charge.cost, .6); assert.equal(w.q.drives({ period: 'day' }).items.length, 1);
 });
 test('without two charges the energy comes from the measured power, and losses are marked as estimated', () => {
   const w = setUp({ fill: false }); invent(w.record, w.sentry, NOW, 3); // no price, no charge
@@ -181,7 +190,7 @@ test('statistics: charges by place, with sums that fit the total', () => {
   const charge = (lat, kwh, phases) => { say({ state: 'online', location: { lat, lon: 2.3 } }); say({ state: 'charging', charger_power: 11, charge_energy_added: 0, charger_phases: phases, charger_voltage: 230, charger_actual_current: 16 }); for (let i = 1; i <= 30; i++) { t += 56e3; say({ charge_energy_added: kwh * i / 30 }); } say({ state: 'online', charger_power: 0 }); t += 36e5; };
   say({ state: 'online', odometer: 100, battery_level: 50, usable_battery_level: 50, rated_battery_range_km: 250 }); w.places.save(null, HOME);
   charge(48.85, 6, 3); charge(48.8503, 4, 3); charge(49.5, 30, null); // twice at home, once far away and without a price
-  const s = w.q.stats({ period: 'all' }), [far, home] = s.spots; assert.equal(s.spots.length, 2); near(s.spots.reduce((a, x) => a + x.kwh, 0), s.kwh);
+  const s = w.q.stats({ period: 'all' }), [far, home] = s.spots; assert.equal(s.spots.length, 2); near(s.spots.reduce((a, x) => a + x.kwh, 0), s.kwh); near(s.spots.reduce((a, x) => a + x.km, 0), s.chargeKm);
   assert.deepEqual([far.n, far.kwh, far.cost, far.paid, far.place], [1, 30, null, 0, null]); assert.equal(far.dc, 30);
   assert.deepEqual([home.n, home.kwh, home.paid, home.place, home.dc, home.last.length], [2, 10, 2, 'Home', 0, 2]); near(home.cost, s.cost); assert.ok(home.last[0].start_date > home.last[1].start_date);
   // The same places on the charging page, with the number of its place at every charge.
@@ -265,6 +274,11 @@ test('a short stop does not end a drive; the parts add up, the stop is told apar
   assert.equal(w.q.track(both[1].id).points.length, w.record.one('SELECT count(*) AS n FROM points').n);
   const r = w.q.routes(ALL); assert.deepEqual([r.items.length, r.items[0].track.length], [1, both.reduce((n, x) => n + JSON.parse(x.track).length, 0)]);
   const x = w.q.stats(ALL); assert.equal(x.drives, 1); near(x.km, d.distance, 1e-9); near(x.bars.reduce((n, v) => n + v, 0), d.distance, 1e-9);
+});
+test('the last 24 hours also have the drive or the charge that is still going on', () => {
+  const w = tripper(); w.go(10); const now = () => w.q.extras().day.filter(x => x[0] !== 'online').map(([k, a, b]) => [k, Math.round((b - a) / 60e3), b === w.t]);
+  assert.deepEqual(now(), [['driving', 10, true]]);
+  w.stand(30); w.tell({ state: 'charging', charger_power: 11, charge_energy_added: 0 }); w.wait(5); assert.deepEqual(now(), [['driving', 10, false], ['charging', 5, true]]);
 });
 test('a short stop is no stay, and the stay after the drive can be opened', () => {
   const w = tripper(); w.go(10); w.stand(3, 1); w.go(20); w.stand(30, 2);

@@ -31,7 +31,7 @@ export default function createEditor(o) {
   try { wasSimple = localStorage.getItem(old) === 'simple'; if (!wasSimple) localStorage.removeItem(old); } catch { /* private mode */ }
   const keep = l => { list = l; cache = { user, list: l }; };
   const put = x => { now = x; mine.set(x); if (!E) display(); };
-  const use = x => { turn++; owed = true; put(x); tell(); };
+  const use = x => { o.picked?.(); turn++; owed = true; put(x); tell(); };
   // Tells the server which layout is in use. Without a connection it is tried again with the next sync.
   async function tell() { const at = turn; try { await send('usecockpit', { id: now?.id ?? 0 }); } catch (e) { if (e.message !== 'missing_layout') return; } if (at === turn) owed = false; }
   // Takes over what was saved or chosen on another device.
@@ -62,7 +62,7 @@ export default function createEditor(o) {
     x.addEventListener('click', e => { if (e.target === x) { const r = x.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) shut(); } else if (e.target.closest('[data-act=close]')) shut(); });
     root.append(x); x.showModal(); dialog = { x, close: shut, views }; return dialog;
   }
-  const preview = (box, w) => { const e = document.createElement('section'); box.append(e); const v = mount(e, w, env); e.firstElementChild.inert = true; const d = o.demo(); v.update(['sentry', 'charging', 'doors'].includes(w.t) ? d.m.still : d.m); v.frame(d.F); return v; };
+  const preview = (box, w) => { const e = document.createElement('section'); box.append(e); const v = mount(e, w, env); e.dataset.color = w.c ?? 'blue'; e.firstElementChild.inert = true; const d = o.demo(); v.update(['sentry', 'charging', 'doors'].includes(w.t) ? d.m.still : d.m); v.frame(d.F); return v; };
 
   /* the list of layouts */
   const thumb = data => { const scr = screenNow(), l = listOf(data, scr); return `<span class="thumb" data-screen="${scr}" style="grid-template:repeat(${rowsOf(l, scr)},1fr)/repeat(${GRID[scr].cols},1fr)">${l.map(w => `<i class="k-${w.t}" style="grid-area:${w.y + 1}/${w.x + 1}/span ${w.h}/span ${w.w}"></i>`).join('')}</span>`; };
@@ -89,7 +89,7 @@ export default function createEditor(o) {
   }
 
   /* editing */
-  let bar, side, views = [], drag = null;
+  let bar, side, empty, views = [], drag = null;
   const el = id => board.get(id), item = () => E.list.find(w => w.id === E.sel), typeName = t => W.type[t];
   function open(d) {
     o.beforeEdit(); // A recovered draft needs the grid visible before measuring it.
@@ -97,14 +97,16 @@ export default function createEditor(o) {
     draft = E = { user, undo: [], redo: [], dirty: false, scr: screenNow(), sel: null, orig: { name: d.name, data: clone(d.data) }, ...d }; E.list = withIds(listOf(E.data, E.scr)); E.sel = null;
     document.querySelector('.app').classList.add('ck-editing'); ck.classList.add('editing');
     bar = document.createElement('div'); bar.className = 'ed-bar'; side = document.createElement('aside'); side.className = 'ed-side'; ck.append(bar, side);
+    empty = document.createElement('button'); empty.className = 'ed-empty'; empty.onclick = gallery;
+    empty.setAttribute('aria-label', W.add); empty.innerHTML = `${ic(ICON.add)}${W.empty}`; stage.append(empty);
     bar.innerHTML = `<div class="ed-name">${btn('cancel', 'close', W.cancel)}<input type="text" maxlength="40" autocomplete="off" aria-label="${W.name}" value="${esc(E.name)}"><button class="btn go" data-act="save">${A.save}</button></div>
-      <div class="ed-tools"><button class="btn go" data-act="add" aria-label="${W.add}">${ic(ICON.add)}<span class="full-label">${W.add}</span><span class="short-label">${W.addShort}</span></button>${btn('undo', 'undo', W.undo)}${btn('redo', 'redo', W.redo)}${btn('reset', 'reset', W.reset)}<div class="ed-screens" role="group" aria-label="${W.screen}">${SCREENS.map(k => `<button data-scr="${k}" aria-label="${W.scr[k]}" title="${W.scr[k]}">${ic(ICON[k])}<span>${W.scr[k]}</span></button>`).join('')}</div></div><p class="msg" role="alert"></p>`;
+      <div class="ed-tools"><button class="btn go" data-act="add" aria-label="${W.add}">${ic(ICON.add)}<span class="full-label">${W.add}</span><span class="short-label">${W.addShort}</span></button><div class="ed-history">${btn('undo', 'undo', W.undo)}${btn('redo', 'redo', W.redo)}${btn('reset', 'reset', W.reset)}</div><div class="ed-screens" role="group" aria-label="${W.screen}">${SCREENS.map(k => `<button data-scr="${k}" aria-label="${W.scr[k]}" title="${W.scr[k]}">${ic(ICON[k])}<span>${W.scr[k]}</span></button>`).join('')}</div></div><p class="msg" role="alert"></p>`;
     bar.onclick = tool; side.onclick = tool; bar.querySelector('input').oninput = e => { E.name = e.target.value; E.dirty = true; kept.set(E); };
     stage.addEventListener('pointerdown', down); stage.addEventListener('keydown', keys); stage.addEventListener('focusin', focused);
     redraw(); inspect();
   }
   function leave() {
-    for (const v of views) v.close(); views = []; E = draft = null; kept.set(null); bar.remove(); side.remove(); stage.removeEventListener('pointerdown', down); stage.removeEventListener('keydown', keys); stage.removeEventListener('focusin', focused);
+    for (const v of views) v.close(); views = []; E = draft = null; kept.set(null); bar.remove(); side.remove(); empty.remove(); stage.removeEventListener('pointerdown', down); stage.removeEventListener('keydown', keys); stage.removeEventListener('focusin', focused);
     document.querySelector('.app').classList.remove('ck-editing'); ck.classList.remove('editing'); grid.removeAttribute('style'); stage.classList.remove('grid-on'); board.close(); display();
     ck.querySelector('[data-act=layouts]').focus({ preventScroll: true });
   }
@@ -116,7 +118,7 @@ export default function createEditor(o) {
   }
   const room = new ResizeObserver(fit); room.observe(stage);
   function redraw() {
-    ck.dataset.screen = E.scr; ck.classList.toggle('plain', E.data.bar === false); board.set(E.list, E.scr); stage.dataset.none = E.list.length ? '' : W.empty;
+    ck.dataset.screen = E.scr; ck.classList.toggle('plain', E.data.bar === false); board.set(E.list, E.scr); stage.dataset.none = ''; empty.hidden = !!E.list.length;
     for (const w of E.list) {
       const e = el(w.id), on = w.id === E.sel; e.tabIndex = 0; e.firstElementChild.inert = true; e.classList.toggle('sel', on); e.setAttribute('aria-label', `${typeName(w.t)}, ${W.at(w.x + 1, w.y + 1, w.w, w.h)}`);
       const had = e.querySelector('.grip'); if (on && !had) e.insertAdjacentHTML('beforeend', '<i class="grip e"></i><i class="grip s"></i><i class="grip se"></i>'); else if (!on && had) e.querySelectorAll('.grip').forEach(g => g.remove());
@@ -141,14 +143,24 @@ export default function createEditor(o) {
   function inspect() {
     for (const v of views) v.close(); views = []; const w = item(), top = side.querySelector('.styles')?.scrollLeft ?? 0, same = side.dataset.for === String(w?.id);
     side.dataset.for = w?.id ?? ''; ck.classList.toggle('picked', !!w);
-    if (!w) { side.innerHTML = `<p class="hint">${W.hint}</p><label class="sw"><input type="checkbox" data-bar ${E.data.bar === false ? '' : 'checked'}> ${W.bar}</label>`; side.querySelector('[data-bar]').onchange = e => { remember(); E.data.bar = e.target.checked; redraw(); }; return; }
+    if (!same) side.scrollTop = 0;
+    if (!w) {
+      // Small tiles can be hard to hit on the scaled canvas.
+      const shortcuts = E.list.map(x => `<button data-widget="${x.id}" data-color="${esc(x.c ?? 'blue')}" aria-label="${esc(typeName(x.t))}, ${W.at(x.x + 1, x.y + 1, x.w, x.h)}">
+        <b>${typeName(x.t)}</b><small>${x.w} × ${x.h}</small></button>`).join('');
+      side.innerHTML = `<p class="hint">${W.hint}</p><label class="sw"><input type="checkbox" data-bar ${E.data.bar === false ? '' : 'checked'}> ${W.bar}</label>
+        <div class="ed-shortcuts">${shortcuts}</div>`;
+      side.querySelector('[data-bar]').onchange = e => { remember(); E.data.bar = e.target.checked; redraw(); };
+      return;
+    }
     const s = styleOf(w.t, w.s), step = (k, label, v) => `<div class="step"><span>${label}</span><button data-size="${k}-" aria-label="${label} −">${ic(ICON.minus)}</button><b>${v}</b><button data-size="${k}+" aria-label="${label} +">${ic(ICON.add)}</button></div>`;
-    side.innerHTML = `<header><h2>${typeName(w.t)}</h2>${btn('twin', 'copy', W.duplicate)}${btn('delete', 'remove', W.deleteWidget)}${btn('done', 'check', W.done)}</header>
-      <div class="styles" role="group" aria-label="${W.style}">${Object.keys(TYPES[w.t].styles).map(k => `<button class="pv" data-style-pick="${k}" aria-pressed="${k === s}"><span class="pvbox" aria-hidden="true" data-t="${w.t}"></span><span>${W.styles[k]}</span></button>`).join('')}</div>
-      <div class="opts"><div class="colors" role="group" aria-label="${W.color}">${COLORS.map(k => `<button data-color-pick="${k}" data-color="${k}" aria-label="${W.colors[k]}" title="${W.colors[k]}" aria-pressed="${k === (w.c ?? 'blue')}"></button>`).join('')}</div>${step('w', W.width, w.w)}${step('h', W.height, w.h)}<label class="sw"><input type="checkbox" data-framed ${w.f === false ? '' : 'checked'}> ${W.frame}</label></div>`;
-    side.querySelectorAll('[data-style-pick]').forEach(b => { b.firstElementChild.dataset.color = w.c ?? 'blue'; views.push(preview(b.firstElementChild, { t: w.t, s: b.dataset.stylePick })); });
+    side.innerHTML = `<header><h2 data-color="${esc(w.c ?? 'blue')}">${typeName(w.t)}</h2>${btn('twin', 'copy', W.duplicate)}${btn('delete', 'remove', W.deleteWidget)}${btn('done', 'check', W.done)}</header>
+      <div class="styles" role="group" aria-label="${W.style}">${Object.keys(TYPES[w.t].styles).map(k => `<button class="pv" data-style-pick="${k}" aria-pressed="${k === s}"><span class="pvbox" aria-hidden="true" data-t="${w.t}"></span><span class="style-name">${W.styles[k]}${k === s ? ic(ICON.check) : ''}</span></button>`).join('')}</div>
+      <div class="opts"><div class="colors" role="group" aria-label="${W.color}">${COLORS.map(k => `<button data-color-pick="${k}" data-color="${k}" aria-label="${W.colors[k]}" title="${W.colors[k]}" aria-pressed="${k === (w.c ?? 'blue')}">${ic(ICON.check)}</button>`).join('')}</div>${step('w', W.width, w.w)}${step('h', W.height, w.h)}<label class="sw"><input type="checkbox" data-framed ${w.f === false ? '' : 'checked'}> ${W.frame}</label></div>`;
+    side.querySelectorAll('[data-style-pick]').forEach(b => { views.push(preview(b.firstElementChild, { t: w.t, s: b.dataset.stylePick, c: w.c })); });
     side.querySelector('[data-framed]').onchange = e => { const { f, ...rest } = item(); change(e.target.checked ? rest : { ...rest, f: false }); };
-    const strip = side.querySelector('.styles'); if (same) strip.scrollLeft = top; else { const b = strip.querySelector('[aria-pressed=true]'); strip.scrollLeft = b.offsetLeft - strip.offsetLeft - 12; }
+    const strip = side.querySelector('.styles'), active = strip.querySelector('[aria-pressed=true]');
+    strip.scrollLeft = same ? top : active.offsetLeft - (strip.clientWidth - active.offsetWidth) / 2;
   }
   const change = w => { commit(E.list.map(x => x.id === w.id ? w : x)); inspect(); };
   const resize = (dw, dh) => { const i = E.list.findIndex(w => w.id === E.sel), w = E.list[i], l = settle(E.list, i, { w: w.w + dw, h: w.h + dh }, E.scr, true); if (!l) return say(W.noRoom); if (l[i].w !== w.w || l[i].h !== w.h) { commit(l); return true; } };
@@ -162,6 +174,8 @@ export default function createEditor(o) {
     const cards = Object.keys(TYPES).map(t => `<button class="pv" data-new="${t}"><span class="pvbox" aria-hidden="true" data-t="${t}" data-color="blue"></span><span><b>${typeName(t)}${ic(ICON.add)}</b><small>${W.about[t]}</small></span></button>`).join('');
     const d = openDialog(W.add, `<div class="gal-tabs" role="group" aria-label="${W.add}">${tabs}</div><div class="gal">${cards}</div><p class="sub">${W.example}</p>`, 'wide');
     const grid = d.x.querySelector('.gal'), filters = d.x.querySelectorAll('[data-group]');
+    const count = document.createElement('span'); count.className = 'gal-count'; count.textContent = grid.children.length;
+    d.x.querySelector('header h2').append(count);
     for (const button of grid.children) {
       const t = button.dataset.new, s = initialStyle(t, E.scr, Object.keys(TYPES[t].styles)[0]);
       d.views.push(preview(button.firstElementChild, { t, s }));
@@ -171,6 +185,7 @@ export default function createEditor(o) {
       const types = widgetGroups[tab.dataset.group];
       for (const b of filters) b.setAttribute('aria-pressed', String(b === tab));
       for (const card of grid.children) card.hidden = !!types && !types.includes(card.dataset.new);
+      count.textContent = types?.length ?? grid.children.length;
       grid.scrollTop = 0;
       tab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     };
@@ -194,6 +209,10 @@ export default function createEditor(o) {
     else if (act === 'redo') back(E.redo, E.undo);
     else if (act === 'reset') { remember(); E.data = clone(DEFAULT); E.sel = null; board.close(); E.list = withIds(listOf(E.data, E.scr)); redraw(); inspect(); say(W.resetDone); }
     else if (scr) { if (scr !== E.scr) { E.scr = scr; E.sel = null; board.close(); E.list = withIds(listOf(E.data, scr)); redraw(); inspect(); } }
+    else if (b.dataset.widget) {
+      const id = +b.dataset.widget;
+      select(id); el(id).focus({ preventScroll: true });
+    }
     else if (act === 'done') select(null);
     else if (act === 'delete') drop();
     else if (act === 'twin') { const w = item(); add(w.t, w.s, { ...(w.c && { c: w.c }), ...(w.f === false && { f: false }) }, [w.w, w.h]); }

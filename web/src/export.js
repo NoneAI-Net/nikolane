@@ -34,9 +34,9 @@ export function driveSheet(items, { T, tz }) {
 export function chargeSheet(items, { T, tz, currency }) {
   const X = T.xl, t = s => s ? serial(s, tz) : null;
   return { name: T.charges, filter: true,
-    columns: [col(X.start, 'time'), col(X.end, 'time'), place(X.place), col(X.type), col(unit(T.kpi.added, 'kWh'), 'n2'), col(unit(T.cost, currency), 'n2'), col(unit(T.price, currency + '/kWh'), 'price'), col(unit(T.duration, T.min), 'int'),
+    columns: [col(X.start, 'time'), col(X.end, 'time'), place(X.place), col(X.type), col(unit(T.kpi.added, 'kWh'), 'n2'), col(unit(T.kpi.gained, U.distU), 'n1'), col(unit(T.cost, currency), 'n2'), col(unit(T.price, currency + '/kWh'), 'price'), col(unit(T.duration, T.min), 'int'),
       col(X.startLevel, 'pct'), col(X.endLevel, 'pct'), col(unit(T.peak, 'kW'), 'n1'), col(X.lat, 'geo'), col(X.lon, 'geo'), col(X.note, 'text', 26)],
-    rows: items.map(c => [t(c.start_date), t(c.end_date), c.place ?? T.unknown, c.dc ? T.dc : T.ac, c.kwh, c.cost, has(c.cost) && c.kwh > 0 ? c.cost / c.kwh : null, c.duration_min,
+    rows: items.map(c => [t(c.start_date), t(c.end_date), c.place ?? T.unknown, c.dc ? T.dc : T.ac, c.kwh, U.dist(c.km), c.cost, has(c.cost) && c.kwh > 0 ? c.cost / c.kwh : null, c.duration_min,
       share(c.start_level), share(c.end_level), c.peak_kw, c.lat, c.lon, !c.end_date ? X.running : c.partial ? T.pl.partial : has(c.cost) ? null : T.report.missing]) };
 }
 export function staySheet(items, { T, tz }) {
@@ -48,8 +48,8 @@ export function staySheet(items, { T, tz }) {
       hours(p.asleep), p.known < 1 ? null : hours(p.sentry), hours(p.known), p.charges.length, known.length ? known.reduce((s, x) => s + x.kwh, 0) : null, p.lat, p.lon, has(p.to) ? null : X.parkedNow]; }) };
 }
 const chargePlaces = (l, { T, currency }) => ({ name: T.xl.chargePlaces, filter: true,
-  columns: [place(T.xl.place), col(T.kpi.charges, 'int'), col(unit(T.kpi.added, 'kWh'), 'n2'), col(unit(T.chargeCost, currency), 'n2'), col(T.xl.paid, 'int'), col(unit(T.kpi.avgPrice, currency + '/kWh'), 'price'), col(unit(T.kpi.chargeTime, T.h), 'n2'), col(unit(T.peak, 'kW'), 'n1'), col(T.kpi.dcShare, 'pct'), col(T.xl.lat, 'geo'), col(T.xl.lon, 'geo')],
-  rows: l.map(s => [s.place ?? T.unknown, s.n, s.kwh, s.cost, s.paid, s.price, hours(s.min), s.peak, s.kwh > 0 ? s.dc / s.kwh : null, s.lat, s.lon]) });
+  columns: [place(T.xl.place), col(T.kpi.charges, 'int'), col(unit(T.kpi.added, 'kWh'), 'n2'), col(unit(T.kpi.gained, U.distU), 'n1'), col(unit(T.chargeCost, currency), 'n2'), col(T.xl.paid, 'int'), col(unit(T.kpi.avgPrice, currency + '/kWh'), 'price'), col(unit(T.kpi.chargeTime, T.h), 'n2'), col(unit(T.peak, 'kW'), 'n1'), col(T.kpi.dcShare, 'pct'), col(T.xl.lat, 'geo'), col(T.xl.lon, 'geo')],
+  rows: l.map(s => [s.place ?? T.unknown, s.n, s.kwh, U.dist(s.km), s.cost, s.paid, s.price, hours(s.min), s.peak, s.kwh > 0 ? s.dc / s.kwh : null, s.lat, s.lon]) });
 const stayPlaces = (l, { T }) => ({ name: T.xl.stayPlaces, filter: true,
   columns: [place(T.xl.place), col(T.kpi.stays, 'int'), col(unit(T.kpi.parkTime, T.h), 'n2'), col(unit(T.kpi.loss, 'kWh'), 'n2'), col(unit(T.pk.rangeLoss, U.distU), 'n1'), col(T.xl.levelLoss, 'pct1'), col(unit(T.kpi.sentry, T.h), 'n2'), col(T.xl.lat, 'geo'), col(T.xl.lon, 'geo')],
   rows: l.map(s => [s.place ?? T.unknown, s.n, hours(s.min), s.kwh, U.dist(s.km), share(s.level), s.known < 1 ? null : hours(s.sentry), s.lat, s.lon]) });
@@ -69,7 +69,7 @@ const LISTS = {
     [T.avgSpeed, s.min > 0 ? U.speed(s.km / s.min * 60) : null, 'int', U.speedU], [T.ck.maxSpeed, U.speed(s.max_speed), 'int', U.speedU], [T.kpi.longest, U.dist(s.longest), 'n1', U.distU]], [s.measured && has(s.used) ? T.measured : null].filter(Boolean), c), driveSheet(l.items, c)]; },
   parking: (l, c) => [overview(l, parkFigures(l.sum, c.T), parkNotes(l.sum, c.T).filter(Boolean), c), staySheet(l.items, c)],
   // Like the page: a charge that is still going on is in the list, but not in the figures.
-  charges: (l, c) => { const { T, currency } = c, s = l.completed ?? l.sum; return [overview(l, [[T.kpi.charges, s.n, 'int'], [T.kpi.added, s.kwh, 'n2', 'kWh'], [T.report.known, s.cost, 'n2', currency], [T.xl.paid, s.paid, 'int'], [T.kpi.avgPrice, s.price, 'price', currency + '/kWh'], [T.kpi.chargeTime, hours(s.min), 'n2', T.h],
+  charges: (l, c) => { const { T, currency } = c, s = l.completed ?? l.sum; return [overview(l, [[T.kpi.charges, s.n, 'int'], [T.kpi.added, s.kwh, 'n2', 'kWh'], [T.kpi.gained, U.dist(s.km), 'n1', U.distU], [T.report.known, s.cost, 'n2', currency], [T.xl.paid, s.paid, 'int'], [T.kpi.avgPrice, s.price, 'price', currency + '/kWh'], [T.kpi.chargeTime, hours(s.min), 'n2', T.h],
     [T.peak, s.peak, 'n1', 'kW'], [T.kpi.dcShare, s.kwh > 0 ? s.dc / s.kwh : null, 'pct'], [T.kpi.eff, share(s.efficiency), 'pct']], [], c), chargeSheet(l.items, c)]; },
 };
 // c: { T, tz, currency, now }. l: a whole list.
@@ -79,7 +79,7 @@ export function statBook(s, labels, drives, c) {
   const { T, currency } = c, { battery: b, parked: p } = s, f = n => n.toLocaleString(T.locale);
   const cut = (what, shown, total) => total > shown ? T.capped[what](f(shown), f(total)) : null;
   return [overview(s, [[T.kpi.km, U.dist(s.km), 'n1', U.distU], [T.kpi.count, s.drives, 'int'], [T.kpi.driveTime, hours(s.min), 'n2', T.h], [T.kpi.used, s.used, 'n2', 'kWh'], [T.avgUse, U.use(s.whkm), 'int', U.useU],
-    [T.kpi.charges, s.charges, 'int'], [T.kpi.added, s.kwh, 'n2', 'kWh'], [T.report.known, s.cost, 'n2', currency], [T.xl.paid, s.paid, 'int'], [T.kpi.chargeTime, hours(s.chargeMin), 'n2', T.h],
+    [T.kpi.charges, s.charges, 'int'], [T.kpi.added, s.kwh, 'n2', 'kWh'], [T.kpi.gained, U.dist(s.chargeKm), 'n1', U.distU], [T.report.known, s.cost, 'n2', currency], [T.xl.paid, s.paid, 'int'], [T.kpi.chargeTime, hours(s.chargeMin), 'n2', T.h],
     ...parkFigures(p, T), [T.fullRange, U.dist(b.fullKm), 'int', U.distU], [`${T.health} (${T.vsNew})`, share(b.vsNew), 'pct1']],
   [s.measured && has(s.used) ? T.measured : null, ...parkNotes(p, T), cut('spots', s.spots.length, s.spotsTotal), cut('stays', s.stays.length, s.staysTotal)].filter(Boolean), c),
   { name: T.mileage, columns: [col(T.xl.span, 'text', 30), col(unit(T.mileage, U.distU), 'n1')], rows: s.bars.map((km, i) => [labels[i], U.dist(km)]) },

@@ -84,7 +84,7 @@ export default function trips({ box, card, list, items, controls, blue, dark, br
   if (drawn.length) {
     map.fitBounds(all, { padding: [30, 30], maxZoom: 15, animate: false }); controls(map);
     drawn.forEach(x => { x.edge = edge(map, x.d.track, 6); x.line.addTo(map); }); focusOn.addTo(map); badges.addTo(map); place();
-    map.on('moveend zoomend resize', place);
+    map.on('moveend zoomend resize', place); map.on('resize', () => { if (pinned) card.classList.add('docked'); }); // its place beside the pointer is gone
     map.on('movestart zoomstart', () => { if (!pinned) hide(); });
     map.on('mousemove', e => {
       if (pinned || L.Browser.mobile || e.originalEvent.target.closest?.('.trip-no,.leaflet-control')) return;

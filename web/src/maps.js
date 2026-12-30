@@ -100,11 +100,51 @@ export function edge(map, track, weight) {
   map.on('pictures', set); set(); return line;
 }
 const LAYERS = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l9 5-9 5-9-5zM3.5 13.5L12 18l8.5-4.5"/></svg>';
-export function mapControls(map, T, zoom = true) {
+
+/* One map over the whole screen. Its box moves into a dialog and back again; meanwhile a stand-in keeps its place on
+   the page. Where the browser has a real full screen it is used too; iPhones have none for web pages. */
+const FULL = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path class="enter" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="leave" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg>';
+let full = null; // { box, stand, close }
+export const isFull = () => !!full, closeFull = () => full?.close();
+// What stands on the page for this box: the box itself, or its stand-in while the map fills the screen.
+export const onPage = box => full?.box === box ? full.stand : box;
+export function fullScreen(map, box, btn, T, look = '') {
+  const name = on => { btn.setAttribute('aria-pressed', String(on)); btn.setAttribute('aria-label', on ? T.exitFull : T.fullscreen); btn.title = on ? T.exitFull : T.fullscreen; };
+  // The same part of the world stays in sight: the larger map is closer by `more`, and gives that back at the end.
+  let more = 0;
+  function resize(move, back) {
+    const a = map.getSize(), centre = map.getCenter(), zoom = map.getZoom(); move(); map.resizing = true; map.invalidateSize({ animate: false });
+    const b = map.getSize(); if (!back) more = a.x && a.y ? Math.max(0, Math.floor(Math.log2(Math.min(b.x / a.x, b.y / a.y)))) : 0;
+    map.setView(centre, back ? zoom - more : zoom + more, { animate: false }); map.resizing = false;
+  }
+  function open() {
+    closeFull(); const dialog = document.createElement('dialog'), room = document.createElement('div'), stand = document.createElement('div');
+    dialog.className = `mapfull ${look}`; dialog.setAttribute('aria-label', T.fullscreen); stand.className = box.className; stand.style.height = `${box.offsetHeight}px`; dialog.append(room);
+    // On a page a finger scrolls past the map; here it moves the map.
+    const extra = ['dragging', 'scrollWheelZoom'].filter(k => !map[k].enabled()); let own = false;
+    const left = () => { if (document.fullscreenElement === room) own = true; else if (own) close(); };
+    function close(e) {
+      if (full?.box !== box) return; full = null; document.removeEventListener('fullscreenchange', left); map.off('unload', close);
+      if (document.fullscreenElement === room) document.exitFullscreen().catch(() => {});
+      const back = stand.isConnected, over = e?.type === 'unload'; // over: the map itself has ended
+      if (!over) extra.forEach(k => map[k].disable());
+      if (over) stand.replaceWith(box); else if (back) resize(() => stand.replaceWith(box), true); dialog.close(); dialog.remove(); name(false); if (back && !over) btn.focus({ preventScroll: true });
+    }
+    full = { box, stand, close }; document.body.append(dialog); dialog.oncancel = e => { e.preventDefault(); close(); };
+    resize(() => { box.replaceWith(stand); room.append(box); dialog.showModal(); }); extra.forEach(k => map[k].enable()); name(true); btn.focus({ preventScroll: true });
+    map.on('unload', close); document.addEventListener('fullscreenchange', left);
+    if (!document.fullscreenElement) room.requestFullscreen?.().then(() => { if (full?.box !== box && document.fullscreenElement === room) document.exitFullscreen().catch(() => {}); }, () => {});
+  }
+  btn.onclick = () => { if (full?.box === box) full.close(); else open(); }; name(false);
+}
+// `whole`: with the button for the full screen, on every map that does not fill it already.
+export function mapControls(map, T, zoom = true, whole = true) {
   if (zoom) L.control.zoom({ position: 'topright', zoomInTitle: T.ck.zoomIn, zoomOutTitle: T.ck.zoomOut }).addTo(map);
-  const control = L.control({ position: 'topright' }), box = L.DomUtil.create('div', 'maplayers');
-  box.innerHTML = `<button type="button" class="layerbtn" aria-label="${T.ck.layers}" title="${T.ck.layers}" aria-expanded="false">${LAYERS}</button><div class="layermenu" role="group" aria-label="${T.ck.layers}" hidden>${['auto', ...kinds()].map(k => `<button type="button" data-style="${k}">${k === 'auto' ? T.auto : T.ck.layer[k]}</button>`).join('')}</div>`;
-  const [btn, menu] = box.children; let pictures = null, shown;
+  const control = L.control({ position: 'topright' }), box = L.DomUtil.create('div', `maplayers ${zoom ? 'below' : ''}`);
+  // Below the zoom buttons the two buttons continue the same bar; without zoom buttons they stand side by side.
+  const big = whole ? `<button type="button" class="layerbtn full">${FULL}</button>` : '';
+  box.innerHTML = `${zoom ? '' : big}<button type="button" class="layerbtn" data-layers aria-label="${T.ck.layers}" title="${T.ck.layers}" aria-expanded="false">${LAYERS}</button><div class="layermenu" role="group" aria-label="${T.ck.layers}" hidden>${['auto', ...kinds()].map(k => `<button type="button" data-style="${k}">${k === 'auto' ? T.auto : T.ck.layer[k]}</button>`).join('')}</div>${zoom ? big : ''}`;
+  const btn = box.querySelector('[data-layers]'), menu = btn.nextElementSibling; let pictures = null, shown;
   const use = k => {
     shown = k; map.photo = k === 'satellite'; map.fire('pictures');
     pictures?.remove(); pictures = baseLayer(k === 'auto' ? isDark() ? 'dark' : 'standard' : k).addTo(map);
@@ -113,9 +153,11 @@ export function mapControls(map, T, zoom = true) {
   const open = v => { menu.hidden = !v; btn.setAttribute('aria-expanded', String(v)); };
   btn.onclick = () => open(menu.hidden);
   menu.onclick = e => { const k = e.target.dataset.style; if (!k) return; try { localStorage.setItem('mapStyle', k); } catch { /* private mode */ } use(k); open(false); btn.focus({ preventScroll: true }); };
-  box.onkeydown = e => { if (e.key === 'Escape' && !menu.hidden) { e.stopPropagation(); open(false); btn.focus({ preventScroll: true }); } };
+  box.onkeydown = e => { if (e.key === 'Escape' && !menu.hidden) { e.stopPropagation(); e.preventDefault(); open(false); btn.focus({ preventScroll: true }); } };
   L.DomEvent.disableClickPropagation(box); L.DomEvent.disableScrollPropagation(box);
   map.on('click dragstart', () => open(false));
+  // The card with the details belongs to the map and comes along.
+  if (whole) fullScreen(map, map.getContainer().closest('.tripbox') ?? map.getContainer(), box.querySelector('.full'), T.ck);
   control.onAdd = () => box; control.addTo(map); use(layerChoice());
   return { sync() { if (shown !== layerChoice()) use(layerChoice()); } }; // after a choice made on another map
 }

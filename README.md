@@ -26,7 +26,7 @@ Version 2.0 gets its data through an interface to Tesla that was written from sc
 ## What it does
 
 - **[Live Cockpit](docs/features.md#cockpit-the-live-dashboard):** speed, output and regeneration, consumption, map, and battery on arrival
-- **[Your own design](docs/features.md#design-your-own-cockpit):** 24 kinds of widgets in 145 styles; your layout is on all your devices
+- **[Your own design](docs/features.md#design-your-own-cockpit):** 24 kinds of widgets in 146 styles; your layout is on all your devices
 - **[Drives](docs/features.md#drives-every-trip-on-record)** with route and speed curve, and **[all routes on one map](docs/features.md#statistics-all-routes-on-one-map)**
 - **[Parking](docs/features.md#parking-where-did-the-energy-go):** energy lost at each place, and how long Sentry Mode was on
 - **[Charging](docs/features.md#charging-every-kwh-every-cent):** cost, price and power curve, worked out from your electricity price

@@ -28,9 +28,9 @@ export function pieces(points, gap, missing = []) {
 
 // spec: { from, to (ms), series: [{ name, colour, points: [[ms, value]] }], unit, digits, zero, least, range: [lo, hi], gap (ms), missing (holes), ref: { value, name } }
 // at: the moment chosen before (ms); picked(ms, text) is called with every new choice, `text` tells its values.
-export default function timeChart(el, { from, to, series, unit, digits = 0, zero, least, range, gap = Infinity, missing = [], ref }, { T, f, dur, clock, dayClock, height, at: before = null, picked = () => {} }) {
+export default function timeChart(el, { from, to, series, unit, digits = 0, zero, least, range, gap = Infinity, missing = [], ref }, { T, f, dur, clock, dayClock, height, minWidth = 240, at: before = null, picked = () => {} }) {
   // W, H: size in px, L, R: margins, lo, hi: ends of the value axis, X and Y: from a time and a value to a position.
-  const W = Math.max(240, Math.round(el.clientWidth)), H = height, L = 40, R = 8, long = to - from >= 1440 * MIN, end = Math.max(1, (to - from) / MIN);
+  const W = Math.max(minWidth, Math.round(el.clientWidth)), H = height, L = 40, R = 8, long = to - from >= 1440 * MIN, end = Math.max(1, (to - from) / MIN);
   const lines = series.map(s => ({ ...s, points: s.points.filter(p => has(p[1])) })), all = lines.flatMap(s => s.points.map(p => p[1])); if (ref) all.push(ref.value); if (zero) all.push(0);
   const { step, marks } = range ? { step: 25, marks: scale(...range).marks } : scale(Math.min(...all), Math.max(...all), least), lo = marks[0], hi = marks.at(-1);
   const X = t => L + (W - L - R) * clamp((t - from) / MIN / end, 0, 1), Y = v => 14 + (H - 14) * (hi - v) / (hi - lo), at = p => `${X(p[0]).toFixed(1)} ${Y(p[1]).toFixed(1)}`, show = (v, d = digits) => f(v, d).replace('-', '−');

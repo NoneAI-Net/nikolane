@@ -51,7 +51,8 @@ export default function chargeMap({ box, card, list, spots, controls, colour, fu
   if (map) {
     map.attributionControl.setPrefix(false); map.fitBounds(bounds(here), { padding: [44, 44], maxZoom: 14, animate: false }); controls(map);
     for (const x of here) x.circle = L.circleMarker(x.at, { radius: 13 + 19 * Math.sqrt(Math.max(0, weight(x.s)) / most), color: colour, weight: 1.5, fillColor: colour, fillOpacity: .22, interactive: false }).addTo(map);
-    badges.addTo(map); draw(); map.on('zoomend resize', draw); map.on('movestart zoomstart', () => { if (!pinned) hide(); }); map.on('click', hide);
+    badges.addTo(map); draw(); map.on('zoomend resize', draw); map.on('resize', () => { if (pinned) card.classList.add('docked'); }); // its place beside the marker is gone
+    map.on('movestart zoomstart', () => { if (!pinned) hide(); }); map.on('click', hide);
   }
   return { mark, resize() { map?.invalidateSize({ pan: false }); }, close() { document.removeEventListener('keydown', onKey); map?.remove(); } };
 }

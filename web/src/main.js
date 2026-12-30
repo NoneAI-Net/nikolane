@@ -26,13 +26,14 @@ import chargeMap from './chargemap.js';
 import parkingMap from './parking.js';
 import setupPage, { LAST } from './setup.js';
 import sourcePart, { arrivedSource, chooseSystem, resetSource, sourceForm, troubled, waitFor } from './source.js';
-import { providers, allowEsri, esriOn, provider, setProvider, googleKey, setGoogleKey, tryGoogle, mapControls, edge, isDark } from './maps.js';
+import { providers, allowEsri, esriOn, provider, setProvider, googleKey, setGoogleKey, tryGoogle, mapControls, edge, isDark, isFull, closeFull, onPage } from './maps.js';
 import { MODELS, PAINTS, carPicture, carLabel, look, chosenLook, setLook } from './cars.js';
 import { MIN, MAX, pageSize, setPageSize, paged, onPaged, foot, settle, join, local, forgetPages } from './pager.js';
 import { mapsLink } from './gmaps.js';
 import xlsx from './xlsx.js';
 import { fileName, listBook, statBook, whole } from './export.js';
 import timeChart, { holes } from './chart.js';
+import { STATES, dayOf } from './day.js';
 import { zone, savedZone, browserZone, setZone, moved, dayKey, offsetText, summer, zones } from './zone.js';
 import { REPO, SITE } from './site.js';
 // The logo of the brand guide, docs/brand/nikolane; style.css gives it the colours for light and dark.
@@ -142,6 +143,7 @@ const serverLink = () => setup.login ? `<a class="docslink btn ownserver" href="
 /* data */
 // lists, stat and routes are kept by the period they were asked for, details by 'tab/id' ('missing': the server has no such record).
 // `epoch` goes up with every signing out, so an answer that arrives later is thrown away.
+let recent = null; // for the last 24 hours on the car page: the answer of /extras, when it came and the state of the car then
 let homeSync = null; // Last successful status request, separate from the timestamp of the reading.
 let status = null, lists = {}, details = new Map(), stat = {}, routes = {}, offline = false, noCar = false; // noCar: no data about a car has arrived yet, as after a new installation
 class Missing extends Error {}
@@ -176,6 +178,22 @@ function homeConnection(s) {
 const noCarYet = () => empty(T.noCar + (setup.open ? `<br><button class="btn main" data-setup="resume">${T.su.resume}</button>` : me?.role === 'admin' ? `<br><button class="btn main" data-go="settings/source">${T.src.open}</button>` : ''));
 // When the connection to Tesla has a problem, everyone sees that the values are old; administrators can do something about it.
 const sourceNote = () => troubled(status?.source) ? `<div class="banner" role="status"><span><b>${T.src.state[status.source]}</b> ${T.src.hint[status.source]}</span>${me.role === 'admin' ? `<button class="btn" data-go="settings/source">${T.src.open}</button>` : ''}</div>` : '';
+// The last 24 hours up to now. The clock of the server counts, as the times come from there. Without a new answer the
+// line stops after two minutes, because nobody knows whether the last state still goes on.
+function recentDay() {
+  const wall = recent ? recent.more.now + Math.min(Date.now() - recent.at, 120e3) : Date.now(), { list, sum } = dayOf(recent?.more ?? {}, wall), at = x => wall - (1 - x) * 864e5, names = T.ck.x.st;
+  const sums = STATES.filter(k => sum[k] > 0).map(k => [k, names[k], brief(sum[k] * 1440)]);
+  return `<h2>${T.ck.x.day24}</h2>
+    <div class="rc-line" role="img" aria-label="${[T.ck.x.day24, ...sums.map(([, name, t]) => `${name} ${t}`)].join(', ')}">${list.map(([k, a, b]) => `<i class="rc-${k}" style="left:${(a * 100).toFixed(3)}%;width:${((b - a) * 100).toFixed(3)}%" title="${names[k]} ${time(at(a))} – ${time(at(b))}"></i>`).join('')}</div>
+    <div class="rc-hours" aria-hidden="true">${[0, .25, .5, .75, 1].map(x => `<span>${time(at(x))}</span>`).join('')}</div>
+    <div class="rc-sums">${sums.map(([k, name, t]) => `<span class="rc-${k}">${name} <b>${t}</b></span>`).join('') || DASH}</div>`;
+}
+function drawRecent() { const e = $('#recent'), html = recentDay(); if (e && e.shows !== html) { e.innerHTML = html; e.shows = html; } }
+// Changes slowly, so it is asked for once a minute, and at once when the car starts or stops something.
+async function loadRecent() {
+  const state = `${status.state} ${status.connection}`; if (!status.car || recent?.state === state && Date.now() - recent.at < 60e3) return;
+  try { const more = await get('extras'); if (more.day) recent = { more, at: Date.now(), state }; drawRecent(); } catch { /* the last values stay */ }
+}
 function home() {
   const s = status;
   if (!s.car) return noCarYet();
@@ -184,7 +202,7 @@ function home() {
   const position = has(s.lat) && has(s.lon);
   const place = s.place ? `<b>${esc(s.place)}</b>` : '';
   let live = '';
-  if (s.charge) live = `<div class="now"><h2>${T.thisCharge}${elapsed}</h2><div class="grid">${kv(T.power, f(s.charge.kw), 'kW')}${kv(T.added, f(s.charge.kwh, 1), 'kWh')}${has(s.charge.cost) ? kv(T.estCost, costText(s.charge.cost)) : ''}</div></div>`;
+  if (s.charge) live = `<div class="now"><h2>${T.thisCharge}${elapsed}</h2><div class="grid">${kv(T.power, f(s.charge.kw), 'kW')}${kv(T.added, f(s.charge.kwh, 1), 'kWh')}${kv(T.kpi.gained, f(U.dist(s.charge.km)), U.distU)}${has(s.charge.cost) ? kv(T.estCost, costText(s.charge.cost)) : ''}</div></div>`;
   else if (s.drive) live = `<div class="now"><h2>${T.thisDrive}${elapsed}</h2><div class="grid road-values">${kv(T.cw.type.speed, f(U.speed(s.drive.speed)), U.speedU)}${kv(T.power, f(s.drive.kw), 'kW')}${kv(T.distance, f(U.dist(s.drive.km), 1), U.distU)}</div></div>`;
   else if (s.lastDrive) { const d = s.lastDrive; live = `<div class="last"><h2>${T.lastDrive}</h2><button data-go="drives/${d.id}">${route(d)}<span class="r"><span class="t">${f(U.dist(d.distance), 1)} ${U.distU}</span><span class="sub">${day(d.start_date)} ${time(d.start_date)}</span><span class="sub">${dur(mins(d))}</span></span></button></div>`; }
   const [fl, fr, rl, rr] = s.tyres ?? [], tile = (...x) => `<div class="tile">${kv(...x)}</div>`, low = s.level <= 10 ? 'flat' : s.level <= 20 ? 'low' : '';
@@ -195,6 +213,7 @@ function home() {
   </section>
   ${homeConnection(s)}
   ${!s.drive && (place || (s.state === 'parked' && elapsed)) ? `<div class="where">${sign('pin')}${place}${s.state === 'parked' ? elapsed : ''}</div>` : ''}
+  <section class="recent" id="recent">${recentDay()}</section>
   ${live || position ? `<section class="journey ${position ? 'located' : ''}">${live}
     ${position ? `<div id="mapSlot"></div><a class="open" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/search/?api=1&query=${s.lat},${s.lon}"><span><b>${s.place ? esc(s.place) : T.here}</b><span class="sub">${T.openMap}</span></span>${sign('open')}</a>` : ''}
   </section>` : ''}
@@ -383,8 +402,8 @@ let cameFrom = null; // { charge, to }: a charge that was opened from a stay lea
 function chargeDetail(c) {
   const here = `charges/${c.id}`, stay = cameFrom?.charge === here ? cameFrom.to : null, live = !c.end_date, edit = me.role === 'admin' && !live;
   return sheet({ back: stay ? back(stay, T.parking) : wide.matches ? null : back('charges', T.charges), title: placeName(c.place), sub: `${spell(c)} · ${c.dc ? T.dc : T.ac}` }, mapLink(c),
-    `<div class="card"><div class="grid lead2">${kv(live ? T.estCost : T.chargeCost, live ? eur(c.cost) : costText(c.cost))}${kv(live ? T.added : T.kpi.added, f(c.kwh, 1), 'kWh')}${kv(T.kpi.avgPrice, has(c.cost) && c.kwh > 0 ? eur(c.cost / c.kwh) : DASH, '/kWh')}${kv(T.rec.chargeTime, brief(mins(c)))}</div>
-    <div class="recfoot"><span><span class="k">${T.peak}</span> <b>${f(c.peak_kw)}</b>${has(c.peak_kw) ? ' <small>kW</small>' : ''}</span>${edit ? `<button class="act" data-cost="${c.id}" aria-expanded="${costFor === c.id}">${icon(SIGN.edit)}${has(c.cost) ? T.rec.editCost : T.pl.cost}</button>` : ''}</div>${edit ? costForm(c) : ''}${c.partial ? note(T.pl.partialNote) : has(c.cost) ? c.standard ? note(T.pl.byUsual) : '' : note(T.noCost)}</div>`,
+    `<div class="card"><div class="grid lead2">${kv(live ? T.estCost : T.chargeCost, live ? eur(c.cost) : costText(c.cost))}${kv(live ? T.added : T.kpi.added, f(c.kwh, 1), 'kWh')}${kv(T.kpi.gained, f(U.dist(c.km)), U.distU)}${kv(T.kpi.avgPrice, has(c.cost) && c.kwh > 0 ? eur(c.cost / c.kwh) : DASH, '/kWh')}${kv(T.rec.chargeTime, brief(mins(c)))}${kv(T.peak, f(c.peak_kw), 'kW')}</div>
+    ${edit ? `<div class="recfoot"><button class="act" data-cost="${c.id}" aria-expanded="${costFor === c.id}">${icon(SIGN.edit)}${has(c.cost) ? T.rec.editCost : T.pl.cost}</button></div>${costForm(c)}` : ''}${c.partial ? note(T.pl.partialNote) : has(c.cost) ? c.standard ? note(T.pl.byUsual) : '' : note(T.noCost)}</div>`,
     `${curveCard('charges', c, levelHead(c.start_level, c.end_level))}${!wide.matches && has(c.lat) && has(c.lon) ? `<div class="card mapcard placeview">${pointSlot(c, 'good')}<button data-spot-map aria-label="${T.rec.map}: ${placeName(c.place)}"></button></div>` : ''}`);
 }
 
@@ -468,7 +487,7 @@ function chargingReport(s) {
   const rows = s.unpriced?.map(c => `<button data-go="charges/${c.id}"><span>${day(c.start_date)} ${time(c.start_date)}</span><b>${c.dc ? T.dc : T.ac} · ${f(c.kwh, 1)} kWh</b></button>`).join('');
   return `<section class="card report-charge"><button data-go="charges">
     <span class="report-link">${sign('bolt')}${caption}${reportIcon('expand')}</span>
-    <span class="report-pair">${kv(T.kpi.added, f(s.kwh, 1), 'kWh')}${kv(T.report.known, eur(s.cost))}</span></button>
+    <span class="report-pair">${kv(T.kpi.added, f(s.kwh, 1), 'kWh')}${kv(T.kpi.gained, f(U.dist(s.chargeKm)), U.distU)}${kv(T.report.known, eur(s.cost))}</span></button>
     ${rows ? `<details class="unpriced"><summary>${label}<b>${T.report.missing}</b>${reportIcon('expand')}</summary>
       <div class="sub">${T.report.recent}</div>${rows}<button data-go="charges">${T.report.detail}</button></details>`
     : `<button data-go="charges" class="report-coverage">${complete ? reportIcon('check') : ''}${label}</button>`}
@@ -519,7 +538,7 @@ function drawTrips() {
 /* the map with all places of charging of the period */
 const spotCost = s => !has(s.cost) ? DASH : `${costText(s.cost)}${s.paid < s.n ? ` <small>(${s.paid}/${s.n})</small>` : ''}`;
 const spotCard = (s, n, pin) => { const v = (k, x, unit = '') => `<div><dt>${k}</dt><dd>${x}${unit && x !== DASH ? ` <small>${unit}</small>` : ''}</dd></div>`; return `<header>${tripNo(n)}<span><b>${placeName(s.place)}</b><small>${T.cm.times(s.n)} · ${T.cm.last(day(s.last[0].start_date))}</small></span>${pin ? `<button data-close aria-label="${T.close}">×</button>` : ''}</header>
-  <dl>${v(T.kpi.added, f(s.kwh, 1), 'kWh')}${v(T.chargeCost, spotCost(s))}${v(T.kpi.avgPrice, has(s.price) ? s.price === 0 ? T.pl.free : `${eur(s.price)} <small>/kWh</small>` : DASH)}${v(T.kpi.chargeTime, dur(s.min))}${v(T.peak, f(s.peak), 'kW')}${v(T.kpi.dcShare, s.kwh > 0 ? pct(s.dc / s.kwh * 100) : DASH)}</dl>${s.lat === null ? note(T.cm.noPlace) : ''}
+  <dl>${v(T.kpi.added, f(s.kwh, 1), 'kWh')}${v(T.kpi.gained, f(U.dist(s.km)), U.distU)}${v(T.chargeCost, spotCost(s))}${v(T.kpi.avgPrice, has(s.price) ? s.price === 0 ? T.pl.free : `${eur(s.price)} <small>/kWh</small>` : DASH)}${v(T.kpi.chargeTime, dur(s.min))}${v(T.peak, f(s.peak), 'kW')}${v(T.kpi.dcShare, s.kwh > 0 ? pct(s.dc / s.kwh * 100) : DASH)}</dl>${s.lat === null ? note(T.cm.noPlace) : ''}
   ${pin ? `<div class="few">${s.last.map(c => `<button data-go="charges/${c.id}"><span>${day(c.start_date)} ${time(c.start_date)}<small>${c.dc ? T.dc : T.ac} · ${f(c.kwh, 1)} kWh${has(c.cost) ? ' · ' + costText(c.cost) : ''}</small></span>›</button>`).join('')}</div>${s.n > s.last.length ? `<small>${T.cm.newest(s.last.length)}</small>` : ''}` : ''}`; };
 const spotBrief = (l, pin) => `<header><span><b>${T.cm.here(l.length)}</b></span>${pin ? `<button data-close aria-label="${T.close}">×</button>` : ''}</header><div class="few">${l.slice(0, pin ? 50 : 5).map(([s, i]) => `<button data-pick="${i}">${tripNo(i + 1)}<span>${placeName(s.place)}<small>${T.cm.times(s.n)} · ${f(s.kwh, 1)} kWh${has(s.cost) ? ' · ' + costText(s.cost) : ''}</small></span></button>`).join('')}</div>${pin ? '' : `<small>${T.tripsPick}</small>`}`;
 let spotMap = null;
@@ -580,13 +599,13 @@ function kpis() {
       [T.kpi.lossRate, has(s.kwh) && days > 0 ? f(s.kwh / days / 24 * 1000) : DASH, 'W'], [T.kpi.asleep, dur(s.asleep)]];
     if (s.estimated) notes = note(T.pk.estimate);
   } else {
-    main = kv(T.report.known, eur(s.cost)) + kv(T.kpi.added, f(s.kwh, 1), 'kWh') + kv(T.kpi.avgPrice, eur(s.price), '/kWh') + kv(T.kpi.chargeTime, dur(s.min));
-    extra = [[T.kpi.charges, f(s.n)], [T.peak, f(s.peak), 'kW'], [T.kpi.dcShare, s.kwh > 0 ? pct(s.dc / s.kwh * 100) : DASH], [T.kpi.eff, pct(s.efficiency)]];
+    main = kv(T.report.known, eur(s.cost)) + kv(T.kpi.added, f(s.kwh, 1), 'kWh') + kv(T.kpi.gained, f(U.dist(s.km)), U.distU) + kv(T.kpi.avgPrice, eur(s.price), '/kWh') + kv(T.kpi.chargeTime, dur(s.min)) + kv(T.peak, f(s.peak), 'kW');
+    extra = [[T.kpi.charges, f(s.n)], [T.kpi.dcShare, s.kwh > 0 ? pct(s.dc / s.kwh * 100) : DASH], [T.kpi.eff, pct(s.efficiency)]];
     footer = s.n && has(s.paid) ? s.n === s.paid ? `<span class="priced">${reportIcon('check')}${T.records.priced(s.n)}</span>`
       : `<button class="link" data-missing aria-pressed="${missingOnly}">${missingOnly ? '× ' + T.report.missing : T.report.partial(s.paid + '/' + s.n) + ' ›'}</button>` : `<span class="sub">${T.cm.times(s.n)}</span>`;
     if (s.kwh > 0 && !has(s.cost)) notes = note(T.noCost);
   }
-  return `<div class="record-summary"><div class="record-metrics">${main}</div><div class="record-foot">${footer}
+  return `<div class="record-summary"><div class="record-metrics${tab === 'charges' ? ' six' : ''}">${main}</div><div class="record-foot">${footer}
     <button class="link" data-kpis aria-expanded="${allKpis}">${allKpis ? T.kpi.less : T.kpi.all} ${reportIcon('expand')}</button></div>
     ${allKpis ? `<div class="record-extra">${extra.map(a => kv(...a)).join('')}</div>` : ''}</div>${notes}`;
 }
@@ -637,14 +656,21 @@ const PLACES = {
 let bigMap = null, bigView = null; // Preserve the viewport while refreshing the same set of places.
 const closeBig = () => { if (bigMap) { bigView = { of: bigMap.of, ...bigMap.view() }; bigMap.close(); bigMap = null; } };
 const placesKey = (l, tab) => `${wide.matches}${listKey(tab)}` + JSON.stringify(l.places.map(p => p.at));
+// A map that fills the screen stays while the page below it is written anew, as after choosing a place on it.
+const bigBox = () => bigMap.box.closest('.tripbox'), heldBig = () => !!bigMap && bigMap.tab === page().tab && onPage(bigBox()) !== bigBox();
 function drawBig() {
   const el = $('#placeBox'), { tab, id } = page(), l = lists[listKey(tab)]; if (!el) return;
   const of = l?.places?.length ? placesKey(l, tab) : null, m = PLACES[tab];
+  const frame = () => { el.innerHTML = `${wide.matches ? '' : `<div class="history-title"><h2>${tab === 'parking' ? T.kpi.places : T.cm.title}</h2><span>${T.records.spots(l.places.length)}</span></div>`}<div class="tripbox"><div class="map" role="group" aria-label="${m.title()}"></div><button class="allplaces" hidden>× ${T.pk.all}</button><div class="tripcard" hidden></div></div>${wide.matches ? '' : '<div class="place-key"></div>'}`; };
+  if (heldBig()) {
+    if (!l) { el.replaceChildren(onPage(bigBox())); return; } // the list is on its way
+    if (of && bigMap.at === JSON.stringify(l.places.map(p => p.at))) { bigMap.of = of; frame(); el.querySelector('.tripbox').replaceWith(onPage(bigBox())); } else closeBig();
+  }
   if (!of) { closeBig(); el.innerHTML = l?.items.length ? empty(T.cm.noPlace) : ''; return; }
-  if (bigMap?.of === of && el.contains(bigMap.box)) bigMap.update(l.places);
+  if (bigMap?.of === of && (heldBig() || el.contains(bigMap.box))) bigMap.update(l.places);
   else {
-    closeBig(); el.innerHTML = `${wide.matches ? '' : `<div class="history-title"><h2>${tab === 'parking' ? T.kpi.places : T.cm.title}</h2><span>${T.records.spots(l.places.length)}</span></div>`}<div class="tripbox"><div class="map" role="group" aria-label="${m.title()}"></div><button class="allplaces" hidden>× ${T.pk.all}</button><div class="tripcard" hidden></div></div>${wide.matches ? '' : '<div class="place-key"></div>'}`;
-    bigMap = parkingMap({ box: el.querySelector('.map'), card: el.querySelector('.tripcard'), all: el.querySelector('.allplaces'), places: l.places, controls, info: m.card, kind: m.kind, picked: pickedPlace, left: () => { location.hash = tab; }, start: bigView?.of === of ? bigView : null }); bigMap.of = of;
+    closeBig(); frame();
+    bigMap = parkingMap({ box: el.querySelector('.map'), card: el.querySelector('.tripcard'), all: el.querySelector('.allplaces'), places: l.places, controls, info: m.card, kind: m.kind, picked: pickedPlace, left: () => { location.hash = tab; }, start: bigView?.of === of ? bigView : null }); Object.assign(bigMap, { of, tab, at: JSON.stringify(l.places.map(p => p.at)) });
   }
   if (!wide.matches) el.querySelector('.place-key').innerHTML = placeLegend(tab, l) + (tab === 'parking' ? `<button class="link" data-stays aria-expanded="${staysOpen}">${staysOpen ? T.kpi.less : T.records.stays}${reportIcon('expand')}</button>` : '');
   const r = id && (l.items.find(x => x.id === +id) ?? (tab === 'parking' ? stayOf(id) : null)), d = id && (tab === 'parking' ? r : details.get(`${tab}/${id}`));
@@ -967,7 +993,7 @@ function drawBars(el, { short: lab, long }, v) {
 }
 
 /* maps */
-const controls = (map, zoom) => mapControls(map, T, zoom);
+const controls = (map, zoom, whole) => mapControls(map, T, zoom, whole);
 const blue = () => getComputedStyle(document.documentElement).getPropertyValue('--blue').trim();
 const dot = (p, r = 7) => L.circleMarker(p, { radius: r, color: '#fff', weight: 2, fillColor: blue(), fillOpacity: 1 });
 const still = { zoomControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, touchZoom: false, boxZoom: false, keyboard: false };
@@ -994,12 +1020,12 @@ function drawHomeMap(slot, at) {
     };
     centre.addTo(map);
     homeMap = { el, map, at, look, layers, wide: wide.matches, mark, halo, following: true };
-    map.on('dragstart zoomstart', () => { homeMap.following = false; });
+    map.on('dragstart zoomstart', () => { if (!map.resizing) homeMap.following = false; });
     return;
   }
   const { el, map, layers, mark, halo, following } = homeMap;
   mark.setStyle({ fillColor: blue() }); halo.setStyle({ fillColor: blue() }); layers.sync();
-  slot.replaceWith(el); map.invalidateSize({ pan: false });
+  slot.replaceWith(onPage(el)); map.invalidateSize({ pan: false });
   if (homeMap.at[0] !== at[0] || homeMap.at[1] !== at[1]) {
     homeMap.at = at; mark.setLatLng(at); halo.setLatLng(at);
     if (following) map.setView(at, map.getZoom(), { animate: false });
@@ -1026,9 +1052,9 @@ const pointSlot = (p, colour) => `<div id="pointSlot" data-lat="${p.lat}" data-l
 let pointMap = null;
 const closePoint = () => { if (pointMap) { pointMap.map.remove(); pointMap = null; } };
 function drawPoint() {
-  const slot = $('#pointSlot'); if (!slot) { if (pointMap && !view.contains(pointMap.el)) closePoint(); return; }
+  const slot = $('#pointSlot'); if (!slot) { if (pointMap && !view.contains(onPage(pointMap.el))) closePoint(); return; }
   const { lat, lon, colour } = slot.dataset, at = [+lat, +lon], look = `${lat} ${lon} ${colour} ${provider()} ${isDark()} ${T.locale} ${wide.matches}`;
-  if (pointMap?.look === look) { slot.replaceWith(pointMap.el); pointMap.map.invalidateSize({ pan: false }); pointMap.layers.sync(); return; }
+  if (pointMap?.look === look) { slot.replaceWith(onPage(pointMap.el)); pointMap.map.invalidateSize({ pan: false }); pointMap.layers.sync(); return; }
   closePoint(); const el = document.createElement('div'); el.className = 'map'; el.id = 'pointMap'; slot.replaceWith(el);
   const map = L.map(el, wide.matches ? { zoomControl: false } : { ...still, dragging: !L.Browser.mobile, touchZoom: true, doubleClickZoom: true }); map.attributionControl.setPrefix(false); map.setView(at, 15);
   const layers = controls(map, wide.matches); dot(at, 9).setStyle({ fillColor: getComputedStyle(document.documentElement).getPropertyValue(`--${colour}`).trim() }).addTo(map); pointMap = { el, map, look, layers };
@@ -1039,7 +1065,7 @@ function openSpotMap(by) {
   const { tab, id } = page(), p = tab === 'parking' ? stayOf(id) : details.get(`${tab}/${id}`); if (!has(p?.lat) || !has(p?.lon)) return;
   const box = document.createElement('dialog'); box.className = 'spotmap'; box.setAttribute('aria-label', T.rec.map);
   box.innerHTML = `<header><b>${placeName(p.place)}</b><button class="x" data-close aria-label="${T.close}">×</button></header><div class="map"></div>`; document.body.append(box); box.showModal();
-  const map = L.map(box.querySelector('.map'), { zoomControl: false }); map.attributionControl.setPrefix(false); map.setView([p.lat, p.lon], 16); controls(map, true);
+  const map = L.map(box.querySelector('.map'), { zoomControl: false }); map.attributionControl.setPrefix(false); map.setView([p.lat, p.lon], 16); controls(map, true, false);
   dot([p.lat, p.lon], 10).setStyle({ fillColor: getComputedStyle(document.documentElement).getPropertyValue(tab === 'charges' ? '--good' : '--blue').trim() }).addTo(map);
   box.querySelector('[data-close]').onclick = () => box.close(); box.onclose = () => { map.remove(); box.remove(); pointMap?.layers.sync(); if (by.isConnected) by.focus({ preventScroll: true }); };
 }
@@ -1069,7 +1095,7 @@ async function finishSignIn() {
   try { connectedTo(await send('signedin', { back })); } catch (e) { say(reason(e), false); }
 }
 // Names and prices appear on every page, so what was loaded before is dropped.
-function forget() { resetRecordFilters(); status = null; homeSync = null; lists = {}; stat = {}; routes = {}; details = new Map(); }
+function forget() { resetRecordFilters(); status = null; homeSync = null; recent = null; lists = {}; stat = {}; routes = {}; details = new Map(); }
 let options = { capacity: null, addresses: false };
 function applyOptions(o) { options = o; if (o.esri !== esriOn() && homeMap) { homeMap.map.remove(); homeMap = null; } setGoogleKey(o.google); allowEsri(o.esri); currency = o.currency; }
 // "Do this later" is remembered in this browser, so the steps do not come back with every visit.
@@ -1129,7 +1155,7 @@ function draw() {
   const wizard = inSetup(); $('.app').classList.toggle('out', !me || wizard); nav.hidden = !me || wizard;
   const inCockpit = !!me && !wizard && page().tab === 'cockpit';
   $('.app').classList.toggle('cockpit', inCockpit);
-  if (!inCockpit) { $('.app').classList.remove('immersive'); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }
+  if (!inCockpit) { $('.app').classList.remove('immersive'); if (document.fullscreenElement && !isFull()) document.exitFullscreen().catch(() => {}); }
   if (!me || wizard) { closeDates(); closeTrips(); closeSpots(); closeStays(); closeBig(); closePoint(); closePlace(); nav.innerHTML = ''; if (routeMap) { routeMap.remove(); routeMap = null; } const form = view.querySelector('[data-form=setup],[data-form=login]')?.dataset.form, inputs = () => [...view.querySelectorAll(`[data-form=${form}] input`)], typed = form ? inputs().map(i => i.value) : []; // kept when the language changes
     view.innerHTML = `<div class="pane">${wizard ? drawSetup() : me === null ? login() : waiting()}</div>`; if (form) inputs().forEach((i, n) => { i.value = typed[n] ?? ''; }); return; }
   const p = page(), { tab } = p, id = recordId(p), d = id && details.get(tab + '/' + id);
@@ -1138,7 +1164,7 @@ function draw() {
   nav.setAttribute('aria-label', T.mainNav);
   view.dataset.tab = tab;
   nav.innerHTML = `<a class="brand" href="${SITE}" target="_blank" rel="noopener noreferrer" aria-label="Nikolane">${LOCKUP}${MARK}</a>` + tabs().map(k => `<button data-go="${k}" ${k === (!rail.matches && (tab === 'settings' || ADMIN_TABS.includes(tab)) ? 'home' : tab) ? 'aria-current="page"' : ''}><span class="pill">${icon(ICON[k])}</span><span class="name">${T[k]}</span></button>`).join('') + helpLink() + docsLink() + repoLink();
-  if (routeMap) { routeMap.remove(); routeMap = null; } closeTrips(); closeSpots(); closeStays(); closeBig(); closePlace(); if (!isMap(tab)) closePoint();
+  if (routeMap) { routeMap.remove(); routeMap = null; } closeTrips(); closeSpots(); closeStays(); if (!heldBig()) closeBig(); closePlace(); if (!isMap(tab)) closePoint();
   if (tab === 'cockpit') {
     view.innerHTML = '<div class="pane ck-pane" data-scroll="cockpit"></div>';
     ck = cockpit(view.firstChild, { app: T, f, dur, clock: t => time(t), eur, date: t => dated(t, { day: 'numeric', month: 'short' }), get, send, reason, user: me.id }); return;
@@ -1222,6 +1248,7 @@ async function load(turning = false) {
   // Redraw only when something changed, so an open table or a chart in use is left alone.
   if (snapshot(p) !== before) { if ($('#statBody') && offline === wasOffline && noCar === hadNone) drawBody(); else draw(); }
   else if (tab === 'home' && status) refreshAges();
+  if (tab === 'home' && status && !offline) await loadRecent();
   if (tab === 'stats') await loadTrips(per);
   if (at === epoch) askAgain(page());
 }
@@ -1230,6 +1257,7 @@ function refreshAges() {
   const e = $('#since'), sync = $('#homeSync');
   if (e && status.since) e.textContent = sinceText(status);
   if (sync) sync.textContent = syncTime();
+  drawRecent();
 }
 
 view.addEventListener('scroll', e => { const k = e.target.dataset?.scroll; if (k) scroll.set(k, e.target.scrollTop); }, { passive: true, capture: true });
@@ -1333,7 +1361,7 @@ document.addEventListener('click', async e => {
 });
 addEventListener('hashchange', () => {
   if (takeBrought()) { if (me) { draw(); finishSignIn(); } return; }
-  const { tab, id } = page(); closeSpotMap();
+  const { tab, id } = page(); closeSpotMap(); closeFull();
   if (tab !== view.dataset.tab && isMap(tab) && !(cameFrom && cameFrom.to === `${tab}/${id}`)) { // back from a charge to its stay the list is as it was
     if (tab === 'charges') missingOnly = false;
     placeFilter[tab] = null;

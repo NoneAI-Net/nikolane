@@ -26,7 +26,7 @@ Version 2.0 holt ihre Daten über eine Schnittstelle zu Tesla, die von Grund auf
 ## Was es kann
 
 - **[Live-Cockpit](docs/features.de.md#cockpit-die-live-anzeige):** Tempo, Abgabe und Rekuperation, Verbrauch, Karte und Ladestand am Ziel
-- **[Dein eigenes Design](docs/features.de.md#gestalte-dein-eigenes-cockpit):** 24 Arten von Widgets in 145 Stilen; dein Layout ist auf allen deinen Geräten
+- **[Dein eigenes Design](docs/features.de.md#gestalte-dein-eigenes-cockpit):** 24 Arten von Widgets in 146 Stilen; dein Layout ist auf allen deinen Geräten
 - **[Fahrten](docs/features.de.md#fahrten-jede-strecke-aufgezeichnet)** mit Route und Geschwindigkeitskurve, und **[alle Routen auf einer Karte](docs/features.de.md#statistik-alle-routen-auf-einer-karte)**
 - **[Parken](docs/features.de.md#parken-wohin-ging-die-energie):** Energieverlust an jedem Ort und wie lange der Wächter-Modus an war
 - **[Laden](docs/features.de.md#laden-jede-kwh-jeder-cent):** Kosten, Preis und Leistungskurve, berechnet mit deinem Strompreis

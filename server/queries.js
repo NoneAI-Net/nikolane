@@ -108,7 +108,9 @@ export default function queries(rec, sentry, places, options, chosen = () => nul
   const costOf = c => c.b === null ? places.estimate(c) : { cost: c.cost, standard: !!c.standard }; // during a charge an estimate
   // What kind of charger it was. Records from before the car was asked for it, and those it did not name, go by the name of the place.
   const charger = c => { const dc = !!c.dc; return { dc, supercharger: dc && (c.supercharger === null ? SUPERCHARGER.test(places.name(c.lat, c.lon, c.place) ?? '') : !!c.supercharger) }; };
-  const chargeOut = c => ({ id: c.id, start_date: iso(c.a), end_date: iso(c.b), kwh: c.kwh, ...costOf(c), start_level: c.level_a, end_level: c.level_b, duration_min: minutes(c), lat: c.lat, lon: c.lon, place: places.name(c.lat, c.lon, c.place), peak_kw: c.peak, ...charger(c), partial: !!c.partial });
+  // The range a charge added. Null if one of its ends is not known.
+  const gained = c => c.range_a === null || c.range_b === null ? null : Math.max(0, c.range_b - c.range_a);
+  const chargeOut = c => ({ id: c.id, start_date: iso(c.a), end_date: iso(c.b), kwh: c.kwh, km: gained(c), ...costOf(c), start_level: c.level_a, end_level: c.level_b, duration_min: minutes(c), lat: c.lat, lon: c.lon, place: places.name(c.lat, c.lon, c.place), peak_kw: c.peak, ...charger(c), partial: !!c.partial });
   const lastOf = id => one('SELECT * FROM charge_points WHERE charge = ? ORDER BY at DESC LIMIT 1', id);
   // A charge that is still going on gets its values from the lines written so far.
   function filled(c) {
@@ -118,8 +120,8 @@ export default function queries(rec, sentry, places, options, chosen = () => nul
   }
   const chargesIn = (c, a, b) => all(`SELECT ${CHARGE} FROM charges WHERE car = ? AND a >= ? AND a < ? ORDER BY a, id`, c.id, a, b).map(filled);
   function chargeSum(l) {
-    const paid = l.filter(x => x.cost !== null), counted = l.filter(x => x.used > 0 && x.kwh !== null), used = sum(counted, x => x.used), kwh = sum(paid, x => x.kwh);
-    return { n: l.length, kwh: sum(l, x => x.kwh), cost: paid.length ? sum(paid, x => x.cost) : null, min: sum(l, minutes), price: kwh > 0 ? sum(paid, x => x.cost) / kwh : null, peak: most(l, x => x.peak), dc: sum(l.filter(x => x.dc), x => x.kwh), efficiency: used > 0 ? sum(counted, x => x.kwh) / used * 100 : null };
+    const paid = l.filter(x => x.cost !== null), counted = l.filter(x => x.used > 0 && x.kwh !== null), used = sum(counted, x => x.used), kwh = sum(paid, x => x.kwh), ranges = l.map(gained).filter(x => x !== null);
+    return { n: l.length, kwh: sum(l, x => x.kwh), km: ranges.length || !l.length ? sum(ranges, x => x) : null, cost: paid.length ? sum(paid, x => x.cost) : null, min: sum(l, minutes), price: kwh > 0 ? sum(paid, x => x.cost) / kwh : null, peak: most(l, x => x.peak), dc: sum(l.filter(x => x.dc), x => x.kwh), efficiency: used > 0 ? sum(counted, x => x.kwh) / used * 100 : null };
   }
 
   /* places: what happened at the same spot, put together */
@@ -247,7 +249,7 @@ export default function queries(rec, sentry, places, options, chosen = () => nul
     }
     if (h && h.b === null) {
       const p = lastOf(h.id);
-      if (p && now - p.at < 15 * MIN) return { ...out, state: 'charging', place: places.name(h.lat, h.lon, h.place), since: iso(h.a), charge: { id: h.id, kw: p.kw, kwh: h.kwh, cost: places.estimate(h).cost } };
+      if (p && now - p.at < 15 * MIN) return { ...out, state: 'charging', place: places.name(h.lat, h.lon, h.place), since: iso(h.a), charge: { id: h.id, kw: p.kw, kwh: h.kwh, km: gained(h), cost: places.estimate(h).cost } };
     }
     const done = d && d.b !== null ? driveOut(d, rate(c)) : null;
     return { ...out, lastDrive: done, since: done?.end_date ?? null, place: n ? places.name(n.lat, n.lon, (h && (!done || h.a > d.b) ? h.place : d?.place_b)) : done?.to_place ?? null };
@@ -289,7 +291,7 @@ export default function queries(rec, sentry, places, options, chosen = () => nul
     }[unit === 'fixed' ? period : { hour: 'hour', day: 'day', week: 'weeks', month: 'months', year: 'years' }[unit]];
     const l = finished(c, a, b), r = rate(c), t = driveSum(l, r), charged = chargesIn(c, a, b), g = chargeSum(charged), stays = parkings(c, a, b), watch = watched(c, a, b, stays), parked = sumUp(stays, a, b, c, watch), bars = Array(size).fill(0), spots = chargeSpots(charged), places = staySpots(stays, a, b, c, watch);
     for (const d of l) bars[bar(wall(d.a, tz))] += d.km ?? 0;
-    return { from, to, today, unit, km: t.km, drives: t.n, min: t.min, used: t.used, whkm: t.whkm, measured: t.measured, kwh: g.kwh, cost: g.cost, charges: g.n, chargeMin: g.min,
+    return { from, to, today, unit, km: t.km, drives: t.n, min: t.min, used: t.used, whkm: t.whkm, measured: t.measured, kwh: g.kwh, chargeKm: g.km, cost: g.cost, charges: g.n, chargeMin: g.min,
       // Count all sessions, including free ones. The map only includes the most frequent places.
       paid: charged.filter(x => x.cost !== null).length,
       unpriced: charged.filter(x => x.cost === null).slice(-5).reverse().map(x => ({ id: x.id, start_date: iso(x.a), kwh: x.kwh, cost: null, dc: !!x.dc })),
@@ -298,9 +300,9 @@ export default function queries(rec, sentry, places, options, chosen = () => nul
   function battery(c, r) {
     const l = one(`SELECT * FROM (SELECT * FROM (SELECT at, usable, coalesce(rated, ideal) AS km FROM readings WHERE car = ?1 AND usable > 0 AND coalesce(rated, ideal) IS NOT NULL ORDER BY at DESC LIMIT 1)
       UNION ALL SELECT * FROM (SELECT p.at, p.usable, coalesce(p.rated, p.ideal) FROM charge_points p JOIN charges h ON h.id = p.charge WHERE p.charge = (SELECT id FROM charges WHERE car = ?1 ORDER BY a DESC, id DESC LIMIT 1) AND p.usable > 0 ORDER BY p.at DESC LIMIT 1)) ORDER BY at DESC LIMIT 1`, c.id);
-    if (!l?.km) return { fullKm: null, vsNew: null, kwh: null };
+    if (!l?.km) return { fullKm: null, vsNew: null, kwh: null, rate: r.value };
     const fullKm = l.km / l.usable * 100, kwh = r.estimated ? null : fullKm * r.value, { capacity } = options();
-    return { fullKm, vsNew: kwh && capacity ? (kwh / capacity - 1) * 100 : null, kwh };
+    return { fullKm, vsNew: kwh && capacity ? (kwh / capacity - 1) * 100 : null, kwh, rate: r.value };
   }
 
   /* parking: the time between two drives, from the end of one to the start of the next */
@@ -378,7 +380,7 @@ export default function queries(rec, sentry, places, options, chosen = () => nul
       now, model: title(c), today: driveSum(week.filter(x => x.a >= zero), r), week: { ...driveSum(week, r), bars: km, first: w.from }, health: { ...health, cycles: health.kwh && total ? total / health.kwh : null }, charge: h && chargeOut(h),
       parking: parkings(c, (d ? Math.min(d.a, now) : now) - MIN, now)[0] ?? null,
       day: [...cut(null, all('SELECT state, a, b FROM states WHERE car = ? AND (b IS NULL OR b > ?) ORDER BY a', c.id, ago).map(x => ({ ...x, state: x.state === 'driving' || x.state === 'charging' ? 'online' : x.state }))),
-        ...['drives', 'charges'].flatMap(t => cut(t === 'drives' ? 'driving' : 'charging', all(`SELECT a, b FROM ${t} WHERE car = ? AND partial = 0 AND b > ? ORDER BY a`, c.id, ago)))],
+        ...['drives', 'charges'].flatMap(t => cut(t === 'drives' ? 'driving' : 'charging', all(`SELECT a, b FROM ${t} WHERE car = ? AND partial = 0 AND (b IS NULL OR b > ?) ORDER BY a`, c.id, ago)))],
       software: soft, sentry: { since: sentry.since(c.id), today: covered(watch.on, zero, now) / MIN, known: covered(watch.known, zero, now) / MIN },
     };
   }

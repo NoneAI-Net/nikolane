@@ -1,11 +1,12 @@
 // The Cockpit: collects the car's data, turns it into what the widgets show, and lays the widgets out.
 // Widgets are in widgets.js, places in layouts.js, choosing and changing layouts in editor.js.
 import './cockpit.css';
+import './chargescene.css';
 import U from './units.js';
 import { metres, gradient } from './geo.js';
-import { hourOfDay } from './zone.js';
+import { dayOf } from './day.js';
 import { TYPES, bind, mount, simpleBoard, gears, lamps, speedScale, REGEN, OUT } from './widgets.js';
-import { DEFAULT, GRID, listOf, rowsOf } from './layouts.js';
+import { CHARGE, DEFAULT, GRID, listOf, rowsOf } from './layouts.js';
 import createEditor from './editor.js';
 
 const has = v => typeof v === 'number' && Number.isFinite(v);
@@ -41,6 +42,9 @@ function read(S, { A, T, f, dur, clock, eur, date }) {
   const point = has(bearing) ? Math.round(bearing / 45) % 8 : null, degrees = has(bearing) ? `${Math.round(bearing) % 360}°` : '–';
   const v = val('charger_voltage'), a = val('charger_actual_current'), h = val('time_to_full_charge'), toGo = U.dist(route?.km), loc = val('location', null) ?? (has(n.lat) ? { lat: n.lat, lon: n.lon } : null);
   const shownGear = driving ? gear ?? null : 'P', tone = {};
+  // The charge that is going on, with its curve. Only alternating current has phases; a Supercharger names itself, or its place does.
+  const load = S.charge && !S.charge.end_date && (charging || !link) ? S.charge : null, kw = val('charger_power', null), wires = val('charger_phases', null);
+  const kind = !charging && !load ? null : wires > 0 ? 'ac' : link && live.supercharger === true ? 'super' : kw > 0 || load?.peak_kw > 0 ? load?.supercharger ? 'super' : !link && !load.dc ? 'ac' : 'dc' : null;
   /* the values that are asked for once a minute */
   const M = S.more ?? {}, X = T.x, wall = S.wall ?? Date.now(), yes = v => v === true ? T.on : v === false ? T.off : '–', text = v => typeof v === 'string' && v ? v : '–', mins = v => has(v) ? dur(v) : '–', money = v => has(v) ? eur(v) : '–';
   const pk = M.parking, parked = !!pk && !pk.to && !driving, stayMin = pk ? parked ? (wall - pk.from) / 60e3 : pk.min : null, W7 = M.week, D1 = M.today, hp = M.health, lc = M.charge, sw = M.software;
@@ -52,10 +56,16 @@ function read(S, { A, T, f, dur, clock, eur, date }) {
   const openAt = [...parts, ['frunk', lit.frunk], ['trunk', lit.trunk]], day = dayOf(M, wall);
   for (const [k, v] of parts) lampsOn[k] = v === true ? driving && k[0] === 'd' ? 'alarm' : 'warn' : '';
   const calm = !Object.values(lampsOn).some(x => x === 'warn' || x === 'alarm'); lampsOn.port = gate === true ? 'info' : '';
-  // The texts by group: sn Sentry Mode, c charging, pk parking, td today, wk week, sw software, h battery health, lc last charge.
+  const lasted = load ? Math.max(0, wall - Date.parse(load.start_date)) / 60e3 : null, gained = load?.km;
+  const mean = lasted >= 1 && has(load.kwh) ? load.kwh / lasted * 60 : null;
+  // kWh per km of range. Older servers do not send it: then from the battery, or from this charge once it has given a few km.
+  const rate = hp?.rate ?? (hp?.kwh > 0 && hp.fullKm > 0 ? hp.kwh / hp.fullKm : gained >= 5 && load.kwh > 0 ? load.kwh / gained : null);
+  // The texts by group: sn Sentry Mode, c charging, ch the charging panel, pk parking, td today, wk week, sw software, h battery health, lc last charge.
   const t = {
     snNow: yes(guard), snText: guard === true ? X.watching : guard === false ? X.notWatching : '–', snFor: mins(guardFor), snToday: M.sentry?.known >= 1 ? dur(M.sentry.today) : '–', snPark: recorded ? dur(pk.sentry) : '–',
     cState: X.cs[cs] ?? (plug === false ? X.cs.Disconnected : '–'), cPhases: charging && has(phases) ? f(phases) : charging && has(a) ? 'DC' : '–', cLimit: has(limit) ? `${f(limit)} %` : '–', cAmpText: f(charging ? amps : null), cMax: f(ampMax), cPort: gate === true ? X.open : gate === false ? X.shut : '–', cPlug: plug === true ? X.yes : plug === false ? X.no : '–', cSched: sched > wall ? clock(sched) : '–',
+    chKind: T.ch[kind] ?? A.cw.type.charging, chPlace: load?.place ?? '', chGain: has(gained) ? `+${f(U.dist(gained))}` : '–', chRate: charging && kw > 0 && rate > 0 ? f(U.dist(kw / rate)) : '–', chVolts: f(charging ? v : null), chReady: charging && h > 0 ? clock(wall + h * 36e5) : '–',
+    chMoreName: kind === 'ac' ? X.phases : X.peak, chMore: kind === 'ac' ? f(wires) : has(load?.peak_kw) ? `${f(Math.max(load.peak_kw, kw ?? 0))} kW` : '–', chFor: mins(lasted), chCost: load?.cost === 0 ? A.pl.free : money(load?.cost), chPeak: f(has(load?.peak_kw) ? Math.max(load.peak_kw, kw ?? 0) : null), chAvg: f(mean, mean < 20 ? 1 : 0),
     keeper: X.keep[keep] ?? '–', pre: yes(val('is_preconditioning', null)), someone: { true: X.yes, false: X.no }[val('is_user_present', null)] ?? '–',
     pkCap: parked ? X.nowPark : X.lastPark, pkPlace: text(pk?.place), pkFor: mins(stayMin), pkLoss: has(pk?.kwh) ? `${pk.estimated ? '≈ ' : ''}${f(pk.kwh, pk.kwh < 10 ? 2 : 1)} kWh` : has(pk?.km) ? `${f(U.dist(pk.km), 1)} ${U.distU}` : '–', pkRange: f(U.dist(pk?.km), 1), pkSpan: has(pk?.levelA) && has(pk?.levelB) ? `${f(pk.levelA)} → ${f(pk.levelB)} %` : '–', pkAsleep: mins(pk?.asleep),
     tdKm: f(U.dist(D1?.km), 1), tdTime: mins(D1?.min), tdKwh: f(D1 && (D1.n ? D1.used : 0), 1), tdUse: f(U.use(D1?.whkm)), tdN: f(D1?.n), wkKm: f(U.dist(W7?.km)), wkTime: mins(W7?.min), wkKwh: f(W7 && (W7.n ? W7.used : 0), 1), wkUse: f(U.use(W7?.whkm)),
@@ -63,7 +73,7 @@ function read(S, { A, T, f, dur, clock, eur, date }) {
     swVersion: text(val('version', null)?.split(' ')[0] ?? sw?.version), swUpdate: newer === true ? next ? X.ready(next.split(' ')[0]) : X.yes : newer === false ? X.upToDate : '–', swModel: text(M.model), swSince: has(sw?.since) ? date(sw.since) : '–', swScreen: has(screen) ? screen === 0 ? T.off : T.on : '–',
     hFull: f(U.dist(hp?.fullKm)), hNew: has(hp?.vsNew) ? `${hp.vsNew < 0 ? '−' : '+'}${f(Math.abs(hp.vsNew), 1)} %` : '–', hKwh: f(hp?.kwh, 1), hCycles: f(hp?.cycles), hUsable: f(val('usable_battery_level', null)), hShare: has(shareNew) ? `${f(Math.min(100, shareNew))} %` : '–',
     lcPlace: text(lc?.place), lcKwh: f(lc?.kwh, 1), lcCost: lc?.cost === 0 ? A.pl.free : money(lc?.cost), lcTime: mins(lc?.duration_min), lcPeak: f(lc?.peak_kw), lcWhen: lc ? date(Date.parse(lc.start_date)) : '–', lcSpan: ends ? `${f(lc.start_level)} → ${f(lc.end_level)} %` : '–', lcFrom: has(lc?.start_level) ? `${f(lc.start_level)} %` : '–', lcTo: has(lc?.end_level) ? `${f(lc.end_level)} %` : '–',
-    ...Object.fromEntries(Object.entries(day.sum).map(([k, v]) => ['d_' + k, day.list.length ? dur(v * 1440) : '–'])), ...Object.fromEntries([0, 1, 2, 3, 4].map(i => ['h' + i, i === 4 ? A.pk.now : clock(+dayT - (4 - i) * 6 * 36e5)])),
+    dayTime: clock(wall), ...Object.fromEntries([0, 1, 2, 3, 4].map(i => ['h' + i, i === 4 ? A.pk.now : clock(+dayT - (4 - i) * 6 * 36e5)])),
     spd: f(U.speed(spd)), pwr: minus(f(pwr)), ele: f(U.height(ele)), inst: has(inst) ? minus(f(U.use(inst))) : '–', grd: has(g) ? `${g < -.05 ? '−' : '+'}${f(Math.abs(g), 1)} %` : '–',
     hdg: has(bearing) ? `${T.points[point]} ${degrees}` : '–', pt: has(bearing) ? T.points[point] : '–', deg: degrees,
     mode: stale ? T.stale : driving ? A.driving : charging ? A.charging : asleep ? `${A.parked} · ${A.asleep}` : away ? `${A.parked} · ${A.offline}` : A.parked, gear: shownGear ?? '–', gearText: `${T.gear}: ${shownGear ?? '–'}`,
@@ -76,14 +86,18 @@ function read(S, { A, T, f, dur, clock, eur, date }) {
     dest: route ? route.name : T.noRoute, toGo: f(toGo, toGo < 100 ? 1 : 0), timeLeft: has(route?.min) ? dur(route.min) : '–', eta: has(route?.eta) ? clock(route.eta) : '–', atArrival: has(route?.level) ? `${f(route.level)} %` : '–',
     profCap: S.prof ? `${T.profile} · ${f(U.height(S.prof.lo))}–${f(U.height(S.prof.hi))} ${U.heightU}` : T.profile,
   };
+  for (const [k, share] of Object.entries(day.sum)) {
+    const minutes = Math.round(share * 1440);
+    t['d_' + k] = !day.list.length ? '–' : minutes && minutes % 60 === 0 ? `${minutes / 60} ${A.h}` : dur(minutes);
+  }
   TYRES.forEach((k, i) => { const p = val('tpms_pressure_' + k, n[k]); t[k] = f(U.press(p), U.pressD); tone[k] = soft[i] ? 'warn' : ''; });
   Object.assign(tone, { mode: stale ? 'warn' : driving || charging ? 'on' : '', link: S.failed || !link ? 'warn' : age < STALE ? 'on' : '', soc: has(soc) && soc <= 10 ? 'low' : '', dest: route ? '' : 'none', eta: route?.delay >= 1 ? 'warn' : '' });
   Object.assign(tone, { sentry: guard === true ? 'watch' : guard === false ? 'idle' : '', update: newer === true ? 'warn' : '' });
   const share = v => part(v, 300);
   return {
-    day, week: W7?.bars ?? [0, 0, 0, 0, 0, 0, 0], t, tone, lamps: lampsOn, gear: shownGear, point, trip, prof: S.prof, track: S.track, hist: S.hist, driving, stale,
+    day, week: W7?.bars ?? [0, 0, 0, 0, 0, 0, 0], t, tone, lamps: lampsOn, gear: shownGear, point, trip, prof: S.prof, track: S.track, hist: S.hist, driving, stale, link, charging, kind, kw, charge: load, flowing: charging && kw > 0,
     s: { charging, route: !!route, bearing: has(hdg), limit: has(limit), calm, shut: openAt.every(x => x[1] === false) },
-    f: { snShare: recorded ? clamp(pk.sentry / Math.max(1, pk.min), 0, 1) : 0, cPower: charging ? Math.sqrt(part(val('charger_power', null), 250)) : 0, cAmps: charging && has(ampMax) && ampMax > 0 ? part(amps, ampMax) : 0, pkNap: pk ? clamp(pk.asleep / Math.max(1, pk.min), 0, 1) : 0, health: part(shareNew, 100), lcA: part(lc?.start_level, 100), lcD: ends ? part(lc.end_level - lc.start_level, 100) : 0,
+    f: { ...day.sum, snShare: recorded ? clamp(pk.sentry / Math.max(1, pk.min), 0, 1) : 0, cPower: charging ? Math.sqrt(part(val('charger_power', null), 250)) : 0, cAmps: charging && has(ampMax) && ampMax > 0 ? part(amps, ampMax) : 0, pkNap: pk ? clamp(pk.asleep / Math.max(1, pk.min), 0, 1) : 0, health: part(shareNew, 100), lcA: part(lc?.start_level, 100), lcD: ends ? part(lc.end_level - lc.start_level, 100) : 0,
       ...(has(pk?.levelA) && has(pk?.levelB) && { pkA: part(pk.levelA, 100), pkB: part(pk.levelB, 100) }),
       ...(ends && { lcB: part(lc.end_level, 100) }),
       soc: part(soc, 100), limit: part(limit, 100), inst: share(inst), useTrip: share(trip?.use), useAll: share(trip?.useAll), inT: has(inside) ? clamp((inside + 20) / 70, 0, 1) : 0, outT: has(outside) ? clamp((outside + 20) / 70, 0, 1) : 0, levelB: part(trip?.levelB, 100), levelD: has(trip?.levelA) && has(trip?.levelB) ? part(trip.levelA - trip.levelB, 100) : 0,
@@ -91,19 +105,6 @@ function read(S, { A, T, f, dur, clock, eur, date }) {
     at: loc ? [loc.lat, loc.lon] : null, target: route && has(route.lat) && has(route.lon) ? [route.lat, route.lon] : null, road: route ? val('road', null) : null, delay: route?.delay >= 1 ? T.delay(f(route.delay)) : '',
     want: { spd: clamp(U.speed(spd) ?? 0, 0, speedScale().top), pwr: pwr ?? 0, ...(has(hdg) && { hdg }) }, pwr, ele,
   };
-}
-// What the car did in the last 24 hours, as shares of that time: [state, from, to]. Driving and charging lie on top.
-function dayOf(M, wall) {
-  const sum = { driving: 0, charging: 0, online: 0, asleep: 0, offline: 0 }, start = wall - 864e5, list = [];
-  const all = (M.day ?? []).filter(x => Object.hasOwn(sum, x[0])).map(([k, a, b]) => [k, clamp((a - start) / 864e5, 0, 1), clamp(((b >= M.now - 1000 ? wall : b) - start) / 864e5, 0, 1)]).filter(x => x[2] > x[1]);
-  const cuts = [...new Set(all.flatMap(x => [x[1], x[2]]))].sort((a, b) => a - b), rank = Object.keys(sum);
-  for (let i = 1; i < cuts.length; i++) {
-    const mid = (cuts[i - 1] + cuts[i]) / 2, here = all.filter(x => x[1] <= mid && x[2] > mid).map(x => x[0]).sort((a, b) => rank.indexOf(a) - rank.indexOf(b))[0]; if (!here) continue;
-    sum[here] += cuts[i] - cuts[i - 1]; const l = list.at(-1); if (l && l[0] === here && l[2] === cuts[i - 1]) l[2] = cuts[i]; else list.push([here, cuts[i - 1], cuts[i]]);
-  }
-  // On the clock face the time of day decides the place.
-  const at = hourOfDay(start) / 24;
-  return { list, sum, clock: list.map(([k, a, b]) => [k, a + at, b + at]), key: `${Math.floor(wall / 60e3)} ${M.now} ${list.length}` };
 }
 // The eased values as shares and angles. Power follows a square root, like the scale it is drawn on (widgets.js).
 const moving = c => { const s = clamp(c.spd / speedScale().top, 0, 1); return { spd: s, spdDeg: s * 240 - 120, hdg: (c.hdg % 360 + 360) % 360, regen: c.pwr < 0 ? Math.sqrt(part(-c.pwr, REGEN)) : 0, out: c.pwr > 0 ? Math.sqrt(part(c.pwr, OUT)) : 0 }; };
@@ -130,7 +131,8 @@ function example(env) {
     live: { state: 'driving', shift_state: 'D', speed: 84, power: 46, heading: 48, elevation: 86, battery_level: 72, rated_battery_range_km: 361, charge_limit_soc: 80, odometer: 46912, inside_temp: 21.5, outside_temp: 4.5, is_climate_on: true, windows_open: true, version: '2026.20.3', update_available: true, update_version: '2026.24', climate_keeper_mode: 'dog', is_user_present: true, is_preconditioning: false, center_display_state: 3, usable_battery_level: 71, driver_front_door_open: false, passenger_front_door_open: false, driver_rear_door_open: false, passenger_rear_door_open: true, driver_front_window_open: true, passenger_front_window_open: false, driver_rear_window_open: false, passenger_rear_window_open: false, doors_open: false, trunk_open: false, frunk_open: false, tpms_pressure_fl: 2.9, tpms_pressure_fr: 2.8, tpms_pressure_rl: 2.9, tpms_pressure_rr: 2.5, tpms_soft_warning_rr: true,
       active_route: { name: 'Leipzig Hbf', km: 72.4, min: 58, eta: new Date(2026, 0, 1, 18, 25).getTime(), level: 41, delay: 0 } } };
   // The widgets for the standing car show it parked and plugged in.
-  const m = read(S, env), still = read({ ...S, live: { ...S.live, ...demo, state: 'charging', speed: 0, sentry_mode: true } }, env);
+  const load = { ...more.charge, id: 0, end_date: null, start_date: new Date(back(1.15)).toISOString(), dc: false, supercharger: false, start_level: 55, kwh: 12.6, km: 84, cost: 5.54, peak_kw: 11, points: wave(40, i => ({ at: back(1.15) + i * 1.15 / 39 * H, kw: i < 2 ? i * 5 : 11, level: 55 + i * 17 / 39 })) };
+  const m = read(S, env), still = read({ ...S, charge: load, live: { ...S.live, ...demo, state: 'charging', speed: 0, sentry_mode: true } }, env);
   return { ...m, still };
 }
 
@@ -150,6 +152,7 @@ export function createBoard(el, env) {
       if (model) for (const x of shown.values()) x.view.update(model); if (F) for (const x of shown.values()) x.view.frame(F);
     },
     place, get: id => shown.get(id)?.el,
+    shows: style => shown.size === 1 && shown.values().next().value.s === style, // only this one widget
     update(m) { model = m; for (const x of shown.values()) x.view.update(m); },
     frame(v) { F = v; for (const x of shown.values()) x.view.frame(v); },
     close() { for (const x of shown.values()) { x.view.close(); x.el.remove(); } shown.clear(); },
@@ -165,10 +168,10 @@ const screenNow = () => low.matches && !upright.matches ? 's' : narrow.matches ?
 // ctx: { app (all texts), user, f (number formatting), dur, clock, get, send, reason }
 export default function cockpit(root, ctx) {
   const { app: A, f, dur, clock, eur, date, get } = ctx, T = { ...A.ck, W: A.cw, speed: A.speed, distance: A.distance, duration: A.duration, avgSpeed: A.avgSpeed, battery: A.battery, used: A.used, inside: A.inside, outside: A.outside, odo: A.odo, added: A.added, range: A.range, power: A.power, minShort: A.min };
-  const env = { A, T, W: A.cw, f, dur, clock, eur, date }, S = { base: null, live: {}, link: false, failed: false, mayDim: false, now: 0, news: { live: -Infinity, stored: -Infinity }, track: { version: 0, points: [] }, prof: null, hist: { version: 0, points: [] } };
+  const env = { A, T, W: A.cw, f, dur, clock, eur, date }, S = { base: null, live: {}, link: false, failed: false, mayDim: false, now: 0, news: { live: -Infinity, stored: -Infinity }, track: { version: 0, points: [] }, prof: null, hist: { version: 0, points: [] }, charge: null };
   root.innerHTML = `<div class="ck"><header class="ck-top"><div class="ck-state">${gears()}<strong class="mode" data-r="mode" data-tone-of="mode" role="status">–</strong>${lamps(T, ['sleep'])}</div>
     <span class="link" data-r="link" data-tone-of="link"></span>
-    <button class="tool" data-act="layouts" aria-haspopup="dialog" aria-label="${A.cw.layouts}" title="${A.cw.layouts}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="9" rx="1.500"/><rect x="13" y="4" width="7" height="5" rx="1.500"/><rect x="4" y="15" width="7" height="5" rx="1.500"/><rect x="13" y="11" width="7" height="9" rx="1.500"/></svg></button><button class="tool full" data-full aria-label="${T.fullscreen}" title="${T.fullscreen}"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="enter" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="leave" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></button></header>
+    <button class="tool" data-act="charge" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h6l-1 8 10-13h-7z"/></svg></button><button class="tool" data-act="layouts" aria-haspopup="dialog" aria-label="${A.cw.layouts}" title="${A.cw.layouts}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="9" rx="1.500"/><rect x="13" y="4" width="7" height="5" rx="1.500"/><rect x="4" y="15" width="7" height="5" rx="1.500"/><rect x="13" y="11" width="7" height="9" rx="1.500"/></svg></button><button class="tool full" data-full aria-label="${T.fullscreen}" title="${T.fullscreen}"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="enter" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="leave" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></button></header>
     <div class="ck-stage"><div class="ck-grid"></div></div></div>`;
   const ck = root.firstElementChild, head = bind(ck.querySelector('.ck-top')), stage = ck.querySelector('.ck-stage'), board = createBoard(stage.firstElementChild, env);
   const seen = (from, age) => { if (has(age)) S.news[from] = Math.max(S.news[from], performance.now() - age); };
@@ -184,9 +187,27 @@ export default function cockpit(root, ctx) {
     if (model) { board.update(model); board.frame(moving(cur)); }
   }
 
+  /* The charging panel takes the place of the built-in layouts while the car charges. An own layout stays, and the button at
+     the top changes between the two. That choice (`wish`) counts for this charge only. */
+  let loading = false, wish = null, panel = false;
+  const wanted = () => loading && (wish ?? (brief || layout === DEFAULT));
+  const swap = ck.querySelector('[data-act=charge]');
+  swap.onclick = () => { wish = !panel; arrange(); render(); };
+  function follow(m) {
+    // Without a connection nobody knows whether it still charges: then everything stays as it is.
+    if (m.link && m.charging !== loading) { loading = m.charging; wish = null; if (loading) chargeCurve(); else S.charge = null; }
+    if (wanted() !== panel && !editor.editing()) arrange();
+  }
+
   /* the layout */
   function arrange() {
     const scr = screenNow();
+    panel = wanted(); swap.hidden = !loading; swap.setAttribute('aria-pressed', String(panel)); swap.title = panel ? T.ch.hide : T.ch.show; swap.setAttribute('aria-label', T.ch.show);
+    if (panel) {
+      leaveSimple(); ck.classList.remove('plain'); stage.dataset.none = '';
+      if (ck.dataset.screen !== scr || !board.shows('scene')) { ck.dataset.screen = scr; board.set(withIds(CHARGE[scr]), scr); }
+      return;
+    }
     ck.dataset.screen = scr; ck.classList.toggle('plain', !brief && layout.bar === false);
     if (brief) {
       ck.classList.add('simple');
@@ -198,7 +219,7 @@ export default function cockpit(root, ctx) {
     const list = withIds(listOf(layout, scr));
     board.set(list, scr); stage.dataset.none = list.length ? '' : A.cw.nothing;
   }
-  let demo; const editor = createEditor({ ...ctx, W: A.cw, T, env: { ...env, demo: true }, root, ck, stage, board, screenNow, beforeEdit: leaveSimple, demo: () => demo ??= { m: example(env), F: moving({ spd: 84 * (U.miles ? .62 : 1), pwr: 46, hdg: 48 }) }, show(data, whole) { layout = data; brief = whole; arrange(); if (model) render(); } });
+  let demo; const editor = createEditor({ ...ctx, W: A.cw, T, env: { ...env, demo: true }, root, ck, stage, board, screenNow, beforeEdit: leaveSimple, picked() { if (loading) wish = false; }, demo: () => demo ??= { m: example(env), F: moving({ spd: 84 * (U.miles ? .62 : 1), pwr: 46, hdg: 48 }) }, show(data, whole) { layout = data; brief = whole; arrange(); if (model) render(); } });
   const turned = () => { if (!editor.editing()) arrange(); else editor.fit(); };
   for (const q of [low, narrow, upright]) q.addEventListener('change', turned);
   ck.querySelector('[data-act=layouts]').onclick = () => editor.menu();
@@ -218,7 +239,7 @@ export default function cockpit(root, ctx) {
     S.now = performance.now(); S.mayDim = big() && lock === 'refused';
     let m = read(S, env);
     if (m.at && m.driving && S.base.trip?.live && (!S.track.points.length || metres(S.track.points.at(-1), m.at) > 4)) { setTrack([...S.track.points, [...m.at, m.ele]]); m = read(S, env); }
-    model = m; Object.assign(want, m.want); ck.classList.toggle('stale', m.stale);
+    follow(m); model = m; Object.assign(want, m.want); ck.classList.toggle('stale', m.stale);
     head.update(m); (simple ?? board).update(m); move(); awake(m.driving || big());
   }
 
@@ -257,8 +278,17 @@ export default function cockpit(root, ctx) {
   // Once a second: the power for the curve of the last two minutes, and texts such as "12 s ago".
   const second = () => { if (model) { const p = S.hist.points; p.push(model.driving && has(model.pwr) ? model.pwr : 0); if (p.length > 120) p.shift(); S.hist.version++; } render(); revive(); };
   async function more() { try { const m = await get('extras'); if (!gone) { S.more = m; render(); } } catch { /* the last values stay */ } }
-  arrange(); editor.start(); trip(); more(); const poll = setInterval(() => { if (!document.hidden) { trip(); editor.sync(); } }, 15000), slow = setInterval(() => { if (!document.hidden) more(); }, 60e3), tick = setInterval(second, 1000);
-  const shown = () => { if (!document.hidden) { if (lock === 'refused') lock = null; trip(); more(); editor.sync(); } }; document.addEventListener('visibilitychange', shown);
+  // The curve and the bill of the charge that is going on.
+  async function chargeCurve() {
+    if (!loading) return;
+    try {
+      if (!S.more?.charge || S.more.charge.end_date) await more();
+      const c = S.more?.charge; if (gone || !c || c.end_date) return;
+      const d = await get('charges/' + c.id); if (!gone && loading) { S.charge = d; render(); }
+    } catch { /* the last values stay */ }
+  }
+  arrange(); editor.start(); trip(); more(); const poll = setInterval(() => { if (!document.hidden) { trip(); chargeCurve(); editor.sync(); } }, 15000), slow = setInterval(() => { if (!document.hidden) more(); }, 60e3), tick = setInterval(second, 1000);
+  const shown = () => { if (!document.hidden) { if (lock === 'refused') lock = null; trip(); more(); chargeCurve(); editor.sync(); } }; document.addEventListener('visibilitychange', shown);
   // iPhones have no full screen for web pages: there the navigation bar is hidden instead.
   const full = ck.querySelector('[data-full]');
   const showFull = () => { const l = big() ? T.exitFull : T.fullscreen; full.setAttribute('aria-pressed', String(big())); full.setAttribute('aria-label', l); full.title = l; };

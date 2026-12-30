@@ -40,7 +40,8 @@ Das Auto fährt, und die Anzeige fährt mit: Tempo, Abgabe und Rekuperation, mom
 - **Zwei Farben für die Leistung:** Grün ist Rekuperation, Orange ist Abgabe.
 - **Die Verbrauchskurve dieser Fahrt** neben deinem Gesamtdurchschnitt zeigt sofort, ob du sparsam unterwegs bist.
 - **Die Karte folgt dem Auto** und zeichnet die gefahrene Strecke. Erlaubt es ein Administrator unter *Einstellungen → Karten → Navigationsroute*, zeigt sie auch den Weg zum Ziel; er kann von der Route im Auto abweichen. Der Schalter gilt nur für die Web-App; die Apps haben einen eigenen.
-- Beim Parken zeigt es die letzte Fahrt, beim Laden Ladeleistung und Restzeit.
+- Beim Parken zeigt es die letzte Fahrt.
+- **Beim Laden öffnet sich die Ladeanzeige von selbst**, wenn ein Standardlayout in Verwendung ist: ein gläsernes Auto, darin der Akku, grün gefüllt bis zum Ladestand, und die Energie, die hineinfließt, schneller bei mehr Leistung. Blau ist AC, Violett DC, Rot ein Tesla Supercharger. Dazu kommen Leistung, Restzeit, geladene Energie und Reichweite, Spannung, Strom, Kosten und die Kurven von Leistung und Akku. Die Blitz-Taste oben wechselt zwischen Anzeige und Layout, auch in einem eigenen Layout; dort lässt sich die Anzeige als Stil des Widgets „Laden“ hinzufügen.
 
 <img src="images/de/phone-cockpit.jpg" width="32%" alt="Cockpit auf dem Handy, alles auf einem Bildschirm">
 
@@ -50,7 +51,7 @@ Auf dem Handy passt alles auf einen Bildschirm, ganz ohne Scrollen.
 
 1. Wähle **Cockpit** im Menü. Der grüne Punkt oben rechts bedeutet: Live-Daten sind verbunden.
 2. Tippe oben rechts auf die Vollbild-Taste, ideal für Handy oder Tablet in einer Halterung. Im Vollbild bleibt der Bildschirm an (dafür ist HTTPS nötig, oder du öffnest die App auf dem Computer, auf dem sie läuft).
-3. Auf der Karte zoomst du mit `+` und `−`. Die Ebenen-Taste wechselt zwischen Dunkel, Standard, Satellit und Gelände. Hast du die Karte verschoben, holt die Positionstaste das Auto zurück in die Mitte und folgt ihm wieder.
+3. Auf der Karte zoomst du mit `+` und `−`. Die Ebenen-Taste wechselt zwischen Dunkel, Standard, Satellit und Gelände. Hast du die Karte verschoben, holt die Positionstaste das Auto zurück in die Mitte und folgt ihm wieder. Die Vollbild-Taste auf der Karte vergrößert nur die Karte.
 
 > Achte beim Fahren auf die Straße. Ändere Einstellungen nur im Stand.
 
@@ -58,13 +59,13 @@ Auf dem Handy passt alles auf einen Bildschirm, ganz ohne Scrollen.
 
 Es gibt zwei Standardlayouts; die Layout-Taste oben rechts wechselt zwischen ihnen: **Detailliert** zeigt alle Fahrdaten auf einem Bildschirm, **Einfach** nur Geschwindigkeit, Leistung, Akku, Ziel und Karte.
 
-Keines gefällt dir? Dann baue dein eigenes. **24 Arten von Widgets, 145 Stile und 6 Farben** ergeben eine Anzeige, die ganz deine ist. Hier ein anderes Layout mit denselben Daten:
+Keines gefällt dir? Dann baue dein eigenes. **24 Arten von Widgets, 146 Stile und 6 Farben** ergeben eine Anzeige, die ganz deine ist. Hier ein anderes Layout mit denselben Daten:
 
 ![Ein eigenes Layout: Sportinstrumente, Höhe, Reifenringe, 24-Stunden-Status und Batteriezustand](images/de/cockpit-own.jpg)
 
 ![Ein Layout bearbeiten: Stil, Farbe und Größe wählen](images/de/editor.jpg)
 
-Neben Tempo, Leistung und Karte gibt es Wächter-Modus, Ladedetails, Türen und Fenster, Innenraum, Parkverluste, heute und diese Woche, Auto und Software, Batteriezustand, das letzte Laden, einen 24-Stunden-Status und mehr. Jede Art hat 5 bis 7 Stile, und du siehst vor dem Hinzufügen eine Vorschau.
+Neben Tempo, Leistung und Karte gibt es Wächter-Modus, Ladedetails, Türen und Fenster, Innenraum, Parkverluste, heute und diese Woche, Auto und Software, Batteriezustand, das letzte Laden, einen 24-Stunden-Status und mehr. Jede Art hat 5 bis 8 Stile, und du siehst vor dem Hinzufügen eine Vorschau.
 
 ![Die Widget-Auswahl mit einer Vorschau für jedes Widget](images/de/widgets.jpg)
 
@@ -84,7 +85,9 @@ Du kannst mehrere Layouts speichern. **Das gewählte oder gespeicherte Layout er
 
 ![Die Fahrzeugseite: Ladestand, Reichweite, Standort, letzte Fahrt](images/de/car.jpg)
 
-Die erste Seite nach dem Öffnen: Ladestand, geschätzte Reichweite, wo das Auto steht und wie lange schon, die letzte Fahrt, Temperaturen, Kilometerstand, Softwareversion und Reifendruck. Während der Fahrt zeigt sie Tempo, Leistung und die Strecke dieser Fahrt, beim Laden Leistung, geladene Energie und geschätzte Kosten.
+Die erste Seite nach dem Öffnen: Ladestand, geschätzte Reichweite, wo das Auto steht und wie lange schon, die letzte Fahrt, Temperaturen, Kilometerstand, Softwareversion und Reifendruck. Während der Fahrt zeigt sie Tempo, Leistung und die Strecke dieser Fahrt, beim Laden Leistung, geladene Energie, geladene Reichweite und geschätzte Kosten.
+
+**Letzte 24 Stunden** ist eine Linie von gestern um diese Zeit bis jetzt. Ihre Farben zeigen, wann das Auto fuhr, lud, online war, schlief oder offline war; darunter steht, wie lange jeweils. Mit der Maus auf einem Abschnitt siehst du seine Uhrzeiten. Wo die Linie leer ist, wurde nichts aufgezeichnet. Im Cockpit gibt es dasselbe als Widget.
 
 Die Zeile **Server** zeigt den letzten Abgleich; ein Tipp darauf zeigt, von wann der letzte Messwert ist. Ein schlafendes Auto sendet nichts Neues, das ist normal.
 
@@ -134,7 +137,7 @@ Parken und Laden sind gleich aufgebaut. Wähle auf einem großen Bildschirm eine
 
 ![Die Seite Laden: Liste, Kosten, Preis und Karte](images/de/charging.jpg)
 
-Jeder Ladevorgang zeigt Kosten, geladene Energie, Preis, Dauer, maximale Leistung, Ladestand, **die Ladekurve** und die Kurven von Ladestand und Temperatur, mit Kennzeichnung von AC und DC. Das Symbol zeigt die Ladesäule: ein Stecker für AC, ein schneller Blitz für DC und eine Säule für einen Tesla Supercharger. Oben stehen bekannte Kosten, geladene Energie, Durchschnittspreis und Ladezeit; **Alle Werte** ergänzt die Zahl der Ladevorgänge, die höchste Leistung, den DC-Anteil und die Ladeeffizienz. Ein laufender Ladevorgang steht als erster in der Liste, seine Werte laufen mit.
+Jeder Ladevorgang zeigt Kosten, geladene Energie, geladene Reichweite, Preis, Dauer, maximale Leistung, Ladestand, **die Ladekurve** und die Kurven von Ladestand und Temperatur, mit Kennzeichnung von AC und DC. Das Symbol zeigt die Ladesäule: ein Stecker für AC, ein schneller Blitz für DC und eine Säule für einen Tesla Supercharger. Oben stehen bekannte Kosten, geladene Energie, geladene Reichweite, Durchschnittspreis, Ladezeit und höchste Leistung; **Alle Werte** ergänzt die Zahl der Ladevorgänge, den DC-Anteil und die Ladeeffizienz. Ein laufender Ladevorgang steht als erster in der Liste, seine Werte laufen mit.
 
 Eine Karte zeigt alle Orte, an denen geladen wurde. Tippe auf eine Nummer oder einen Namen für die Summe dieses Ortes und die Ladevorgänge dort, genau wie auf der Seite [Parken](#parken-wohin-ging-die-energie).
 
@@ -153,7 +156,7 @@ Trage den Preis zu Hause einmal ein, und die Kosten jedes Ladevorgangs werden vo
 
 ![Die Statistik: Strecke, Energie, Kosten, Diagramm und Batteriezustand](images/de/statistics.jpg)
 
-Auf den ersten Blick: Strecke, Fahrzeit, ein Balkendiagramm, Durchschnittsverbrauch und Fahrenergie, daneben Energie und Kosten des Ladens. Die Ladekarte führt zur Seite Laden; fehlen bei manchen Ladevorgängen die Kosten, kannst du sie dort aufklappen und öffnen. **Alle Werte** ergänzt Dauer und Zahl der Ladevorgänge, Parkzeit und Zahl der Parkvorgänge, Energieverlust beim Parken und Wächter-Modus. Der **Batteriezustand** zeigt die Reichweite bei vollem Akku. Trägst du die Kapazität im Neuzustand ein, siehst du nach einigen Ladevorgängen auch den Vergleich zu neu.
+Auf den ersten Blick: Strecke, Fahrzeit, ein Balkendiagramm, Durchschnittsverbrauch und Fahrenergie, daneben Energie, Reichweite und Kosten des Ladens. Die Ladekarte führt zur Seite Laden; fehlen bei manchen Ladevorgängen die Kosten, kannst du sie dort aufklappen und öffnen. **Alle Werte** ergänzt Dauer und Zahl der Ladevorgänge, Parkzeit und Zahl der Parkvorgänge, Energieverlust beim Parken und Wächter-Modus. Der **Batteriezustand** zeigt die Reichweite bei vollem Akku. Trägst du die Kapazität im Neuzustand ein, siehst du nach einigen Ladevorgängen auch den Vergleich zu neu.
 
 Weiter unten liegen **alle Fahrten des Zeitraums auf einer Karte**, jede mit eigener Nummer:
 
@@ -168,7 +171,7 @@ Darunter zeigt eine zweite Karte **alle Ladeorte** desselben Zeitraums. Je grö�
 1. Wähle **Statistik** im Menü. Sie beginnt mit dieser Woche; andere Zeiträume stehen unter [Zeitraum wählen](#zeitraum-wählen).
 2. Zeige auf eine Route, eine Nummer oder eine Zeile der Liste, um die Details zu sehen. Auf dem Handy tippst du darauf.
 3. **Fahrt öffnen** führt zur vollständigen Seite der Fahrt.
-4. Zeige auf der Karte der Ladeorte auf einen Ort oder seine Zeile, um Energie, Kosten, Durchschnittspreis, Zeit, höchste Leistung und Gleichstromanteil zu sehen. Ein Klick hält die Details offen und listet die letzten Ladevorgänge auf, die du öffnen kannst.
+4. Zeige auf der Karte der Ladeorte auf einen Ort oder seine Zeile, um Energie, geladene Reichweite, Kosten, Durchschnittspreis, Zeit, höchste Leistung und Gleichstromanteil zu sehen. Ein Klick hält die Details offen und listet die letzten Ladevorgänge auf, die du öffnen kannst.
 5. Die **Parkkarte** am Ende funktioniert genauso: Je größer der Kreis, desto länger stand das Auto dort. Ein Klick listet die letzten Parkvorgänge auf.
 
 Sehr lange Zeiträume: Die Zahlen und Balken zählen immer alles, aber jede Karte und ihre Liste zeigen höchstens die neuesten 1.000 Fahrten, die 500 Ladeorte mit der meisten Energie und die 500 Parkorte mit der längsten Zeit. Ein Hinweis über der Karte sagt das. Für frühere Routen wähle einen kürzeren Zeitraum.
@@ -216,7 +219,7 @@ Aus „Unbekannter Ort“ werden „Zuhause“ und „Büro“. Ein Ort hat Name
 - **Zeitzone:** die deines Browsers oder eine, die du wählst. Alle Daten und Uhrzeiten richten sich danach, auch der Beginn eines Tages; die Sommerzeit wird berücksichtigt. Sie wird in deinem Konto gespeichert und gilt auf allen deinen Geräten.
 - **Einheiten:** metrisch oder imperial, bar oder psi, °C oder °F.
 - **Einträge pro Seite:** 5 bis 50 für alle Listen, anfangs 20. Jeder Benutzer hat seinen eigenen Wert, auf allen seinen Geräten.
-- **Karten:** OpenStreetMap (Standard), Google Maps (mit eigenem Schlüssel) oder Esri (wenn der Administrator es erlaubt). Jede Karte hat eine Ebenen-Taste.
+- **Karten:** OpenStreetMap (Standard), Google Maps (mit eigenem Schlüssel) oder Esri (wenn der Administrator es erlaubt). Jede Karte hat eine Ebenen-Taste und daneben eine Taste, mit der sie den ganzen Bildschirm füllt. Dieselbe Taste oder Escape schließt sie wieder.
 - **Konto und Passwort:** Tippe ganz oben auf deinen Namen, um das Passwort zu ändern oder dich abzumelden.
 - **Für alle (Administratoren):** die Verbindung zu Tesla, Orte und Preise, Währung, Akkukapazität und Kartendienste gelten für alle Benutzer und haben eine eigene Gruppe.
 

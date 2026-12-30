@@ -1,5 +1,13 @@
 # Changes
 
+## Unreleased
+
+- The car page shows the last 24 hours: when the car was driving, charging, online, asleep or offline, and how long each of them
+- The last 24 hours, also in the Cockpit, include a drive or a charge that is still going on; until now it appeared only after its end
+- Every map can fill the whole screen, with a button of its own beside the layer button; the same button or Escape leads back to the page
+- Charging panel in the Cockpit: a car of glass with its battery and the energy flowing in, the figures and the curves of power and battery. AC, DC and Superchargers each have their own colour, charger and movement, and more power moves faster. It opens by itself during a charge when a built-in layout is in use, a button at the top changes back, and it is a widget style for own layouts
+- Range added by charging: on the car page during a charge, for every charge, for the chosen period, in the statistics, for each charging place and in the Excel files. The API gives it as `km` of a charge and of sums of charges, and as `chargeKm` of the statistics; `rate` of the battery is the energy per km of range, from which the panel tells the charging speed
+
 ## 2.0.0 (2026-12-28)
 
 - One container, set up with `install.sh`; the server needs no npm packages

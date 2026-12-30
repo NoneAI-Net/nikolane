@@ -26,7 +26,7 @@
 ## 它能做什么
 
 - **[实时 Cockpit](docs/features.zh.md#cockpit-实时仪表盘)**：车速、输出和动能回收、能耗、地图，以及到达时的电量
-- **[自己设计](docs/features.zh.md#自己设计-cockpit)**：24 种组件、145 个样式，布局自动同步到你的所有设备
+- **[自己设计](docs/features.zh.md#自己设计-cockpit)**：24 种组件、146 个样式，布局自动同步到你的所有设备
 - **[行程](docs/features.zh.md#行程每一次出发都有记录)**：路线和车速曲线，还能把[所有路线放在一张地图上](docs/features.zh.md#统计把所有路线放在一张地图上)
 - **[驻车](docs/features.zh.md#驻车电都去哪了)**：每个地点损耗了多少电，监视模式开了多久
 - **[充电](docs/features.zh.md#充电每度电每分钱)**：按你的电价自动计算费用，附充电功率曲线

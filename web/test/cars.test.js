@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { carPicture, topPicture, MODELS, PAINTS } from '../src/cars.js';
+import { carPicture, glassCar, topPicture, MODELS, PAINTS } from '../src/cars.js';
 
 for (const [view, picture] of [['Side', carPicture], ['Top', topPicture]]) {
   test(`${view} views use independent gradients and retain the native tint masks`, () => {
@@ -28,3 +28,15 @@ for (const [view, picture] of [['Side', carPicture], ['Top', topPicture]]) {
     }
   });
 }
+
+test('the battery of the glass car lies between the wheels, and the charge port above the rear one', () => {
+  for (const model of MODELS) {
+    const { html, outline, pack, port } = glassCar(model);
+    assert.ok(html.includes(outline), model);
+    assert.deepEqual(outline.match(/fill="[^"]+"/g), ['fill="none"'], model);
+    assert.equal(outline.match(/<circle /g).length, 6, model);
+    assert.doesNotMatch(html, /NaN|undefined|Infinity/);
+    assert.ok(pack.w > 120 && pack.x > 120 && pack.x + pack.w < 460 && pack.y + pack.h < 182, model);
+    assert.ok(port[0] < pack.x && port[1] < pack.y && port[1] > 40, model);
+  }
+});

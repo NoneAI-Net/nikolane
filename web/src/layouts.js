@@ -28,6 +28,8 @@ export const SIMPLE_ID = -1, SIMPLE = {
   p: [at('speed', 'ring', 0, 0, 12, 7), at('power', 'bar', 0, 7, 12, 3), at('energy', 'classic', 0, 10, 12, 4), at('route', 'classic', 0, 14, 12, 3), at('map', 'clean', 0, 17, 12, 7)],
   s: [at('speed', 'ring', 0, 0, 12, 5), at('power', 'bar', 0, 5, 12, 3), at('energy', 'classic', 0, 8, 12, 4), at('route', 'classic', 12, 0, 12, 4), at('map', 'clean', 12, 4, 12, 8)],
 };
+// While the car charges, one widget takes the place of the built-in layouts.
+export const CHARGE = { l: [at('charging', 'scene', 0, 0, 24, 20)], p: [at('charging', 'scene', 0, 0, 12, 24)], s: [at('charging', 'scene', 0, 0, 24, 12)] };
 // The size a widget starts with.
 const SIZE = {
   drive: { l: [12, 11], p: [12, 6], s: [12, 7] }, map: { l: [12, 12], p: [12, 9], s: [12, 7] }, use: { l: [12, 4], p: [12, 4], s: [12, 5] },

@@ -7,7 +7,7 @@ import texts from '../src/i18n.js';
 import { decimalText, numberOf } from '../src/decimal.js';
 import { dayKey, hourOfDay, moved, offsetText, setZone, summer, zone } from '../src/zone.js';
 import { holes, pieces, scale, timeMarks } from '../src/chart.js';
-import { DEFAULT, GRID, SCREENS, SIMPLE, initialStyle, merged, minOf, widgetGroups } from '../src/layouts.js';
+import { CHARGE, DEFAULT, GRID, SCREENS, SIMPLE, initialStyle, merged, minOf, widgetGroups } from '../src/layouts.js';
 import { mapsLink, vias } from '../src/gmaps.js';
 import { guide, source } from '../markdown.js';
 import { inflateRawSync } from 'node:zlib';
@@ -72,7 +72,7 @@ test('decimal numbers: a comma in German, a point in English and Chinese, and bo
 });
 
 test('the widgets of the built-in layouts fit their grid and never overlap', () => {
-  for (const d of [DEFAULT, SIMPLE]) for (const k of SCREENS) d[k].forEach((a, i) => {
+  for (const d of [DEFAULT, SIMPLE, CHARGE]) for (const k of SCREENS) d[k].forEach((a, i) => {
     const [w, h] = minOf(a.t, k); assert.ok(a.w >= w && a.h >= h && a.x + a.w <= GRID[k].cols && a.y + a.h <= GRID[k].rows, `${k} ${a.t}`);
     for (const b of d[k].slice(i + 1)) assert.ok(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y, `${k} ${a.t} ${b.t}`);
   });
@@ -119,18 +119,19 @@ test('an export has every entry of the period, in all languages', async () => {
   assert.deepEqual(l.items.map(d => d.id), every.map(d => d.id)); assert.equal(asked.length, 3); assert.equal(l.sum, sum); assert.equal(fileName('drives', l), 'nikolane-drives-2026-02-02_2026-06-01.xlsx');
   const parked = { n: 1, min: 90, km: 2, kwh: .3, level: 1, estimated: true, asleep: 60, sentry: 0, known: 0 };
   const stay = { id: 0, from: a, to: null, min: 90, place: null, levelA: 80, levelB: 79, km: 2, kwh: .3, level: 1, asleep: 60, sentry: 0, known: 0, charges: [{ id: 1, kwh: null }], lat: 48, lon: 11 };
-  const charge = { id: 1, start_date: every[0].start_date, end_date: every[0].end_date, kwh: 10, cost: 4, start_level: 20, end_level: 60, duration_min: 30, place: 'B', peak_kw: 50, dc: true, lat: 48, lon: 11 };
-  const paid = { n: 1, kwh: 10, cost: 4, min: 30, price: .4, peak: 50, dc: 10, efficiency: 92, paid: 1 }, range = { from: l.from, to: l.to };
+  const charge = { id: 1, start_date: every[0].start_date, end_date: every[0].end_date, kwh: 10, km: 65, cost: 4, start_level: 20, end_level: 60, duration_min: 30, place: 'B', peak_kw: 50, dc: true, lat: 48, lon: 11 };
+  const paid = { n: 1, kwh: 10, km: 65, cost: 4, min: 30, price: .4, peak: 50, dc: 10, efficiency: 92, paid: 1 }, range = { from: l.from, to: l.to };
   for (const T of Object.values(texts)) {
     const c = { T, tz: 'Europe/Paris', currency: 'EUR', now: a }, f = await unzip(await xlsx(listBook('drives', l, c))), xml = f['xl/worksheets/sheet2.xml'];
     assert.equal(xml.match(/<row /g).length, 121); assert.equal(cellOf(xml, 'D2'), T.unknown); assert.equal(cellOf(xml, 'H2'), '150'); assert.equal(cellOf(xml, 'F2'), '30'); assert.deepEqual(['N2', 'O2', 'P2', 'Q2'].map(k => cellOf(xml, k)), ['48.1', '11.5', '0', null]); assert.deepEqual(['R2', 'R3'].map(k => cellOf(xml, k)), ['4.5', null]);
     const books = [listBook('charges', { ...range, sum: paid, completed: paid, items: [charge] }, c), listBook('parking', { ...range, sum: parked, items: [stay] }, c),
-      statBook({ ...range, km: 2400, drives: 120, min: 3600, used: 360, whkm: 150, kwh: 10, cost: 4, charges: 1, paid: 1, chargeMin: 30, bars: [1, 2], battery: { fullKm: 400, vsNew: -3 }, parked, spots: [{ ...paid, place: 'B', lat: 48, lon: 11 }], spotsTotal: 1, stays: [{ ...parked, place: null, lat: null, lon: null }], staysTotal: 1 }, ['x', 'y'], every, c)];
+      statBook({ ...range, km: 2400, drives: 120, min: 3600, used: 360, whkm: 150, kwh: 10, chargeKm: 65, cost: 4, charges: 1, paid: 1, chargeMin: 30, bars: [1, 2], battery: { fullKm: 400, vsNew: -3 }, parked, spots: [{ ...paid, place: 'B', lat: 48, lon: 11 }], spotsTotal: 1, stays: [{ ...parked, place: null, lat: null, lon: null }], staysTotal: 1 }, ['x', 'y'], every, c)];
     for (const b of [listBook('drives', l, c), ...books]) for (const s of b) {
       assert.ok(s.name && s.columns.every(x => x.title && !/undefined|null/.test(x.title)), T.name);
       for (const r of s.rows) { assert.ok(r.length <= s.columns.length); r.forEach((v, i) => { const [x, type] = Array.isArray(v) ? v : [v, s.columns[i].type]; assert.ok(x === null || typeof x === (type === 'text' ? 'string' : 'number') || i === 2 && x === undefined, `${T.name} ${s.name} ${s.columns[i].title}: ${x}`); }); }
     }
     assert.equal(books[2].length, 5);
+    for (const [b, i] of [[books[0], 1], [books[2], 3]]) assert.equal(b[i].rows[0][b[i].columns.findIndex(x => x.title.startsWith(T.kpi.gained))], 65);
   }
 });
 

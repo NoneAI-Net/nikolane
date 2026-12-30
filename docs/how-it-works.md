@@ -114,6 +114,8 @@ Inside the app, everything is in km, km/h, kW, kWh, °C and bar; the pages chang
 - Texts and translations: `web/src/i18n.js`. All three languages need the same keys.
 - Colours, corners and sizes: `web/src/tokens.css`, used by `style.css`, `docs.css` and `help.css`. `cover.css` is the head with the picture that `/docs` and `/help` share; `looks.js` and `looks.css` are the choice of appearance and language there and on the sign-in page. `cockpit.css` is loaded together with it, so do not use a class name twice.
 - Curves over time: `chart.js`; which ones a page shows is in `CURVES` in `main.js`.
+- The charging panel of the Cockpit: `chargescene.js` and `chargescene.css`; when it shows is decided by `follow()` in `cockpit.js`. The glass car is `glassCar()` in `cars.js`.
+- The last 24 hours on the car page and in the Cockpit: `day.js` works out the stretches of time for both.
 - Dates are chosen with one shared control: `datepicker.js`.
 - Car drawings: `cars.js`. A new model must also be added to the list in `server/auth.js`.
 - Map providers: `maps.js`; a new address must also be allowed in the Content-Security-Policy in `server/server.js` and `web/nginx.conf`.

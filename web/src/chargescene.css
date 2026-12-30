@@ -1,0 +1,179 @@
+/* The charging panel of the Cockpit (chargescene.js). --kind is the colour of the way it charges; the battery is always green.
+   The movements run at their usual speed at 11 kW, chargescene.js makes them faster with more power. */
+.scene{--light:color-mix(in srgb,var(--kind) 74%,white);--ice:#92caff;--mint:#35eab2;--kind:#8a97a6;--line:#233140;--base:#3b4855;--ink:#cbd0d8;--ink2:#9ba2ad;--card:var(--panel);height:100%;min-height:0;font-size:clamp(9px,min(1.18cqw,2.15cqh),22px);line-height:1.25;
+  display:grid;gap:.68em;grid-template:auto minmax(0,1.3fr) minmax(0,.35fr) minmax(0,.65fr)/repeat(3,minmax(0,1fr));
+  grid-template-areas:"head head head" "art art art" "plots plots summary" "plots plots tiles"}
+.scene[data-kind=ac]{--kind:#3fb6ff}.scene[data-kind=dc]{--kind:#a78bfa}.scene[data-kind=super]{--kind:#ff4d62}
+.w.st-scene:not(.bare){background:radial-gradient(90% 80% at 28% 42%,#142131,#090f17 75%)}
+.scene :is(b,i,em){font-style:normal;font-weight:600}.scene small{font-weight:400;color:var(--dim)}
+.scene:not([data-kind=ac]) [data-of=ac],.scene:not([data-kind=dc]) [data-of=dc],.scene:not([data-kind=super]) [data-of=super]{display:none}
+/* a charger whose kind is not known yet: the wall box, in grey */
+.scene.plugged[data-kind=""] .cs-charger [data-of=ac]{display:inline}
+
+.cs-head{grid-area:head;display:flex;align-items:center;gap:.85em;min-width:0;white-space:nowrap}
+[data-act=charge][aria-pressed=true]{color:var(--gn)!important;border-color:color-mix(in srgb,var(--gn) 55%,transparent)!important}
+.cs-kind,.cs-place,.cs-state{display:flex;align-items:center}
+.cs-kind{gap:.6em}.cs-kind b{font-size:1.2em;letter-spacing:-.015em}
+.cs-source{display:grid;place-items:center;width:2.4em;height:2.4em;border-radius:.72em;color:var(--light);
+  background:linear-gradient(to bottom right,color-mix(in srgb,var(--kind) 27%,#142232),#101b29);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--light) 44%,transparent)}
+.cs-source svg{width:1.55em;height:1.55em}
+.scene[data-kind=""] .cs-source [data-of=ac]{display:block}
+.cs-place{position:relative;container-type:inline-size;flex:1;min-width:0;gap:.32em;color:#bfcedd}
+.cs-place span{min-width:0;text-overflow:ellipsis;overflow:hidden}
+.cs-place svg{width:1.15em;height:1.15em;flex:none;color:var(--ice);margin-left:.8em}
+.cs-place:has(span:not(:empty)):before{content:"";position:absolute;left:0;height:1.1em;width:1px;background:#bfcedd42}
+.cs-place:has(span:empty) svg{display:none}
+@container (max-width:60px){.cs-place svg{display:none}.cs-place span{padding-left:.5em}}
+.cs-state{margin-left:auto;gap:.55em;flex:none;font-weight:600;color:var(--dim);padding:.43em .8em;border-radius:.72em;
+  background:linear-gradient(120deg,#1d2c3d,#111c29);box-shadow:inset 0 0 0 1px #bfcedd30}
+.cs-state:before{content:"";width:.65em;height:.65em;border-radius:50%;box-shadow:inset 0 0 0 .13em currentColor}
+.flowing .cs-state{color:var(--mint);background:linear-gradient(120deg,#123b36,#0c2127);box-shadow:inset 0 0 0 1px #35eab24d}
+.flowing .cs-state:before{background:#e2fff7;box-shadow:inset 0 0 0 .16em currentColor,0 0 0 .22em #35eab22e,0 0 .75em #35eab2a6;animation:cs-blink 1.8s ease-in-out infinite}
+
+/* the drawing */
+.cs-stage{grid-area:art;min-width:0;min-height:0;padding:min(5.6em,20cqh) .7em 1.65em;border-radius:1em;position:relative;
+  background:linear-gradient(#8acaff09 1px,transparent 1px) center/2.5em 2.5em,linear-gradient(90deg,#8acaff09 1px,transparent 1px) center/2.5em 2.5em,
+    linear-gradient(125deg,color-mix(in srgb,var(--kind) 10%,#101b29),#0b1420 46%,#101f2c);
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--kind) 24%,#213041)}
+.cs-stage:before{content:"";position:absolute;top:0;left:25%;width:50%;height:2px;background:linear-gradient(90deg,transparent,var(--kind),transparent)}
+.cs-meter{position:absolute;bottom:.9em;left:1.2em;right:1.2em;height:.4em}
+.cs-meter:before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,var(--gn) var(--level),#ffffff21 var(--level));mask:repeating-linear-gradient(90deg,#000 0 2.05%,transparent 2.05% 2.5%)}
+.has-target .cs-meter:after{content:"";position:absolute;left:var(--target);top:-.25em;height:.9em;width:2px;transform:translateX(-50%);background:#fff}
+.ck .cs-art,.ck-dialog .cs-art{display:block;width:100%;height:100%;stroke:none;font-family:inherit}
+.cs-art{
+  .cs-tint{stop-color:var(--kind)}.cs-aura{opacity:.5}
+  .cs-road path{stroke:var(--kind);stroke-opacity:.24;stroke-width:1}.cs-road .cs-streak{stroke:var(--kind);stroke-width:1.6;stroke-opacity:1;stroke-dasharray:9 51;opacity:0}
+  .cs-pack{fill:#07151e;stroke-width:2}
+  .cs-edge{stroke:#d9fff3;stroke-width:1.8}.cs-limit path:first-child{stroke:#fff;stroke-width:1.5;stroke-dasharray:2 3}
+  .cs-wave,.cs-flare{opacity:0}
+  .cs-soc{fill:#fff;font-size:44px;font-weight:700;letter-spacing:-1.5px;text-anchor:middle;paint-order:stroke;stroke:#0c1117;stroke-opacity:.55;stroke-width:5}.cs-pc{font-size:22px;font-weight:500;letter-spacing:0}
+  .cs-supply,.cs-charger{display:none}
+  .cs-sleeve{stroke:#081523;stroke-width:8}.cs-cable{stroke:#67829b;stroke-width:11}.cs-wire{stroke:#0b1928;stroke-width:9}
+  .cs-line{stroke:var(--kind);stroke-opacity:.38;stroke-width:2}.cs-halo{stroke:var(--kind);stroke-width:16;opacity:0}
+  .cs-pulse{stroke:var(--kind);stroke-dasharray:calc(var(--on) * 1px) calc((var(--step) - var(--on)) * 1px);stroke-dashoffset:calc(var(--on) * 1px);visibility:hidden}
+  .cs-trail{stroke-width:10;stroke-opacity:.3}.cs-beam{stroke-width:5}.cs-tip{stroke:#fff;stroke-width:2.8}
+  .cs-ring{stroke:var(--kind);stroke-width:1.8;opacity:.38}.cs-port{stroke:var(--kind);stroke-width:2.5}
+  .cs-pilot{fill:var(--kind)}.cs-contact{stroke:var(--kind);stroke-width:3}
+  .cs-convert rect{fill:#0c1a26;stroke:var(--kind);stroke-width:1.4}.cs-convert text{fill:#e3f3ff;font-size:9.500px;font-weight:600;text-anchor:middle}
+  .cs-screen{fill:#050e19;stroke:#627991;stroke-width:1}.cs-sine{stroke:var(--kind);stroke-width:2}
+  .cs-charger text{fill:#fff;font-size:14px;font-weight:700;text-anchor:middle}.cs-leds rect{fill:var(--kind);opacity:.22}
+  .cs-core{fill:#14090c;stroke:var(--kind);stroke-width:2}.cs-bolt{fill:var(--kind)}.cs-base{stroke:var(--kind);stroke-width:3}
+}
+.plugged :is(.cs-supply,.cs-charger){display:inline}
+
+/* The leading end of each pulse reaches the inlet on the beat. */
+.flowing{
+  .cs-pulse{visibility:visible;animation:cs-stream calc(var(--beat) * 120 / var(--step)) linear infinite}
+  .cs-line{stroke-opacity:.65}.cs-halo{opacity:.13}.cs-aura{animation:cs-aura 3s ease-in-out infinite}
+  .cs-ring{opacity:1;animation:cs-turn calc(var(--beat) * 3) linear infinite}.cs-pilot{fill:white}
+  .cs-wave{opacity:1;animation:cs-wave calc(var(--beat) * 2) linear infinite}
+  .cs-flare{animation:cs-flare var(--beat) linear infinite}.cs-contact{stroke:#adffe1}
+}
+.flowing[data-kind=ac] .cs-sine{animation:cs-sine 1.6s linear infinite}
+.flowing:is([data-kind=dc],[data-kind=super]) .cs-leds rect{animation:cs-led 1.8s linear infinite;animation-delay:calc(var(--i)*.3s - 1.8s)}
+.flowing[data-kind=super]{
+  .cs-beam{stroke-width:6}.cs-halo{stroke-width:20}
+  .cs-streak{opacity:.75;animation:cs-flow 4s linear infinite}.cs-streak+.cs-streak{animation-duration:2.6s;opacity:.4}.cs-core{animation:cs-core 1.8s ease-in-out infinite}.cs-aura{opacity:.8}
+}
+@keyframes cs-stream{from{stroke-dashoffset:calc(var(--on) * 1px)}to{stroke-dashoffset:calc(var(--on) * 1px - 120px)}}
+@keyframes cs-turn{to{stroke-dashoffset:-60}}
+@keyframes cs-flow{to{stroke-dashoffset:-120}}
+@keyframes cs-wave{to{transform:translateX(var(--sweep))}}
+@keyframes cs-flare{0%,100%{opacity:1}55%{opacity:0}}
+@keyframes cs-aura{50%{opacity:1}}
+@keyframes cs-blink{50%{opacity:.62}}
+@keyframes cs-sine{to{transform:translateX(22px)}}
+@keyframes cs-led{0%{opacity:1}60%,to{opacity:.18}}
+@keyframes cs-core{50%{fill:#5a1420}}
+/* Less motion: the stream stands still but can be seen. */
+@media(prefers-reduced-motion:reduce){.scene,.scene *,.scene :before{animation:none!important}.flowing .cs-halo{opacity:.2}.flowing .cs-wave{opacity:0}}
+
+/* the figures */
+.cs-hero{grid-area:art;align-self:start;pointer-events:none;position:relative;padding:.82em 1.2em 0;display:flex;align-items:flex-start;justify-content:space-between;gap:.7em;min-width:0;white-space:nowrap;font-variant-numeric:tabular-nums}
+.cs-hero span{display:flex;gap:.4em;align-items:center;color:#bfcedd;font-weight:500;line-height:1.25}
+.cs-hero svg{width:1.2em;height:1.2em;color:var(--light)}
+.cs-power b{display:block;font-size:3.75em;line-height:1;letter-spacing:-.035em;font-weight:700}
+.cs-power i{font-weight:inherit;color:#fff}
+@supports (background-clip:text){
+  @media (forced-colors:none){.cs-power i{background:linear-gradient(#fff 38%,color-mix(in srgb,var(--kind) 40%,white));background-clip:text;color:transparent}}
+}
+.cs-power small{font-size:.34em;margin-left:.32em;letter-spacing:0;font-weight:600;color:var(--light)}
+.cs-left{text-align:right}.cs-left span{justify-content:flex-end}.cs-left svg,.cs-left em{color:var(--ice)}
+.cs-left b{display:block;font-size:2.38em;line-height:1.13;letter-spacing:-.025em}
+.cs-left small{font-size:.52em;font-weight:500;letter-spacing:0;color:#bfcedd}
+.cs-left span:last-child{font-size:.9em;color:var(--dim)}
+.cs-summary,.cs-tiles{min-width:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:.5em;min-height:0}
+.cs-tiles{grid-area:tiles}
+.cs-summary{grid-area:summary;align-items:stretch;gap:0;border-radius:.9em;
+  background:linear-gradient(112deg,#123732,#122432 51%,color-mix(in srgb,var(--kind) 10%,#101b29));
+  box-shadow:inset 0 0 0 1px #74dacf38}
+.cs-tile{--tone:var(--kind);--accent:color-mix(in srgb,var(--tone) 80%,white);
+  container-type:inline-size;display:flex;flex-direction:column;justify-content:center;min-width:0;padding:.15em .62em;border-radius:.8em;white-space:nowrap;overflow:hidden;
+  background:linear-gradient(to bottom right,color-mix(in srgb,var(--tone) 8.5%,#142232),#101b29);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 16%,transparent)}
+.cs-tile:is([data-figure=cKwh],[data-figure=chGain],[data-figure=cLimit]){--tone:var(--mint)}
+.cs-tile:is([data-figure=chFor],[data-figure=chCost]){--tone:#92caff}
+.cs-summary .cs-tile{position:relative;background:none;box-shadow:none;border-radius:0;padding-inline:.74em}
+.cs-summary .cs-tile+.cs-tile:before{content:"";position:absolute;inset:20% auto 20% 0;width:1px;background:#a0d7e430}
+.cs-summary .cs-tile b{font-size:1.62em}
+.cs-summary .cs-tile:first-child b{color:#9dffe1}
+.cs-tile>div{display:flex;align-items:center;gap:.32em;margin-bottom:.32em}
+.cs-tile svg{width:1.18em;height:1.18em;color:var(--accent);flex:none}
+.scene[data-kind=ac] [data-figure=chMore] path:first-child,.scene:not([data-kind=ac]) [data-figure=chMore] path:last-child{display:none}
+.cs-tight span{font-size:min(.9em,9.7cqw)}
+.cs-tile span{overflow:hidden;text-overflow:ellipsis;color:#bfcedd;font-weight:500}.cs-tile:not(.cs-tight) span{font-size:.9em}.cs-tile b{font-size:1.45em}
+.cs-tile.cs-long b{font-size:min(1.45em,12.5cqw)}.cs-tile small{font-size:.6em;margin-left:.25em}
+
+@container (max-width:70px){
+  .cs-tile>div svg{display:none}
+  .cs-tile:not(.cs-long) b{font-size:min(1.45em,23cqw)}
+  .cs-tile:not(.cs-tight) span{font-size:min(.9em,13cqw)}
+  .cs-tile>div [data-r=chMoreName]{font-size:min(.9em,13cqw)}
+}
+/* the curves */
+.cs-plots{grid-area:plots;position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8em;min-height:0;min-width:0}
+.cs-plot{container-type:inline-size;--trace:var(--kind);background:linear-gradient(color-mix(in srgb,var(--trace) 8%,#101c2a),#0c1622);border-radius:.9em;padding:.6em .7em .5em;
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--trace) 26%,transparent);display:flex;flex-direction:column;min-width:0;min-height:0}
+.cs-of-level{--trace:var(--mint)}
+.cs-plot header{font-size:min(1em,3.8cqw);display:flex;align-items:center;gap:.4em;white-space:nowrap;overflow:hidden}
+.cs-plot header svg{width:1.24em;height:1.24em;color:var(--trace);flex:none}
+.cs-plot header span{font-weight:600}.cs-plot header small,.cs-plot header b{margin-left:auto}
+.cs-plot header small{font-size:.91em;font-weight:500;color:#bfcedd}.cs-plot header b:empty,.cs-plot header b:not(:empty)~small{display:none}
+.cs-of-level header small{color:var(--trace)}
+.cs-curve{flex:1;min-height:0;overflow:hidden}
+.cs-curve stop{stop-color:var(--trace)}
+.cs-curve svg>line{stroke:#ffffff23;stroke-dasharray:3 4}
+.cs-curve svg>line[stroke="var(--base)"]{stroke-dasharray:none}
+.cs-curve svg>line[y1="14"][stroke="var(--base)"]{stroke:#ffffff0e}
+.cs-curve svg>path[stroke]{filter:drop-shadow(0 0 3px color-mix(in srgb,var(--trace) 60%,transparent))}
+.cs-curve svg:has(g[visibility=visible])>.cs-tip{visibility:hidden}
+.cs-curve g[visibility] line{stroke:#ffffffcc;stroke-dasharray:3 4}
+.cs-curve g[visibility] circle{fill:white;stroke:var(--trace);stroke-width:3;filter:drop-shadow(0 0 3px var(--trace))}
+.cs-curve svg{display:block;max-width:100%;touch-action:pan-y}.cs-curve text{fill:var(--dim);stroke:none;font-size:11px}.cs-curve line{stroke-width:1}.cs-curve :is(path,circle):not([stroke]){stroke:none}
+.cs-low .oclock{display:none}
+.cs-none{display:none;position:absolute;inset:0;margin:0;place-content:center;text-align:center;color:var(--dim)}.cs-empty>.cs-none{display:grid}.cs-empty>.cs-plot{visibility:hidden}
+
+/* Portrait: the three key readings stay with the car, the others follow the plots. */
+@container w (max-aspect-ratio:1/1){
+  .scene{font-size:clamp(8px,min(3.5cqw,1.92cqh),21px);
+    grid-template:auto minmax(0,min(35cqh,32cqw + 9em)) 5.25em minmax(0,1fr) 9.6em/minmax(0,1fr);
+    grid-template-areas:"head" "art" "summary" "plots" "tiles"}
+  .cs-stage{padding:6em .4em 1.65em}.cs-hero{padding:.8em 1em 0}
+}
+@container w (max-aspect-ratio:1/1) and (width < 560px) and (height >= 440px){
+  .cs-plots{grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(2,minmax(0,1fr));gap:.6em}
+}
+/* A phone sideways or a tablet: give each graph the full width of its column. */
+@container w (aspect-ratio > 1/1) and ((width < 1040px) or (height < 560px)){
+  .scene{font-size:clamp(8px,min(1.8cqw,3.9cqh),18px);gap:.6em;
+    grid-template:auto minmax(0,1fr) minmax(0,1.95fr) minmax(0,35cqh)/repeat(2,minmax(0,1fr));
+    grid-template-areas:"head head" "art summary" "art tiles" "plots plots"}
+  .cs-stage{padding:5.1em .35em 1.45em}.cs-hero{padding:.52em .85em 0}
+  .cs-power b{font-size:3.2em}.cs-left b{font-size:2.05em}
+  .cs-plots{gap:.6em}
+  @container w (height < 330px){.scene{grid-template-rows:auto minmax(0,1fr) minmax(0,1.95fr) 33cqh}}
+}
+/* as a small widget: the car, then the power */
+@container w (max-width:270px) or ((max-width:330px) and (height < 400px)) or (max-height:190px){
+  .scene{font-size:clamp(7px,min(4.4cqw,8cqh),16px);gap:.2em;grid-template:minmax(0,1fr) auto/minmax(0,1fr);grid-template-areas:"art" "hero"}
+  .cs-stage{padding:.25em}.cs-meter{display:none}.scene :is(.cs-head,.cs-plots,.cs-summary,.cs-tiles,.cs-left){display:none}.cs-hero{grid-area:hero;padding:0;justify-content:center}.cs-power span{display:none}.cs-power b{font-size:2.4em}
+}
